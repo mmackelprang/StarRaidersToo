@@ -14,10 +14,12 @@ const PARTS = {
 const BEHIND_MAP = ['enemies', 'alert', 'message'];
 /** Readouts and the labels of the flight buttons may be smaller than a text to read */
 const READOUT = 11;
+/** These are not: they say that the game stands still, and how it goes on */
+const FONTS = { PAUSE: 14, RESUME: 14, PAUSED: 14 };
 
 export async function run(game) {
   await game.start({ galaxy: { ...QUIET_GALAXY, 65: 'starbase', 66: [SCOUT, SCOUT, SCOUT] } });
-  const check = (what, expected, ignored) => look(game, what, { parts: PARTS, expected, ignored, smallestFont: READOUT });
+  const check = (what, expected, ignored) => look(game, what, { parts: PARTS, expected, ignored, smallestFont: READOUT, fonts: FONTS });
   const FLIGHT = ['FIRE', 'SHIELDS', 'VIEW', 'MAP', 'TAC', 'SPEED +', 'SPEED \u2212', 'joystick', 'scanner', 'tactical display', 'HUD line', 'crosshairs'];
 
   await game.press('t');
@@ -42,9 +44,14 @@ export async function run(game) {
 
   await game.press('g');
   const MAP = ['ALPHA', 'BETA', 'GAMMA', 'DELTA', 'ALL', 'SHIELDS', 'ENGAGE WARP', 'CLOSE', 'map', 'target', 'slider'];
+  await game.click('3D'); // As it opens the first time. The warps before used the flat one
+  await check('3D map', [...MAP, '2D', 'PAUSE'], BEHIND_MAP);
+  await game.click('BETA');
+  await check('3D map of a quadrant', [...MAP, '2D', 'PAUSE'], BEHIND_MAP);
+  await game.click('ALL');
+  await game.useFlatMap();
   await check('map', [...MAP, '3D', 'PAUSE'], BEHIND_MAP);
   await game.click('3D');
-  await check('3D map', [...MAP, '2D', 'PAUSE'], BEHIND_MAP);
   await game.press('p');
   await check('paused map', [...MAP, '2D', 'RESUME', 'PAUSED'], BEHIND_MAP);
 }

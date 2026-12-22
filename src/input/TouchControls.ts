@@ -61,6 +61,7 @@ export class TouchControls {
       top: 'calc(8px + var(--safe-top))',
       left: 'calc(10px + var(--safe-left))',
       width: '74px',
+      fontSize: '14px', // RESUME is a text of the pause screen, not a label in flight
       display: 'none',
       zIndex: '61', // Above map, help and the word PAUSED
     });

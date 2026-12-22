@@ -9,6 +9,9 @@ export async function run(game) {
   let state = await game.press('g');
   game.expect('G opens the map', state.view === 'galacticMap' && await game.shows('ENGAGE WARP'), state.view);
   game.expect('the computer says so', (await game.sounds()).includes('galacticMap'), 'no galacticMap');
+  game.expect('the first time it opens in 3D, as on iOS',
+    await game.page.locator('.galactic-map-view canvas').isVisible() && !await game.page.locator('.classic-map').isVisible(), 'the flat map');
+  await game.useFlatMap();
   await game.screenshot('map');
   const cells = (await game.page.locator('.classic-map > div').allInnerTexts()).map(t => t.trim());
   game.expect('it shows 128 sectors with starbases and enemies in place',
@@ -104,10 +107,11 @@ async function look3D(game) {
   await game.screenshot('3d-turned');
   game.expect('dragging to the right turns the near side to the right, and chooses nothing', dragged?.[0] > place[51][0] + 20 && state.target === 51, { before: place[51], dragged });
 
-  for (let i = 0; i < 3; i++) await game.press('ArrowLeft');
-  await game.page.mouse.click(x + dragged[0], y + dragged[1]);
+  await game.click('BETA'); // Without the outer quadrant in front of it, the lower layer can be seen and clicked
+  await game.page.mouse.click(x + dragged[0], y + dragged[1] + 12); // Its outer side. The top is under the upper layer
   state = await game.step(1);
   game.expect('a click on the picture chooses the sector there', state.target === 51, state.target);
+  await game.click('ALL');
 
   await game.press('g');
   game.expect('closed, it leaves nothing on the page', await game.page.locator('.galactic-map-view canvas').count() === 0, 'a canvas');
@@ -116,4 +120,7 @@ async function look3D(game) {
   await game.click('2D');
   await game.step(1);
   game.expect('2D brings the grid back', await game.page.locator('.classic-map').isVisible() && await map.locator('canvas').count() === 0, 'no grid');
+  await game.press('g');
+  await game.press('g');
+  game.expect('and the flat map too is still chosen when it opens again', await game.page.locator('.classic-map').isVisible(), 'the 3D map');
 }

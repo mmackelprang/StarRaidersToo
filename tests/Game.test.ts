@@ -1043,6 +1043,24 @@ describe('Joystick and touch buttons', () => {
     expect(shown(running)).toEqual({ joystick: true, buttons: false, pause: false });
   });
 
+  it('a gamepad that connects ends the turn of the finger on the joystick, also after it is gone', async () => {
+    media.set(TOUCH);
+    const running = await start();
+    const put = (type: string, clientX: number) => stick().dispatchEvent(fakeEvent(type, { pointerId: 1, clientX, clientY: 75 }));
+    put('pointerdown', 150);
+    const turning = running.state().rotation;
+    await running.play(0.2);
+    expect(running.state().rotation).not.toEqual(turning);
+    plugIn(true);
+    const { rotation } = running.state();
+    await running.play(0.5);
+    expect(running.state().rotation).toEqual(rotation);
+    plugIn(false);
+    put('pointermove', 0);
+    await running.play(0.5);
+    expect(running.state().rotation).toEqual(rotation);
+  });
+
   it('are hidden in the viewer, and then as before', async () => {
     media.set(TOUCH);
     const running = await start();
@@ -1153,32 +1171,42 @@ describe('Joystick and touch buttons', () => {
 describe('The 3D map', () => {
   const canvases = ({ page }: RunningGame) => page.all().filter((e) => e.tag === 'canvas').length;
 
-  it('is still chosen when the map opens again, but not in the next game', async () => {
+  it('comes first in every game, and what the player chooses stays when the map opens again', async () => {
     const first = await start();
     const without = canvases(first);
     first.press('KeyG');
-    first.sounds();
-    first.click('3D');
-    expect(first.sounds()).toEqual(['beep']);
     expect(canvases(first)).toBe(without + 1);
+    first.sounds();
+    first.click('2D');
+    expect(first.sounds()).toEqual(['beep']);
+    expect(canvases(first)).toBe(without);
+    first.press('KeyG');
+    first.press('KeyG');
+    expect(canvases(first)).toBe(without);
+    first.click('3D');
     first.press('KeyG');
     expect(canvases(first)).toBe(without);
     first.press('KeyG');
     expect(canvases(first)).toBe(without + 1);
+    first.click('2D');
     const second = await start();
     second.press('KeyG');
-    expect(canvases(second)).toBe(without);
+    expect(canvases(second)).toBe(without + 1);
   });
 
   it('is drawn only while it is open', async () => {
     const running = await start();
     const render = vi.spyOn(GalacticMap3D.prototype, 'render');
+    await running.play(0.1);
+    expect(render).not.toHaveBeenCalled();
     running.press('KeyG');
+    await running.play(0.1);
+    expect(render).toHaveBeenCalled();
+    running.click('2D');
+    render.mockClear();
     await running.play(0.1);
     expect(render).not.toHaveBeenCalled();
     running.click('3D');
-    await running.play(0.1);
-    expect(render).toHaveBeenCalled();
     running.press('KeyG');
     render.mockClear();
     await running.play(0.5);
@@ -1197,7 +1225,6 @@ describe('The 3D map', () => {
     };
     const count = () => [scene.meshes.length, scene.materials.length, scene.textures.length, running.page.all().length, vi.getTimerCount()];
     running.press('KeyG');
-    running.click('3D');
     running.press('KeyG');
     const before = count();
     for (let i = 0; i < 20; i++) await openAndClose();

@@ -30,6 +30,7 @@ export class JoystickController {
   private radius = 0;
   /** The finger that steers. Others are ignored */
   private pointer: number | null = null;
+  private pointerType = '';
   private listeners = new AbortController();
 
   /** Callback fired when joystick state changes */
@@ -116,6 +117,10 @@ export class JoystickController {
 
   private bindEvents(): void {
     const { signal } = this.listeners;
+    // The first finger on the screen: the one that steered is gone, even if the browser never told. Before any element gets it
+    window.addEventListener('pointerdown', (e) => {
+      if (this.pointer !== null && e.isPrimary && e.pointerType === this.pointerType) this.release();
+    }, { signal, capture: true });
     this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), { signal });
     this.container.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal });
     // The last one comes whatever ends the touch
@@ -129,6 +134,7 @@ export class JoystickController {
   private onPointerDown(e: PointerEvent): void {
     if (this.pointer !== null || e.button > 0) return;
     this.pointer = e.pointerId;
+    this.pointerType = e.pointerType;
     this.container.setPointerCapture(e.pointerId);
     this.updateFromEvent(e);
   }

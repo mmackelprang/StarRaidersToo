@@ -25,8 +25,10 @@ const RADIANS_PER_PIXEL = Math.PI / 180;
 const ZOOM_PER_WHEEL = 0.001;
 /** A finger that moved less than this only tapped */
 const TAP_PIXELS = 8;
-/** How far from the middle of a sector a finger may be */
+/** How far from the middle of a sector a finger beside the map may be */
 const REACH_PIXELS = 24;
+/** The same for an enemy or a starbase, which are small on a phone */
+const BLIP_REACH_PIXELS = 12;
 
 const SECTORS = Array.from({ length: 128 }, (_, sector) => sector);
 /** The sides of a sector, by the bits of sectorCorners(), clockwise from outside, and how bright each is */
@@ -53,6 +55,14 @@ export const visibleSides = (corners: ScreenPlace[]) => SIDES.filter(({ corners:
   const [a, b, c] = side.map((i) => corners[i]);
   return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
 });
+
+/** Is a point within the corners of a side, which go round clockwise? */
+const isInside = (x: number, y: number, corners: ScreenPlace[]) => corners.every(([ax, ay], i) => {
+  const [bx, by] = corners[(i + 1) % corners.length];
+  return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= 0;
+});
+
+const blipRadius = ([, , scale]: ScreenPlace) => Math.max(4, scale * 0.17);
 
 const clamp = (value: number, { min, max }: { min: number; max: number }) => Math.max(min, Math.min(max, value));
 const isBetween = (value: number, { min, max }: { min: number; max: number }) => value >= min && value <= max;
@@ -153,18 +163,41 @@ export class GalacticMap3D {
     this.view.zoom = clamp(this.view.zoom * factor, ZOOM);
   }
 
-  /** Those in front cover others, so it is the nearest middle that counts */
+  /** What the player sees there: an enemy or a starbase, or else the sector in front, or else the nearest */
   private choose({ clientX, clientY }: PointerEvent): void {
     const { left, top, width, height } = this.canvas.getBoundingClientRect();
     const project = createProjection(this.view, { width, height });
-    let nearest = { sector: -1, distance: REACH_PIXELS };
-    for (const sector of SECTORS) {
-      if (!isBetween(sector, this.available)) continue;
-      const [x, y] = project(MIDDLES[sector]);
-      const distance = Math.hypot(x - (clientX - left), y - (clientY - top));
-      if (distance < nearest.distance) nearest = { sector, distance };
-    }
-    if (nearest.sector >= 0) this.callbacks.onSectorSelected(nearest.sector);
+    const [x, y] = [clientX - left, clientY - top];
+    const available = this.fromBackToFront(project).filter((sector) => isBetween(sector, this.available));
+
+    const nearest = (sectors: number[], reach: (place: ScreenPlace) => number): number | undefined => {
+      let best: { sector: number; distance: number } | undefined;
+      for (const sector of sectors) {
+        const place = project(MIDDLES[sector]);
+        const distance = Math.hypot(place[0] - x, place[1] - y);
+        if (distance <= reach(place) && distance < (best?.distance ?? Infinity)) best = { sector, distance };
+      }
+      return best?.sector;
+    };
+    const isOn = (sector: number) => {
+      const corners = CORNERS[sector].map(project);
+      return visibleSides(corners).some(({ corners: side }) => isInside(x, y, side.map((i) => corners[i])));
+    };
+    const sector = nearest(available.filter((s) => this.galaxy?.map[s].sectorType !== SectorGridType.Empty),
+      (place) => Math.max(BLIP_REACH_PIXELS, blipRadius(place)))
+      ?? available.filter(isOn).at(-1)
+      ?? nearest(available, () => REACH_PIXELS);
+    if (sector !== undefined) this.callbacks.onSectorSelected(sector);
+  }
+
+  /** In the order in which they are drawn. Ship and target come last, or the front would hide what is behind it */
+  private fromBackToFront(project: (place: Place) => ScreenPlace): number[] {
+    const isMarked = (sector: number) => sector === this.ship || sector === this.target;
+    const scale = MIDDLES.map((middle) => project(middle)[2]); // Larger the nearer it is
+    return [
+      ...SECTORS.filter((sector) => !isMarked(sector)).sort((a, b) => scale[a] - scale[b]),
+      ...new Set([this.ship, this.target].filter((sector) => CORNERS[sector])), // Once if they are the same
+    ];
   }
 
   // --- Picture ---
@@ -185,14 +218,10 @@ export class GalacticMap3D {
       ctx.fillRect(x, y, scale * 0.03, scale * 0.03);
     }
 
-    // The far ones first. The scale is larger the nearer it is
-    const sectors = SECTORS.map((sector) => ({ sector, middle: project(MIDDLES[sector]) }))
-      .sort((a, b) => a.middle[2] - b.middle[2]);
-    const isMarked = (sector: number) => sector === this.ship || sector === this.target;
-    for (const { sector } of sectors) if (!isMarked(sector)) this.drawSector(sector, CORNERS[sector].map(project));
-    // These come last, or the front would hide what is behind it
-    for (const sector of [this.ship, this.target]) if (CORNERS[sector]) this.drawSector(sector, CORNERS[sector].map(project));
-    for (const { sector, middle } of sectors) this.drawBlip(sector, middle);
+    const sectors = this.fromBackToFront(project);
+    for (const sector of sectors) this.drawSector(sector, CORNERS[sector].map(project));
+    // Over all sectors, or the front would hide what is behind it
+    for (const sector of sectors) this.drawBlip(sector, project(MIDDLES[sector]));
     ctx.globalAlpha = 1;
   }
 
@@ -211,7 +240,7 @@ export class GalacticMap3D {
     const isTarget = sector === this.target;
     const isShip = sector === this.ship;
     ctx.globalAlpha = isBetween(sector, this.available) ? 1 : FADED;
-    ctx.strokeStyle = isTarget ? '#f00' : isShip ? '#fff' : '#060';
+    ctx.strokeStyle = isTarget ? '#f00' : isShip ? '#fff' : '#080';
     ctx.lineWidth = isTarget || isShip ? 1.5 : 0.75;
     for (const { corners: side, light } of visibleSides(corners)) {
       ctx.beginPath();
@@ -229,13 +258,14 @@ export class GalacticMap3D {
   }
 
   /** In the colour of the flat map, with an edge that pulses as on iOS */
-  private drawBlip(sector: number, [x, y, scale]: ScreenPlace): void {
+  private drawBlip(sector: number, place: ScreenPlace): void {
+    const [x, y] = place;
     const type = this.galaxy!.map[sector].sectorType;
     if (type === SectorGridType.Empty) return;
     const isStarbase = type === SectorGridType.Starbase;
     const { ctx } = this;
     const points = isStarbase ? 8 : 4;
-    const radius = Math.max(4, scale * 0.17);
+    const radius = blipRadius(place);
     const turn = (this.seconds / SECONDS_PER_TURN) * 2 * Math.PI;
 
     ctx.globalAlpha = isBetween(sector, this.available) ? 1 : FADED;

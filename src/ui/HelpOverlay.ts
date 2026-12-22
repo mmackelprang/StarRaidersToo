@@ -6,6 +6,7 @@
 export class HelpOverlay {
   private container: HTMLDivElement;
   private _visible = false;
+  private readonly listeners = new AbortController();
 
   constructor(parentElement: HTMLElement) {
     this.container = document.createElement('div');
@@ -56,6 +57,7 @@ export class HelpOverlay {
       '  ENTER        Engage Warp';
 
     parentElement.appendChild(this.container);
+    window.addEventListener('resize', () => this.fit(), { signal: this.listeners.signal });
   }
 
   get visible(): boolean {
@@ -65,11 +67,19 @@ export class HelpOverlay {
   toggle(): void {
     this._visible = !this._visible;
     this.container.style.display = this._visible ? 'block' : 'none';
+    this.fit();
+  }
+
+  /** It takes mouse and fingers only to scroll. Otherwise they belong to the map under it */
+  private fit(): void {
+    const { scrollHeight, clientHeight } = this.container;
+    this.container.style.pointerEvents = scrollHeight > clientHeight ? 'auto' : 'none';
   }
 
   show(): void {
     this._visible = true;
     this.container.style.display = 'block';
+    this.fit();
   }
 
   hide(): void {
@@ -78,6 +88,7 @@ export class HelpOverlay {
   }
 
   dispose(): void {
+    this.listeners.abort();
     this.container.remove();
   }
 }

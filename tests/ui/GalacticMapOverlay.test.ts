@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
-import { placeOnScreen, START_VIEW } from '@/ui/GalaxyDisc';
+import { SectorGridType } from '@/core/types';
+import { createProjection, sectorCorners, sectorPlace, START_VIEW } from '@/ui/GalaxyDisc';
 import { FakeElement, fakeEvent, stubBrowser } from '../helpers/dom';
 
 beforeEach(() => { stubBrowser(); });
@@ -90,35 +91,37 @@ describe('The map in 3D', () => {
     return { ...setup, canvases, grid, swap };
   }
 
-  it('starts flat, swaps at the button, which then offers the way back', () => {
+  it('starts in 3D as on iOS, swaps at the button, which then offers the way back', () => {
     const { swap, canvases, grid, log } = open();
-    expect([canvases().length, grid.style.display]).toEqual([0, 'grid']);
-    swap('3D');
     expect([canvases().length, grid.style.display]).toEqual([1, 'none']);
     swap('2D');
     expect([canvases().length, grid.style.display]).toEqual([0, 'grid']);
+    swap('3D');
+    expect([canvases().length, grid.style.display]).toEqual([1, 'none']);
     expect(log).toEqual(['dimension', 'dimension']);
   });
 
   it('does not swap while the game is paused', () => {
     const { swap, canvases, log, game } = open();
     game.goesOn = false;
-    swap('3D');
-    expect([canvases().length, log]).toEqual([0, []]);
+    swap('2D');
+    expect([canvases().length, log]).toEqual([1, []]);
   });
 
-  it('closed it is gone, and opened again it is still 3D', () => {
-    const { swap, canvases, map } = open();
-    swap('3D');
+  it('closed it is gone, and opened again it is what the player chose', () => {
+    const { swap, canvases, grid, map } = open();
     map.hide();
     expect(canvases()).toEqual([]);
     map.show();
     expect(canvases()).toHaveLength(1);
+    swap('2D');
+    map.hide();
+    map.show();
+    expect([canvases().length, grid.style.display]).toEqual([0, 'grid']);
   });
 
   it('opening, swapping and closing 20 times leaves nothing more behind than once', () => {
     const { swap, map, parent } = open();
-    swap('3D');
     map.hide();
     const before = parent.all().length;
     for (let i = 0; i < 20; i++) {
@@ -130,26 +133,62 @@ describe('The map in 3D', () => {
     expect(parent.all()).toHaveLength(before);
   });
 
-  it('a tap chooses the sector there, but none outside the chosen quadrant', () => {
-    const { swap, canvases, targets, button } = open();
-    swap('3D');
-    const tap = (sector: number) => {
-      const [clientX, clientY] = placeOnScreen(START_VIEW, { width: 150, height: 150 }, sector);
+  /** Taps the middle of what the player sees of a sector, and returns what that chooses */
+  function openToTap() {
+    const { canvases, targets, map, button } = open();
+    const galaxy = new GalaxyMapModel(1);
+    for (const sector of galaxy.map) sector.sectorType = SectorGridType.Empty;
+    const at = createProjection(START_VIEW, { width: 150, height: 150 });
+    const CORNERS = { top: [4, 5, 6, 7], outside: [1, 3, 5, 7] };
+    /** `aside`: how many pixels a finger misses it by */
+    const tap = (sector: number, side: 'top' | 'outside' | 'blip', aside = 0) => {
+      const seen = side === 'blip' ? [sectorPlace(sector)] : CORNERS[side].map((i) => sectorCorners(sector)[i]);
+      const places = seen.map(at);
+      const [clientX, clientY] = [aside, 0].map((miss, axis) => miss + places.reduce((sum, place) => sum + place[axis], 0) / places.length);
+      targets.length = 0;
       for (const type of ['pointerdown', 'pointerup']) canvases()[0].dispatchEvent(fakeEvent(type, { pointerId: 1, clientX, clientY }));
+      return targets.at(-1);
     };
-    for (const sector of [0, 15, 16, 64, 127]) tap(sector);
-    expect(targets).toEqual([0, 15, 16, 64, 127]);
+    return { map, galaxy, tap, button };
+  }
+  const row = (first: number) => Array.from({ length: 16 }, (_, column) => first + column);
+
+  it('a tap on the side of a sector that can be seen chooses it', () => {
+    const { map, galaxy, tap, button } = openToTap();
+    map.updateDisplay(galaxy, -1, -1);
+    const upper = [0, 32, 64, 96].flatMap(row);
+    expect(upper.map((sector) => tap(sector, 'top'))).toEqual(upper);
+    // The lower layer. At both ends it is behind the next column of the upper one, until the player turns the map
+    const middle = (first: number) => row(first).slice(1, -1);
+    expect(middle(16).map((sector) => tap(sector, 'outside'))).toEqual(middle(16));
+    // Of the inner quadrants it can be seen when one is chosen
+    for (const [name, first] of [['BETA', 48], ['GAMMA', 80], ['DELTA', 112]] as const) {
+      button(name).dispatchEvent(fakeEvent('click'));
+      map.updateDisplay(galaxy, -1, first - 9); // The target is drawn over its neighbours, so not one of the lower layer
+      expect(middle(first).map((sector) => tap(sector, 'outside')), name).toEqual(middle(first));
+    }
+  });
+
+  it('a tap on an enemy or a starbase chooses its sector, whatever is in front of it', () => {
+    const { map, galaxy, tap } = openToTap();
+    for (const sector of [40, 58, 70, 90, 100, 127]) {
+      galaxy.map[sector].sectorType = sector % 2 ? SectorGridType.Enemy : SectorGridType.Starbase;
+    }
+    map.updateDisplay(galaxy, -1, -1);
+    for (const sector of [40, 58, 70, 90, 100, 127]) expect(tap(sector, 'blip')).toBe(sector);
+    expect(tap(58, 'blip', 10)).toBe(58);
+  });
+
+  it('a tap chooses nothing outside the chosen quadrant', () => {
+    const { map, galaxy, tap, button } = openToTap();
     button('BETA').dispatchEvent(fakeEvent('click'));
-    targets.length = 0;
-    tap(0);
-    tap(40);
-    expect(targets.every((sector) => sector >= 32 && sector < 64)).toBe(true);
-    expect(targets.at(-1)).toBe(40);
+    map.updateDisplay(galaxy, 64, 48);
+    for (const sector of row(0)) expect([undefined, ...row(32), ...row(48)]).toContain(tap(sector, 'top'));
+    expect(tap(40, 'top')).toBe(40);
   });
 
   it('dragging and pinching choose nothing', () => {
-    const { swap, canvases, targets } = open();
-    swap('3D');
+    const { canvases, targets } = open();
     const finger = (type: string, pointerId: number, clientX: number) =>
       canvases()[0].dispatchEvent(fakeEvent(type, { pointerId, clientX, clientY: 75 }));
     finger('pointerdown', 1, 60);

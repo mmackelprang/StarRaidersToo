@@ -41,7 +41,7 @@ const inHud = name => name.startsWith('HUD');
 const overlap = (a, b) => !(inHud(a.name) && inHud(b.name) && (a.name === 'HUD line' || b.name === 'HUD line'))
   && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0.5;
 
-function faults(found, { width, height, notch = NONE }, smallestFont) {
+function faults(found, { width, height, notch = NONE }, smallestFontOf) {
   const wrong = [];
   found.forEach((a, i) => {
     for (const b of found.slice(i + 1)) if (overlap(a, b)) wrong.push(`${a.name} and ${b.name}`);
@@ -49,7 +49,7 @@ function faults(found, { width, height, notch = NONE }, smallestFont) {
     if (isOutside && a.name !== 'HUD line') wrong.push(`${a.name} is cut off`);
     if (a.isButton && (a.right - a.x < 43.5 || a.bottom - a.y < 43.5)) wrong.push(`${a.name} is smaller than 44 px`);
     if (a.spills) wrong.push(`the text does not fit on ${a.name}`);
-    if (a.font !== null && a.font < smallestFont) wrong.push(`${a.name} has letters of ${a.font} px`);
+    if (a.font !== null && a.font < smallestFontOf(a.name)) wrong.push(`${a.name} has letters of ${a.font} px`);
   });
   return wrong;
 }
@@ -64,15 +64,15 @@ export async function useScreen(game, { width, height, notch = NONE }) {
 
 /**
  * At every size: what must be on the screen, readable, and nothing over anything else.
- * `ignored` are names of things that this screen covers. `also(label)` can look at more at each size.
+ * `smallestFont` is a number of pixels, and `fonts` has other ones for some names. `ignored` are names of things that this screen covers. `also(label)` can look at more at each size.
  */
-export async function look(game, what, { parts, expected, smallestFont, ignored = [], also }) {
+export async function look(game, what, { parts, expected, smallestFont, fonts = {}, ignored = [], also }) {
   for (const size of SIZES) {
     await useScreen(game, size);
     const found = await measure(game.page, parts, ignored);
     const missing = expected.filter(part => !found.some(({ name }) => name === part)).map(part => `no ${part}`);
     const label = `${what} at ${size.width} x ${size.height}${size.notch ? ' with a notch' : ''}`;
-    const wrong = [...missing, ...faults(found, size, smallestFont)];
+    const wrong = [...missing, ...faults(found, size, name => fonts[name] ?? smallestFont)];
     game.expect(`${label}: readable, and nothing overlaps or is cut off`, wrong.length === 0, wrong);
     await game.screenshot(label.replace(' at', ''));
     await also?.(label);

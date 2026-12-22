@@ -122,12 +122,15 @@ describe('Fingers on the joystick', () => {
   function setUp() {
     const parent = new FakeElement();
     const stick = new JoystickController(parent.asHtml());
-    const finger = (type: string, pointerId: number, clientX = 75, clientY = 75) => {
-      const event = fakeEvent(type, { pointerId, clientX, clientY });
+    const finger = (type: string, pointerId: number, clientX = 75, clientY = 75, isPrimary = false) => {
+      const event = fakeEvent(type, { pointerId, clientX, clientY, isPrimary, pointerType: 'touch' });
       parent.children[0].dispatchEvent(event);
       return event;
     };
-    return { stick, finger };
+    /** On the glass, anywhere. The window gets it first */
+    const touch = (pointerId: number, isPrimary: boolean, pointerType = 'touch') =>
+      window.dispatchEvent(fakeEvent('pointerdown', { pointerId, isPrimary, pointerType }));
+    return { stick, finger, touch };
   }
 
   it('one finger to the right turns right, with full force at the rim', () => {
@@ -168,6 +171,41 @@ describe('Fingers on the joystick', () => {
     expect(stick.displacement).toBe(0);
     finger('pointerdown', 2, 0);
     expect(stick.yThrust).toBeCloseTo(-0.01);
+  });
+
+  it('if the browser never told the end of a touch, the next first touch ends it, wherever it is', () => {
+    const { stick, finger, touch } = setUp();
+    finger('pointerdown', 1, 150);
+    touch(2, true); // For example on FIRE
+    expect(stick.displacement).toBe(0);
+    finger('pointerdown', 1, 150);
+    touch(3, true);
+    finger('pointerdown', 3, 0, 75, true);
+    expect(stick.yThrust).toBeCloseTo(-0.01);
+  });
+
+  it('other fingers and a mouse do not end it', () => {
+    const { stick, finger, touch } = setUp();
+    finger('pointerdown', 1, 150);
+    touch(2, false);
+    touch(3, true, 'mouse');
+    expect(stick.yThrust).toBeCloseTo(0.01);
+  });
+
+  it('dispose() leaves no listener on the window', () => {
+    const { stick, finger, touch } = setUp();
+    finger('pointerdown', 1, 150);
+    stick.dispose();
+    touch(2, true);
+    expect(stick.displacement).toBe(1);
+  });
+
+  it('a finger that comes after one on FIRE steers', () => {
+    const { stick, finger, touch } = setUp();
+    touch(1, true);
+    touch(2, false);
+    finger('pointerdown', 2, 150);
+    expect(stick.yThrust).toBeCloseTo(0.01);
   });
 
   it('a touch makes no click or selection', () => {

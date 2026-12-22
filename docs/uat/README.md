@@ -111,9 +111,11 @@ a warp, and they are destroyed until a starbase repairs them. A hit without shie
 **Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
 A warp costs the distance in sectors times the difficulty; one to the own sector is refused with `torpedo_fail`. The game
 goes on behind the map: shields still work there, but not fire, speed, view and steering. ALL says "galactic map" without a beep.
-3D swaps the grid for the disc of iOS (`GalaxyMapDisplay.swift`), with the same target, quadrant and colours: Alpha is the outer arc, in
-front, and column 1 is on the left. Dragging turns it a degree per pixel, so that the near side follows the finger, and tilts it a
-little; pinching or the wheel zooms from 0.75 to 1.2. A tap chooses a sector. The game remembers 3D or 2D until it ends.
+It opens as the disc of iOS (`GalaxyMapDisplay.swift`), and 2D swaps it for the flat grid, with the same target, quadrant and colours.
+The game remembers the choice until it ends. Alpha is the outer arc, in front, and column 1 is on the left. Dragging turns it a
+degree per pixel, so that the near side follows the finger, and tilts it a little; pinching or the wheel zooms from 0.75 to 1.2.
+A tap chooses the enemy or starbase there, or else the sector that is seen there. Sectors behind others can be tapped after a
+quadrant button, which takes the other quadrants away.
 
 **Touch.** On a touch screen there are buttons beside the joystick. Each acts once, when the finger comes down, and does and
 sounds what its key does. PAUSE is top left, also on the map, and turns into RESUME, which everyone gets, also with a mouse or

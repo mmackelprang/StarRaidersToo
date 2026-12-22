@@ -98,6 +98,41 @@ export async function run(game) {
   game.expect('and the finger that was on the joystick turns nothing any more', await isStill(), 'still turning');
   await game.fingers({});
 
+  await game.fingers({ right: fire });
+  await game.fingers({ right: fire, left: stick });
+  from = await game.fingers({ right: fire, left: right });
+  state = await game.step(10);
+  game.expect('a finger that comes to the joystick while FIRE is held steers', turnOf(from, state) > 0.02, [from.rotation, state.rotation]);
+  await game.fingers({ left: right });
+  from = await game.fingers({ left: right, right: fire });
+  state = await game.step(10);
+  game.expect('and goes on when FIRE is lifted and touched again', turnOf(from, state) > 0.02, [from.rotation, state.rotation]);
+  await game.fingers({});
+
+  await game.fingers({ left: stick });
+  await game.fingers({ left: right });
+  await game.gamepad({});
+  await game.step(1);
+  const padStopsIt = await isStill();
+  await game.unplugGamepad();
+  await game.step(1);
+  game.expect('a gamepad that connects ends the turn of a finger, also after it is gone', padStopsIt && await isStill(), { padStopsIt });
+  await game.fingers({});
+
+  const { width, height } = game.page.viewportSize();
+  await game.fingers({ left: stick });
+  await game.fingers({ left: right });
+  await game.resize({ width: height, height: width });
+  await game.fingers({});
+  game.expect('the phone is turned with a finger on the joystick: when it is lifted the ship flies straight', await isStill(), 'still turning');
+  const middle = await game.middleOf(game.page.locator('#joystick-container'));
+  await game.fingers({ left: middle });
+  from = await game.fingers({ left: { x: middle.x + 60, y: middle.y } });
+  state = await game.step(10);
+  game.expect('and the joystick steers where it is now', turnOf(from, state) > 0.02, [from.rotation, state.rotation]);
+  await game.fingers({});
+  await game.resize({ width, height });
+
   // Off the button and on it again, as an unsure finger does
   await game.until(s => s.torpedoes.length === 0, 200, 10);
   await game.fingers({ right: fire });
@@ -117,6 +152,7 @@ export async function run(game) {
   game.expect('MAP opens the map, without choosing a sector or closing it by the same tap',
     state.view === 'galacticMap' && state.target === from.target && (await game.sounds()).sort().join() === 'beep,galacticMap', [state.view, state.target]);
   game.expect('and hides joystick and flight buttons', !await isShown(/^fire/i) && !await game.page.locator('#joystick-container').isVisible(), 'still there');
+  await game.tap(/^2D$/);
   state = await game.tap(game.page.locator('.classic-map > div').nth(65));
   game.expect('a tap chooses a sector', state.target === 65, state.target);
   await game.screenshot('map');

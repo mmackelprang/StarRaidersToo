@@ -120,8 +120,16 @@ export class Game {
     return this.press('Enter');
   }
 
-  /** Click a sector on the open galactic map */
+  /** The galactic map opens in 3D the first time. Swap to the flat one, as a player does, unless it is there already */
+  async useFlatMap() {
+    const button = this.page.getByRole('button', { name: '2D' });
+    if (await button.isVisible()) await button.click();
+    return this.step(1);
+  }
+
+  /** Click a sector on the open galactic map, on the flat one */
   async chooseSector(sector) {
+    await this.useFlatMap();
     await this.page.locator('.classic-map > div').nth(sector).click();
     return this.step(1);
   }

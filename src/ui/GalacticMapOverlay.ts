@@ -15,6 +15,9 @@ import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { START_VIEW } from '@/ui/GalaxyDisc';
 import { createGameButton } from '@/ui/GameButton';
 
+/** The first time in every game. Afterwards the map opens as the player left it. iOS: threeDMode in GalaxyMapDisplay.swift */
+const OPENS_IN_3D = true;
+
 export interface GalacticMapCallbacks {
   onTargetChanged: (sectorIndex: number) => void;
   onWarpRequested: () => void;
@@ -34,7 +37,7 @@ export class GalacticMapOverlay {
   /** Exists only while the map is open in 3D */
   private map3D: GalacticMap3D | null = null;
   private readonly view3D = { ...START_VIEW };
-  private is3D = false;
+  private is3D = OPENS_IN_3D;
   private isOpen = false;
   /** What updateDisplay() showed last, for a 3D map that is made later */
   private shown: { galaxy: GalaxyMapModel; ship: number; target: number } | null = null;
@@ -66,7 +69,7 @@ export class GalacticMapOverlay {
 
     // Top left stays free for PAUSE, and the middle for the word PAUSED
     const closeButton = this.addButton(this.overlay, 'CLOSE', () => this.callbacks.onClose());
-    Object.assign(closeButton.style, { gridArea: 'close', justifySelf: 'end', width: '74px' });
+    Object.assign(closeButton.style, { gridArea: 'close', justifySelf: 'end', width: '74px', fontSize: '14px' });
 
     const panel = document.createElement('div');
     panel.className = 'galactic-map-panel';
@@ -81,7 +84,7 @@ export class GalacticMapOverlay {
       this.addButton(panel, quadrant.toUpperCase(), () => this.selectQuadrant(quadrant));
     }
     this.addButton(panel, 'ALL', () => this.selectQuadrant(null));
-    this.dimensionButton = this.addButton(panel, '3D', () => this.swapDimension());
+    this.dimensionButton = this.addButton(panel, '', () => this.swapDimension());
     this.addButton(panel, 'SHIELDS', () => this.callbacks.onShields());
     this.addButton(panel, 'ENGAGE WARP', () => this.callbacks.onWarpRequested(), '#f33', '#220000');
     this.overlay.appendChild(panel);
@@ -91,7 +94,6 @@ export class GalacticMapOverlay {
     this.mapContainer.className = 'galactic-map-view';
     Object.assign(this.mapContainer.style, { gridArea: 'map', position: 'relative' });
     this.classicMap = new ClassicMapRenderer(this.mapContainer);
-    this.classicMap.show();
     this.overlay.appendChild(this.mapContainer);
 
     // Wire cell click → target selection
@@ -115,6 +117,7 @@ export class GalacticMapOverlay {
     });
     this.overlay.appendChild(this.sectorSlider);
 
+    this.showDimension();
     parentElement.appendChild(this.overlay);
   }
 
