@@ -26,7 +26,6 @@ export class GalacticMapOverlay {
   private sectorSlider: HTMLInputElement;
   private targetLabel: HTMLSpanElement;
   private callbacks: GalacticMapCallbacks;
-  private currentQuadrant: KnownQuadrants | null = null;
 
   constructor(parentElement: HTMLElement, callbacks: GalacticMapCallbacks) {
     this.callbacks = callbacks;
@@ -143,27 +142,32 @@ export class GalacticMapOverlay {
 
   private selectQuadrant(quadrant: KnownQuadrants | null): void {
     if (!this.callbacks.mayChoose()) return;
-    this.currentQuadrant = quadrant;
+    this.showQuadrant(quadrant);
 
     if (quadrant) {
       const range = QUADRANT_RANGES[quadrant];
-      this.sectorSlider.min = String(range.min);
-      this.sectorSlider.max = String(range.max);
-      this.classicMap.setAvailable(range.min, range.max);
       // The middle, as alpha() to delta() in ZylonGameViewController.swift: 16, 48, 80 and 112
       const mid = Math.ceil((range.min + range.max) / 2);
       this.sectorSlider.value = String(mid);
       this.callbacks.onTargetChanged(mid);
-    } else {
-      this.sectorSlider.min = '0';
-      this.sectorSlider.max = '127';
-      this.classicMap.setAvailable(0, 127);
     }
 
     this.callbacks.onQuadrantSelected(quadrant);
   }
 
+  /** Limit slider and map to a quadrant, or to none */
+  private showQuadrant(quadrant: KnownQuadrants | null): void {
+    const { min, max } = quadrant ? QUADRANT_RANGES[quadrant] : { min: 0, max: 127 };
+    this.sectorSlider.min = String(min);
+    this.sectorSlider.max = String(max);
+    this.classicMap.setAvailable(min, max);
+  }
+
   updateDisplay(galaxy: GalaxyMapModel, shipSector: number, targetSector: number): void {
+    // The target after an arrival may be anywhere, and the slider cannot go outside its range
+    if (targetSector < Number(this.sectorSlider.min) || targetSector > Number(this.sectorSlider.max)) {
+      this.showQuadrant(null);
+    }
     this.classicMap.updateDisplay(galaxy, shipSector, targetSector);
     this.sectorSlider.value = String(targetSector);
 

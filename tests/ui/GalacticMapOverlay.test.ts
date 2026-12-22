@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
 import { FakeElement, fakeEvent, stubBrowser } from '../helpers/dom';
 
@@ -10,14 +11,14 @@ function setUp() {
   const targets: number[] = [];
   const quadrants: unknown[] = [];
   const game = { goesOn: true };
-  new GalacticMapOverlay(parent.asHtml(), {
+  const map = new GalacticMapOverlay(parent.asHtml(), {
     onTargetChanged: (index) => { targets.push(index); },
     onWarpRequested: () => {},
     onQuadrantSelected: (quadrant) => { quadrants.push(quadrant); },
     mayChoose: () => game.goesOn,
   });
   const button = (text: string) => parent.all().find((e) => e.tag === 'button' && e.textContent === text)!;
-  return { game, targets, quadrants, button, slider: parent.all().find((e) => e.tag === 'input')! };
+  return { map, game, targets, quadrants, button, slider: parent.all().find((e) => e.tag === 'input')! };
 }
 
 describe('Galactic map', () => {
@@ -32,6 +33,18 @@ describe('Galactic map', () => {
     game.goesOn = false;
     for (const name of ['ALPHA', 'ALL']) button(name).dispatchEvent(fakeEvent('click'));
     expect([targets, quadrants, slider.min, slider.max]).toEqual([[], [], '0', '127']);
+  });
+
+  it('a target outside the chosen quadrant widens the slider, one inside does not', () => {
+    const { map, targets, button, slider } = setUp();
+    const galaxy = new GalaxyMapModel(1);
+    button('BETA').dispatchEvent(fakeEvent('click'));
+    map.updateDisplay(galaxy, 64, 50);
+    expect([slider.min, slider.value, slider.max]).toEqual(['32', '50', '63']);
+    map.updateDisplay(galaxy, 64, 100);
+    expect([slider.min, slider.value, slider.max]).toEqual(['0', '100', '127']);
+    map.navigateByDelta(1);
+    expect(targets.at(-1)).toBe(101);
   });
 
   it('the slider leaves the arrow keys to the game', () => {

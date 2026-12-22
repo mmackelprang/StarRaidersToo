@@ -76,6 +76,21 @@ describe('The target on the galactic map', () => {
     const slider = running.page.all().find((e) => e.type === 'range')!;
     expect(slider.value).toBe(String(target));
   });
+
+  it('moves on from the new one after the arrival, whatever quadrant was chosen before', async () => {
+    const running = await start();
+    running.press('KeyG');
+    running.click('ALPHA');
+    running.press('Enter');
+    await running.play(5);
+    vi.spyOn(Math, 'random').mockReturnValue(0.8); // Of 0 to 126
+    await running.play(1.1);
+    vi.mocked(Math.random).mockRestore();
+    expect(running.state()).toMatchObject({ sector: 16, target: 101 });
+    running.press('KeyG');
+    running.press('ArrowRight');
+    expect(running.state().target).toBe(102);
+  });
 });
 
 describe('Timers of a sector', () => {

@@ -7,16 +7,30 @@ export class FakeElement extends EventTarget {
   className = '';
   id = '';
   textContent = '';
-  type = '';
-  min = '';
-  max = '';
-  value = '';
+  private readonly input = { type: '', min: '', max: '', value: '' };
   offsetWidth = 150;
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
 
   constructor(readonly tag = 'div') {
     super();
+  }
+
+  get type() { return this.input.type; }
+  set type(type: string) { this.setInput({ type }); }
+  get min() { return this.input.min; }
+  set min(min: string) { this.setInput({ min }); }
+  get max() { return this.input.max; }
+  set max(max: string) { this.setInput({ max }); }
+  get value() { return this.input.value; }
+  set value(value: string) { this.setInput({ value }); }
+
+  /** As a browser does, a slider keeps its value between min and max, whichever of them changes */
+  private setInput(change: Partial<FakeElement['input']>): void {
+    const input = Object.assign(this.input, change);
+    if (input.type !== 'range') return;
+    const min = Number(input.min || 0);
+    input.value = String(Math.max(min, Math.min(Number(input.max || 100), Number(input.value))));
   }
 
   appendChild(child: FakeElement): void {
