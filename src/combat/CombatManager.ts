@@ -242,6 +242,10 @@ export class CombatManager {
     return this.enemies.length;
   }
 
+  get activeEnemies(): readonly HumonShip[] {
+    return this.enemies;
+  }
+
   get activeStation(): ZylonStation | null {
     return this.station;
   }
