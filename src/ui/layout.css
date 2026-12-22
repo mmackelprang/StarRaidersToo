@@ -1,0 +1,78 @@
+/*
+ * What depends on the shape of the screen. The rest of the look is in the classes that make the elements.
+ * docs/uat/README.md lists the sizes that the suite checks.
+ */
+
+:root {
+  /* What notch, rounded corners and home indicator cover */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --tactical-top: 40px;
+
+  /* Messages of the ship's computer: beside the joystick */
+  --message-top: 67%;
+  --message-left: max(190px, 20%);
+  --message-right: 5%;
+}
+
+/* The tactical display goes below the line about the enemies instead of beside it */
+@media (max-width: 600px) {
+  :root { --tactical-top: 62px; }
+}
+
+/* As in TouchControls: 3 columns of 64 px, and 3 rows of 56 px above the HUD line */
+@media (pointer: coarse) {
+  :root { --message-right: 228px; }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  :root {
+    --message-top: calc(100% - 306px - var(--safe-bottom));
+    --message-left: 140px;
+    --message-right: 10px;
+  }
+}
+
+/* The galactic map: the buttons beside it on a wide screen, above it on a tall one */
+.galactic-map-overlay {
+  grid-template:
+    '. close' 44px
+    'map panel' minmax(0, 1fr)
+    'slider panel' 44px / minmax(0, 1fr) 184px;
+}
+
+.galactic-map-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-content: center;
+}
+
+.galactic-map-panel > .wide {
+  grid-column: 1 / -1;
+}
+
+.galactic-map-view {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+/* Square sectors, as large as they fit */
+.classic-map {
+  width: min(100cqw, 200cqh);
+  height: min(50cqw, 100cqh);
+}
+
+@media (orientation: portrait) {
+  .galactic-map-overlay {
+    grid-template:
+      '. close' 44px
+      'panel panel' auto
+      'map map' minmax(0, 1fr)
+      'slider slider' 44px / minmax(0, 1fr) 74px;
+  }
+}

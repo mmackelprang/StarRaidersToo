@@ -65,7 +65,7 @@ export class PrologueScreen implements Screen {
     this.skipButton = document.createElement('button');
     this.skipButton.textContent = 'SKIP >>';
     this.skipButton.style.cssText =
-      'position:absolute;bottom:40px;right:40px;' +
+      'position:absolute;bottom:calc(40px + var(--safe-bottom));right:calc(40px + var(--safe-right));' +
       'background:transparent;border:1px solid #888;color:#888;' +
       'font-family:"Courier New",monospace;font-size:1vw;' +
       'padding:0.5vh 1.5vw;cursor:pointer;opacity:0;' +

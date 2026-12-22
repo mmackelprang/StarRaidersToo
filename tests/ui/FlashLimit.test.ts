@@ -12,7 +12,8 @@ function setUp(reducedMotion = false) {
   const hud = new HudOverlay(parent.asHtml(), limit);
   hud.setShields(true);
   const final = new FinalFlash(parent.asHtml(), limit);
-  const find = (name: string) => parent.children.find((e) => e.className === name)!.style;
+  const elements = parent.all(); // Also after they are taken off the page
+  const find = (name: string) => elements.find((e) => e.className === name)!.style;
   const alphaOf = () => Number(/([\d.]+)\)$/.exec(find('shield-tint').background)![1]);
   const shieldIsLit = () => alphaOf() > 0.14;
   const finalIsLit = () => find('final-flash').opacity !== '0';

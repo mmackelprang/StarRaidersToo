@@ -2,27 +2,43 @@
  * Galactic map overlay with quadrant buttons and sector selector.
  * Ported from ZylonGameViewController quadrant button actions (lines 530-620).
  *
- * Layout: 4 quadrant buttons (Alpha/Beta/Gamma/Delta) + All button,
- *         a sector slider (range depends on selected quadrant),
- *         warp button, and the ClassicMapRenderer.
+ * 4 quadrant buttons (Alpha/Beta/Gamma/Delta) + All button, a sector slider (range depends on
+ * selected quadrant), warp button, and the map itself: flat (ClassicMapRenderer) or in 3D (GalacticMap3D).
+ * A player without keys also needs the shields here, as on iOS, and a way out. layout.css arranges it.
  */
 
 import { KnownQuadrants } from '@/core/types';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { sectorQuadrant, sectorQuadrantNumber, QUADRANT_RANGES } from '@/galaxy/SectorGrid';
 import { ClassicMapRenderer } from '@/ui/ClassicMapRenderer';
+import { GalacticMap3D } from '@/ui/GalacticMap3D';
+import { START_VIEW } from '@/ui/GalaxyDisc';
+import { createGameButton } from '@/ui/GameButton';
 
 export interface GalacticMapCallbacks {
   onTargetChanged: (sectorIndex: number) => void;
   onWarpRequested: () => void;
   onQuadrantSelected: (quadrant: KnownQuadrants | null) => void;
+  /** The player swapped the flat map and the one in 3D */
+  onDimensionChanged: () => void;
+  onShields: () => void;
+  onClose: () => void;
   /** False while the game is paused or over */
   mayChoose: () => boolean;
 }
 
 export class GalacticMapOverlay {
   private overlay: HTMLDivElement;
+  private mapContainer: HTMLDivElement;
   private classicMap: ClassicMapRenderer;
+  /** Exists only while the map is open in 3D */
+  private map3D: GalacticMap3D | null = null;
+  private readonly view3D = { ...START_VIEW };
+  private is3D = false;
+  private isOpen = false;
+  /** What updateDisplay() showed last, for a 3D map that is made later */
+  private shown: { galaxy: GalaxyMapModel; ship: number; target: number } | null = null;
+  private dimensionButton: HTMLButtonElement;
   private sectorSlider: HTMLInputElement;
   private targetLabel: HTMLSpanElement;
   private callbacks: GalacticMapCallbacks;
@@ -38,54 +54,48 @@ export class GalacticMapOverlay {
       left: '0',
       width: '100%',
       height: '100%',
+      boxSizing: 'border-box',
       display: 'none',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
+      gap: '8px',
+      padding: 'calc(8px + var(--safe-top)) calc(10px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(10px + var(--safe-left))',
       background: 'rgba(0, 0, 0, 0.85)',
       color: '#0f0',
       fontFamily: 'monospace',
       zIndex: '50',
     });
 
-    // Quadrant buttons row
-    const buttonRow = document.createElement('div');
-    Object.assign(buttonRow.style, {
-      display: 'flex',
-      gap: '8px',
-      marginBottom: '8px',
-    });
+    // Top left stays free for PAUSE, and the middle for the word PAUSED
+    const closeButton = this.addButton(this.overlay, 'CLOSE', () => this.callbacks.onClose());
+    Object.assign(closeButton.style, { gridArea: 'close', justifySelf: 'end', width: '74px' });
 
-    const quadrants: (KnownQuadrants | null)[] = [
-      KnownQuadrants.Alpha,
-      KnownQuadrants.Beta,
-      KnownQuadrants.Gamma,
-      KnownQuadrants.Delta,
-      null, // "All" button
-    ];
+    const panel = document.createElement('div');
+    panel.className = 'galactic-map-panel';
+    panel.style.gridArea = 'panel';
 
-    for (const q of quadrants) {
-      const btn = document.createElement('button');
-      btn.textContent = q ? q.toUpperCase() : 'ALL';
-      Object.assign(btn.style, {
-        padding: '4px 12px',
-        background: '#002200',
-        color: '#0f0',
-        border: '1px solid #0f0',
-        fontFamily: 'monospace',
-        cursor: 'pointer',
-        fontSize: '12px',
-      });
-      btn.addEventListener('click', () => this.selectQuadrant(q));
-      buttonRow.appendChild(btn);
-    }
-    this.overlay.appendChild(buttonRow);
-
-    // Target label
     this.targetLabel = document.createElement('span');
-    this.targetLabel.style.marginBottom = '4px';
-    this.targetLabel.style.fontSize = '14px';
-    this.overlay.appendChild(this.targetLabel);
+    this.targetLabel.className = 'galactic-map-target wide';
+    Object.assign(this.targetLabel.style, { fontSize: '14px', textAlign: 'center' });
+    panel.appendChild(this.targetLabel);
+
+    for (const quadrant of [KnownQuadrants.Alpha, KnownQuadrants.Beta, KnownQuadrants.Gamma, KnownQuadrants.Delta]) {
+      this.addButton(panel, quadrant.toUpperCase(), () => this.selectQuadrant(quadrant));
+    }
+    this.addButton(panel, 'ALL', () => this.selectQuadrant(null));
+    this.dimensionButton = this.addButton(panel, '3D', () => this.swapDimension());
+    this.addButton(panel, 'SHIELDS', () => this.callbacks.onShields());
+    this.addButton(panel, 'ENGAGE WARP', () => this.callbacks.onWarpRequested(), '#f33', '#220000');
+    this.overlay.appendChild(panel);
+
+    // The map, flat or in 3D
+    this.mapContainer = document.createElement('div');
+    this.mapContainer.className = 'galactic-map-view';
+    Object.assign(this.mapContainer.style, { gridArea: 'map', position: 'relative' });
+    this.classicMap = new ClassicMapRenderer(this.mapContainer);
+    this.classicMap.show();
+    this.overlay.appendChild(this.mapContainer);
+
+    // Wire cell click → target selection
+    this.classicMap.setCellClickHandler((index) => this.setTargetSector(index));
 
     // Sector slider
     this.sectorSlider = document.createElement('input');
@@ -93,10 +103,8 @@ export class GalacticMapOverlay {
     this.sectorSlider.min = '0';
     this.sectorSlider.max = '127';
     this.sectorSlider.value = '68';
-    Object.assign(this.sectorSlider.style, {
-      width: '80%',
-      marginBottom: '8px',
-    });
+    this.sectorSlider.setAttribute('aria-label', 'Target sector');
+    Object.assign(this.sectorSlider.style, { gridArea: 'slider', width: '100%', height: '44px', margin: '0', accentColor: '#0a0' });
     this.sectorSlider.addEventListener('input', () => {
       const idx = parseInt(this.sectorSlider.value, 10);
       this.callbacks.onTargetChanged(idx);
@@ -107,37 +115,14 @@ export class GalacticMapOverlay {
     });
     this.overlay.appendChild(this.sectorSlider);
 
-    // Warp button
-    const warpBtn = document.createElement('button');
-    warpBtn.textContent = 'ENGAGE WARP';
-    Object.assign(warpBtn.style, {
-      padding: '8px 24px',
-      background: '#220000',
-      color: '#f33',
-      border: '1px solid #f33',
-      fontFamily: 'monospace',
-      cursor: 'pointer',
-      fontSize: '14px',
-      marginBottom: '12px',
-    });
-    warpBtn.addEventListener('click', () => this.callbacks.onWarpRequested());
-    this.overlay.appendChild(warpBtn);
-
-    // Classic 2D map
-    const mapContainer = document.createElement('div');
-    Object.assign(mapContainer.style, {
-      width: '80%',
-      maxWidth: '640px',
-      height: '40%',
-    });
-    this.classicMap = new ClassicMapRenderer(mapContainer);
-    this.classicMap.show();
-    this.overlay.appendChild(mapContainer);
-
-    // Wire cell click → target selection
-    this.classicMap.setCellClickHandler((index) => this.setTargetSector(index));
-
     parentElement.appendChild(this.overlay);
+  }
+
+  private addButton(parent: HTMLElement, text: string, onClick: () => void, colour?: string, background?: string): HTMLButtonElement {
+    const button = createGameButton(text, colour, background);
+    button.addEventListener('click', onClick);
+    parent.appendChild(button);
+    return button;
   }
 
   private selectQuadrant(quadrant: KnownQuadrants | null): void {
@@ -163,17 +148,54 @@ export class GalacticMapOverlay {
     this.classicMap.setAvailable(min, max);
   }
 
+  /** iOS: DToggle() */
+  private swapDimension(): void {
+    if (!this.callbacks.mayChoose()) return;
+    this.is3D = !this.is3D;
+    this.showDimension();
+    this.callbacks.onDimensionChanged();
+  }
+
+  /** The button says what it leads to */
+  private showDimension(): void {
+    this.dimensionButton.textContent = this.is3D ? '2D' : '3D';
+    if (this.is3D) this.classicMap.hide();
+    else this.classicMap.show();
+
+    this.map3D?.dispose();
+    this.map3D = this.is3D && this.isOpen
+      ? new GalacticMap3D(this.mapContainer, this.view3D, {
+        mayChoose: this.callbacks.mayChoose,
+        onSectorSelected: (sector) => this.setTargetSector(sector),
+      })
+      : null;
+    this.update3D();
+  }
+
+  private update3D(): void {
+    if (!this.map3D || !this.shown) return;
+    const { galaxy, ship, target } = this.shown;
+    this.map3D.update(galaxy, ship, target, { min: Number(this.sectorSlider.min), max: Number(this.sectorSlider.max) });
+  }
+
   updateDisplay(galaxy: GalaxyMapModel, shipSector: number, targetSector: number): void {
     // The target after an arrival may be anywhere, and the slider cannot go outside its range
     if (targetSector < Number(this.sectorSlider.min) || targetSector > Number(this.sectorSlider.max)) {
       this.showQuadrant(null);
     }
     this.classicMap.updateDisplay(galaxy, shipSector, targetSector);
+    this.shown = { galaxy, ship: shipSector, target: targetSector };
+    this.update3D();
     this.sectorSlider.value = String(targetSector);
 
     const quad = sectorQuadrant(targetSector + 1); // 1-based for quadrant calc
     const qNum = sectorQuadrantNumber(targetSector + 1);
     this.targetLabel.textContent = `Target: ${quad.toUpperCase()} ${qNum}`;
+  }
+
+  /** Once in every frame. Only the map in 3D moves */
+  render(playedSeconds: number): void {
+    this.map3D?.render(playedSeconds);
   }
 
   /** Adjust target sector by delta, clamped to current slider range */
@@ -196,14 +218,19 @@ export class GalacticMapOverlay {
   }
 
   show(): void {
-    this.overlay.style.display = 'flex';
+    this.isOpen = true;
+    this.overlay.style.display = 'grid';
+    this.showDimension();
   }
 
   hide(): void {
+    this.isOpen = false;
     this.overlay.style.display = 'none';
+    this.showDimension();
   }
 
   dispose(): void {
+    this.map3D?.dispose();
     this.classicMap.dispose();
     this.overlay.remove();
   }

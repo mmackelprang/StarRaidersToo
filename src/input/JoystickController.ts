@@ -28,7 +28,8 @@ export class JoystickController {
   private _angle = 0;
   private _displacement = 0;
   private radius = 0;
-  private active = false;
+  /** The finger that steers. Others are ignored */
+  private pointer: number | null = null;
   private listeners = new AbortController();
 
   /** Callback fired when joystick state changes */
@@ -40,11 +41,13 @@ export class JoystickController {
     this.container.id = 'joystick-container';
     Object.assign(this.container.style, {
       position: 'absolute',
-      bottom: '20px',
-      left: '20px',
+      bottom: 'calc(34px + var(--safe-bottom))', // Above the HUD line
+      left: 'calc(10px + var(--safe-left))',
       width: '150px',
       height: '150px',
       touchAction: 'none',
+      userSelect: 'none',
+      webkitUserSelect: 'none',
       zIndex: '10',
     });
 
@@ -115,24 +118,29 @@ export class JoystickController {
     const { signal } = this.listeners;
     this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), { signal });
     this.container.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal });
-    this.container.addEventListener('pointerup', () => this.onPointerUp(), { signal });
-    this.container.addEventListener('pointercancel', () => this.onPointerUp(), { signal });
-    this.container.addEventListener('pointerleave', () => this.onPointerUp(), { signal });
+    // The last one comes whatever ends the touch
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+      this.container.addEventListener(type, (e) => { if (e.pointerId === this.pointer) this.release(); }, { signal });
+    }
+    // Or a long touch opens a menu or selects something
+    this.container.addEventListener('touchstart', (e) => e.preventDefault(), { signal, passive: false });
   }
 
   private onPointerDown(e: PointerEvent): void {
-    this.active = true;
+    if (this.pointer !== null || e.button > 0) return;
+    this.pointer = e.pointerId;
     this.container.setPointerCapture(e.pointerId);
     this.updateFromEvent(e);
   }
 
   private onPointerMove(e: PointerEvent): void {
-    if (!this.active) return;
+    if (e.pointerId !== this.pointer) return;
     this.updateFromEvent(e);
   }
 
-  private onPointerUp(): void {
-    this.active = false;
+  /** Back to the middle. A finger that is still there steers no more until it touches again */
+  release(): void {
+    this.pointer = null;
     this._angle = 0;
     this._displacement = 0;
     this.resetHandlePosition();
@@ -191,7 +199,7 @@ export class JoystickController {
 
   /** Lets go of it too: the browser does not tell a hidden element that the touch ended */
   hide(): void {
-    this.onPointerUp();
+    this.release();
     this.setVisible(false);
   }
 

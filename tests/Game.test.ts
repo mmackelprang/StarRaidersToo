@@ -4,9 +4,10 @@ import type { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScannerTarget } from '@/ui/ScannerDisplay';
 import { AudioManager } from '@/audio/AudioManager';
+import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { PATIENCE } from '@/core/Loading';
 import { FakeAudioContext, soundServer } from './helpers/audio';
-import { fakeEvent, type FakeElement } from './helpers/dom';
+import { fakeEvent, media, type FakeElement } from './helpers/dom';
 import { openGame, pageShows, startGame, stubPage, type RunningGame } from './helpers/game';
 import { particlesAreDrawn } from './helpers/scene';
 
@@ -76,10 +77,12 @@ describe('The target on the galactic map', () => {
     const running = await start();
     warpTo(running, 66);
     running.press('KeyG');
-    await running.play(6.1);
+    await running.play(5);
+    vi.spyOn(Math, 'random').mockReturnValue(0.8); // Of 0 to 126. Left to chance it is 66 now and then
+    await running.play(1.1);
+    vi.mocked(Math.random).mockRestore();
     const { sector, target } = running.state();
-    expect(sector).toBe(66);
-    expect(target).not.toBe(66);
+    expect([sector, target]).toEqual([66, 101]);
     const slider = running.page.all().find((e) => e.type === 'range')!;
     expect(slider.value).toBe(String(target));
   });
@@ -975,7 +978,7 @@ describe('Loading', () => {
     await seconds(PATIENCE);
     expect(uat.snapshot().playing).toBe(false);
     expect(FakeAudioContext.started).toEqual([]);
-    expect(page.children.filter(({ tag }) => tag !== 'canvas')).toHaveLength(1); // remove() of the fake page does nothing
+    expect(page.children.filter(({ tag }) => tag !== 'canvas')).toEqual([]);
   });
 });
 
@@ -1002,7 +1005,216 @@ describe('The last flash', () => {
   });
 });
 
+describe('Joystick and touch buttons', () => {
+  const find = ({ page }: RunningGame, text: string) => page.all().find((e) => e.tag === 'button' && e.textContent === text);
+  const isShown = (running: RunningGame, text: string) => find(running, text) !== undefined && running.shows(text);
+  const stick = () => (document.body as unknown as FakeElement).children.find(({ id }) => id === 'joystick-container')!;
+  const tap = (running: RunningGame, text: string) => {
+    if (!isShown(running, text)) throw new Error(`No button ${text}`);
+    find(running, text)!.dispatchEvent(fakeEvent('pointerdown'));
+  };
+  /** What there is to touch */
+  const shown = (running: RunningGame) => ({
+    joystick: stick().style.display !== 'none',
+    buttons: isShown(running, 'FIRE'),
+    pause: isShown(running, 'PAUSE') || isShown(running, 'RESUME'),
+  });
+  const ALL = { joystick: true, buttons: true, pause: true };
+  const NONE = { joystick: false, buttons: false, pause: false };
+  const TOUCH = '(pointer: coarse)';
+  const plugIn = (isIn: boolean) => {
+    const gamepad = { mapping: 'standard', axes: [0, 0], buttons: [] };
+    vi.stubGlobal('navigator', { getGamepads: () => (isIn ? [gamepad] : []) });
+    window.dispatchEvent(fakeEvent(isIn ? 'gamepadconnected' : 'gamepaddisconnected', { gamepad }));
+  };
+  const hideTab = () => {
+    for (const hidden of [true, false]) {
+      Object.assign(document, { hidden });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  };
+
+  it('a mouse gets the joystick only, a finger everything, also if the screen changes hands', async () => {
+    const running = await start();
+    expect(shown(running)).toEqual({ joystick: true, buttons: false, pause: false });
+    media.set(TOUCH);
+    expect(shown(running)).toEqual(ALL);
+    media.set();
+    expect(shown(running)).toEqual({ joystick: true, buttons: false, pause: false });
+  });
+
+  it('are hidden in the viewer, and then as before', async () => {
+    media.set(TOUCH);
+    const running = await start();
+    running.press('F10');
+    expect(shown(running)).toEqual(NONE);
+    running.press('Escape');
+    expect(shown(running)).toEqual(ALL);
+    plugIn(true);
+    const before = shown(running);
+    expect(before).toEqual(NONE);
+    running.press('F10');
+    running.press('Escape');
+    expect(shown(running)).toEqual(before);
+  });
+
+  it('only PAUSE stays on the map, and all are back after it, by key or by warp', async () => {
+    media.set(TOUCH);
+    const running = await start();
+    tap(running, 'MAP');
+    expect(shown(running)).toEqual({ joystick: false, buttons: false, pause: true });
+    running.click('CLOSE');
+    expect(shown(running)).toEqual(ALL);
+    warpTo(running, 66);
+    expect(shown(running)).toEqual(ALL);
+  });
+
+  it('give way to a gamepad, also one that comes or goes on the map', async () => {
+    media.set(TOUCH);
+    const running = await start();
+    running.press('KeyG');
+    plugIn(true);
+    running.press('KeyG');
+    expect(shown(running)).toEqual(NONE);
+    running.press('KeyG');
+    plugIn(false);
+    expect(shown(running).joystick).toBe(false);
+    running.press('KeyG');
+    expect(shown(running)).toEqual(ALL);
+  });
+
+  it('are gone at the end, with the map', async () => {
+    media.set(TOUCH);
+    const running = await start();
+    running.press('KeyG');
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.1);
+    expect(running.end()).not.toBeNull();
+    expect(shown(running)).toEqual(NONE);
+    expect(running.shows('ENGAGE WARP')).toBe(false);
+    plugIn(false);
+    expect(shown(running)).toEqual(NONE);
+  });
+
+  it('PAUSE pauses and RESUME goes on', async () => {
+    media.set(TOUCH);
+    const running = await start();
+    tap(running, 'PAUSE');
+    expect(running.state().paused).toBe(true);
+    tap(running, 'RESUME');
+    expect(running.state().paused).toBe(false);
+    expect(isShown(running, 'PAUSE')).toBe(true);
+  });
+
+  it.each(['with a mouse', 'with a gamepad'])('RESUME is there %s too, or a hidden tab would end the game for who has no keys', async (device) => {
+    const running = await start();
+    if (device === 'with a gamepad') plugIn(true);
+    hideTab();
+    tap(running, 'RESUME');
+    expect(running.state().paused).toBe(false);
+    expect(shown(running).pause).toBe(false);
+  });
+
+  it.each(['a hidden tab', 'P', 'the map', 'the viewer'])('%s lets go of the joystick: the ship never goes on turning', async (what) => {
+    media.set(TOUCH);
+    const running = await start();
+    await running.play(0.1);
+    stick().dispatchEvent(fakeEvent('pointerdown', { pointerId: 1, clientX: 150, clientY: 75 }));
+    const before = running.state().rotation;
+    await running.play(0.2);
+    expect(running.state().rotation).not.toEqual(before);
+    if (what === 'a hidden tab') hideTab();
+    const [on, off] = { P: ['KeyP', 'KeyP'], 'the map': ['KeyG', 'KeyG'], 'the viewer': ['F10', 'Escape'] }[what] ?? ['', 'KeyP'];
+    if (on) running.press(on);
+    running.press(off);
+    const { rotation, paused } = running.state();
+    stick().dispatchEvent(fakeEvent('pointermove', { pointerId: 1, clientX: 140, clientY: 75 }));
+    await running.play(0.2);
+    expect(paused).toBe(false);
+    expect(running.state().rotation).toEqual(rotation);
+  });
+
+  it('Start on a gamepad pauses and goes on', async () => {
+    const running = await start();
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+    vi.stubGlobal('navigator', { getGamepads: () => [{ mapping: 'standard', axes: [0, 0], buttons }] });
+    const pressStart = async () => {
+      buttons[9].pressed = true;
+      await running.play(0.1);
+      buttons[9].pressed = false;
+      await running.play(0.1);
+      return running.state().paused;
+    };
+    expect(await pressStart()).toBe(true);
+    expect(await pressStart()).toBe(false);
+  });
+});
+
+describe('The 3D map', () => {
+  const canvases = ({ page }: RunningGame) => page.all().filter((e) => e.tag === 'canvas').length;
+
+  it('is still chosen when the map opens again, but not in the next game', async () => {
+    const first = await start();
+    const without = canvases(first);
+    first.press('KeyG');
+    first.sounds();
+    first.click('3D');
+    expect(first.sounds()).toEqual(['beep']);
+    expect(canvases(first)).toBe(without + 1);
+    first.press('KeyG');
+    expect(canvases(first)).toBe(without);
+    first.press('KeyG');
+    expect(canvases(first)).toBe(without + 1);
+    const second = await start();
+    second.press('KeyG');
+    expect(canvases(second)).toBe(without);
+  });
+
+  it('is drawn only while it is open', async () => {
+    const running = await start();
+    const render = vi.spyOn(GalacticMap3D.prototype, 'render');
+    running.press('KeyG');
+    await running.play(0.1);
+    expect(render).not.toHaveBeenCalled();
+    running.click('3D');
+    await running.play(0.1);
+    expect(render).toHaveBeenCalled();
+    running.press('KeyG');
+    render.mockClear();
+    await running.play(0.5);
+    expect(render).not.toHaveBeenCalled();
+    render.mockRestore();
+  });
+
+  it('opened and closed 20 times it leaves nothing behind, in the scene, on the page or on the window', async () => {
+    const running = await start();
+    const { scene } = (running.game as unknown as { ctx: { scene: Scene } }).ctx;
+    const listen = vi.spyOn(window, 'addEventListener');
+    const openAndClose = async () => {
+      running.press('KeyG');
+      await running.play(0.05);
+      running.press('KeyG');
+    };
+    const count = () => [scene.meshes.length, scene.materials.length, scene.textures.length, running.page.all().length, vi.getTimerCount()];
+    running.press('KeyG');
+    running.click('3D');
+    running.press('KeyG');
+    const before = count();
+    for (let i = 0; i < 20; i++) await openAndClose();
+    expect(count()).toEqual(before);
+    expect(listen).not.toHaveBeenCalled();
+  });
+});
+
 describe('Beeps', () => {
+  it('ALL says "galactic map" without a beep, as allQuads() on iOS', async () => {
+    const running = await start();
+    running.press('KeyG');
+    running.sounds();
+    running.click('ALL');
+    expect(running.sounds()).toEqual(['galacticMap']);
+  });
+
   it('the quadrant buttons beep and then say the name', async () => {
     const running = await start();
     running.press('KeyG');

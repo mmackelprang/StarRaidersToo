@@ -2,6 +2,7 @@
  * Entry point — orchestrates screen flow: MainMenu → Prologue → Game → GameOver.
  */
 
+import '@/ui/layout.css';
 import { Game } from '@/Game';
 import { AudioManager } from '@/audio/AudioManager';
 import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
@@ -28,7 +29,8 @@ const audioManager = new AudioManager();
 void loadAudio(audioManager, ALL_AUDIO);
 // Browsers allow sound only from the first click or key on. Before the buttons get it, because they beep.
 // Each time, because a key such as Escape does not count for all of them
-for (const type of ['click', 'keydown']) {
+// The buttons for touch make no click, and a phone may have stopped the sound while the game was away
+for (const type of ['click', 'keydown', 'pointerup']) {
   window.addEventListener(type, () => { audioManager.getContext(); }, { capture: true });
 }
 

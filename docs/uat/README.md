@@ -110,7 +110,15 @@ a warp, and they are destroyed until a starbase repairs them. A hit without shie
 
 **Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
 A warp costs the distance in sectors times the difficulty; one to the own sector is refused with `torpedo_fail`. The game
-goes on behind the map: shields still work there, but not fire, speed, view and steering.
+goes on behind the map: shields still work there, but not fire, speed, view and steering. ALL says "galactic map" without a beep.
+3D swaps the grid for the disc of iOS (`GalaxyMapDisplay.swift`), with the same target, quadrant and colours: Alpha is the outer arc, in
+front, and column 1 is on the left. Dragging turns it a degree per pixel, so that the near side follows the finger, and tilts it a
+little; pinching or the wheel zooms from 0.75 to 1.2. A tap chooses a sector. The game remembers 3D or 2D until it ends.
+
+**Touch.** On a touch screen there are buttons beside the joystick. Each acts once, when the finger comes down, and does and
+sounds what its key does. PAUSE is top left, also on the map, and turns into RESUME, which everyone gets, also with a mouse or
+a gamepad. Buttons and joystick are gone on the map, in the object viewer, after the end and while a gamepad is connected.
+The journey `touch-layout` checks 667 x 375, 844 x 390, 1024 x 768 and 390 x 844, with and without a notch: nothing overlaps.
 
 **Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Then the voice names the sector as the HUD does:
 "entering sector, gamma, zero, two" (`enterSector()`).
@@ -127,7 +135,7 @@ fire some hits do not flash. With reduced motion each is one soft change.
 on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too. A starbase has no dot. Both are hidden during a warp
 and behind the map, and come back afterwards.
 
-**Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again. Only P and H work meanwhile.
+**Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again, or RESUME, or Start on a gamepad. Only these and H work meanwhile.
 Hiding the tab pauses as well, and the game stays paused when the tab is shown again. Outside a game a hidden tab only stops the sound,
 which then goes on by itself. The game never pauses after its end. (`pauseGame()`)
 

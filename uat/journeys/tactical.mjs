@@ -26,6 +26,9 @@ export async function run(game) {
   game.expect('T shows shields, energy and enemies', /Shields: DOWN[\s\S]*Energy: \d+[\s\S]*Enemies In Sector: 1/.test(text), text);
   game.expect('and the distance to the target', /DISTANCE TO TARGET - 50/.test(text), text);
   game.expect('the scanner shows the enemy', state.scannerBlips === 1, `${state.scannerBlips} blips`);
+  const grid = (await game.colours({ x: 10, y: 235, width: 120, height: 120 }))
+    .filter(c => c >> 16 < 40 && (c & 255) < 40 && ((c >> 8) & 255) > 120 && ((c >> 8) & 255) < 160).length;
+  game.expect('cross and range ring can be seen, darker than the dots', grid > 250, `${grid} pixels`);
   await game.hold('d', 30);
   await game.step(1);
   const phi = Number((await game.text()).match(/[\u0278\u03c6]: (-?[\d.]+)/i)?.[1]);

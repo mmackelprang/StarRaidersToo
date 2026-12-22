@@ -1,4 +1,4 @@
-/** iOS: turnShip() and processGameControllerInput(). Left stick steers, A and RT fire, LT shields, B view, LB map */
+/** iOS: turnShip() and processGameControllerInput(). Left stick steers, A and RT fire, LT shields, B view, LB map. Start pauses, not on iOS */
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'gamepad';
@@ -38,4 +38,8 @@ export async function run(game) {
   game.expect('LB opens the map', state.view === 'galacticMap', state.view);
   state = await tap(4);
   game.expect('LB closes the map', state.view === 'foreView', state.view);
+  state = await tap(9);
+  game.expect('Start pauses', state.paused && await game.shows('PAUSED'), state.paused);
+  state = await tap(9);
+  game.expect('and goes on', !state.paused && !await game.shows('PAUSED'), state.paused);
 }

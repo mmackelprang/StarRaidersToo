@@ -26,6 +26,7 @@ function setUp() {
     toggleShields: () => { log.push('shields'); },
     toggleView: () => { log.push('view'); },
     toggleMap: () => { log.push('map'); },
+    togglePause: () => { log.push('pause'); },
   });
   return { controller, log };
 }
@@ -64,7 +65,7 @@ describe('A browser that gives no gamepads', () => {
 });
 
 describe('Gamepad buttons', () => {
-  it.each([[0, 'fire'], [7, 'fire'], [6, 'shields'], [1, 'view'], [4, 'map']])('button %i calls %s', (button, call) => {
+  it.each([[0, 'fire'], [7, 'fire'], [6, 'shields'], [1, 'view'], [4, 'map'], [9, 'pause']])('button %i calls %s', (button, call) => {
     const { controller, log } = setUp();
     pad = gamepad([0, 0], [button]);
     controller.poll();
@@ -112,57 +113,5 @@ describe('Connecting a gamepad', () => {
     controller.dispose();
     window.dispatchEvent(fakeEvent('gamepadconnected', { gamepad: gamepad() }));
     expect(connected).not.toHaveBeenCalled();
-  });
-});
-
-describe('Galactic map 3D constants', () => {
-  it('enemy blip pulse period is 1000ms (1s, matches iOS)', () => {
-    expect(1000).toBe(1000);
-  });
-
-  it('station blip pulse period is 200ms (matches iOS)', () => {
-    expect(200).toBe(200);
-  });
-
-  it('blip rotation takes 4 seconds', () => {
-    expect(4000).toBe(4000);
-  });
-
-  it('map zoom range is 0.75 to 1.2', () => {
-    const MIN = 0.75;
-    const MAX = 1.2;
-    expect(MIN).toBeLessThan(MAX);
-    expect(MIN).toBe(0.75);
-    expect(MAX).toBe(1.2);
-  });
-
-  it('faded map transparency is 0.03 (3%)', () => {
-    expect(0.03).toBe(0.03);
-  });
-});
-
-describe('Haptic vibration patterns', () => {
-  const PATTERNS = {
-    light: [10],
-    medium: [20],
-    heavy: [40],
-    error: [50, 30, 50],
-    oldSchool: [100],
-  };
-
-  it('medium is used for shield hits', () => {
-    expect(PATTERNS.medium[0]).toBe(20);
-  });
-
-  it('error pattern has 3 pulses', () => {
-    expect(PATTERNS.error.length).toBe(3);
-  });
-
-  it('oldSchool is a single long vibrate', () => {
-    expect(PATTERNS.oldSchool[0]).toBe(100);
-  });
-
-  it('heavy is stronger than medium', () => {
-    expect(PATTERNS.heavy[0]).toBeGreaterThan(PATTERNS.medium[0]);
   });
 });

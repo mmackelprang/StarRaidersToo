@@ -23,9 +23,10 @@ const PLACES: Record<Place, { container: string; text: string }> = {
     container: 'top:0;left:0;width:100%;height:100%;align-items:center;justify-content:center;z-index:80;',
     text: 'font-size:1.2vw;max-width:80%;',
   },
-  // Left-aligned, so that the text does not move while it is typed, and beside the joystick. Under the map and the help
+  // Left-aligned, so that the text does not move while it is typed, and where layout.css finds room. Under the map and the help
   lowerThird: {
-    container: 'top:67%;left:max(190px,20%);right:5%;align-items:flex-start;justify-content:flex-start;z-index:21;',
+    container: 'top:var(--message-top);left:calc(var(--message-left) + var(--safe-left));' +
+      'right:calc(var(--message-right) + var(--safe-right));align-items:flex-start;justify-content:flex-start;z-index:21;',
     text: 'font-size:16px;margin:0;',
   },
 };
@@ -51,6 +52,7 @@ export class TelemetryDisplay {
       `position:absolute;display:flex;pointer-events:none;${PLACES[place].container}`;
 
     this.textElement = document.createElement('pre');
+    if (place === 'lowerThird') this.textElement.className = 'message-text';
     this.textElement.style.cssText =
       'color:#0f0;font-family:"Courier New",monospace;' +
       'white-space:pre-wrap;text-align:left;line-height:1.5;' +

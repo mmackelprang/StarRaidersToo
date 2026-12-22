@@ -4,9 +4,9 @@
  *
  * Button mapping:
  *   LStick = steer (÷40), RT/A = fire, LT = shields,
- *   B = toggle view, LB = galactic map
+ *   B = toggle view, LB = galactic map, Start = pause (not on iOS)
  *
- * Hides touch joystick when a gamepad is connected.
+ * Game hides joystick and touch buttons while a gamepad is connected.
  */
 
 import type { Commands } from '@/input/Commands';
@@ -24,12 +24,13 @@ const BUTTON = {
   RB: 5,
   LT: 6,
   RT: 7,
+  START: 9,
 } as const;
 
 /** Below this the stick counts as centred */
 const DEADZONE = 0.1;
 
-export type GamepadCommands = Pick<Commands, 'fire' | 'toggleShields' | 'toggleView' | 'toggleMap'>;
+export type GamepadCommands = Pick<Commands, 'fire' | 'toggleShields' | 'toggleView' | 'toggleMap' | 'togglePause'>;
 
 export class GamepadController {
   private connected: boolean;
@@ -53,6 +54,10 @@ export class GamepadController {
       this.connected = false;
       this.onDisconnectCallback?.();
     }, { signal });
+  }
+
+  get isConnected(): boolean {
+    return this.connected;
   }
 
   /** Called at once if a gamepad is already connected */
@@ -92,6 +97,7 @@ export class GamepadController {
     this.checkButton(gp, BUTTON.LT, () => this.commands.toggleShields());
     this.checkButton(gp, BUTTON.B, () => this.commands.toggleView());
     this.checkButton(gp, BUTTON.LB, () => this.commands.toggleMap());
+    this.checkButton(gp, BUTTON.START, () => this.commands.togglePause());
 
     const thrust = (axis: number) => (Math.abs(axis) > DEADZONE ? axis / GAMEPAD_STICK_DIVISOR : 0);
     // The second axis is positive when the stick is pulled down

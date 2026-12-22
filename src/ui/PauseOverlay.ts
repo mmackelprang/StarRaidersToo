@@ -9,7 +9,7 @@ export class PauseOverlay {
     this.sign.textContent = 'PAUSED';
     Object.assign(this.sign.style, {
       position: 'absolute',
-      top: '6px', // Not over the help or the map in a low window
+      top: 'calc(6px + var(--safe-top))', // Not over the help or the map in a low window
       left: '50%',
       transform: 'translateX(-50%)',
       display: 'none',

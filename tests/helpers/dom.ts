@@ -8,6 +8,7 @@ export class FakeElement extends EventTarget {
   id = '';
   textContent = '';
   private readonly input = { type: '', min: '', max: '', value: '' };
+  readonly attributes: Record<string, string> = {};
   offsetWidth = 150;
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
@@ -37,7 +38,11 @@ export class FakeElement extends EventTarget {
     this.children.push(child);
     child.parentElement = this;
   }
-  remove(): void {}
+  remove(): void {
+    if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((child) => child !== this);
+    this.parentElement = null;
+  }
+  setAttribute(name: string, value: string): void { this.attributes[name] = value; }
   setPointerCapture(): void {}
   getBoundingClientRect() {
     return { left: 0, top: 0, width: this.offsetWidth, height: this.offsetWidth };
@@ -58,9 +63,30 @@ export class FakeElement extends EventTarget {
   }
 }
 
+/** Answers to matchMedia(). They can change, as when a tablet gets a mouse */
+export const media = {
+  matching: [] as string[],
+  queries: new Map<string, EventTarget & { matches: boolean }>(),
+  set(...matching: string[]): void {
+    media.matching = matching;
+    for (const [query, list] of media.queries) {
+      list.matches = matching.includes(query);
+      list.dispatchEvent(new Event('change'));
+    }
+  },
+};
+
 /** Gives the test its own window and document. Undo it with vi.unstubAllGlobals() */
 export function stubBrowser(): EventTarget {
-  const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) });
+  media.matching = [];
+  media.queries.clear();
+  const matchMedia = (query: string) => {
+    if (!media.queries.has(query)) {
+      media.queries.set(query, Object.assign(new EventTarget(), { matches: media.matching.includes(query) }));
+    }
+    return media.queries.get(query)!;
+  };
+  const window = Object.assign(new EventTarget(), { matchMedia });
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', Object.assign(new EventTarget(), {
     createElement: (tag: string) => new FakeElement(tag),

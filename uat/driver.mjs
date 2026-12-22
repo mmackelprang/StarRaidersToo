@@ -159,6 +159,69 @@ export class Game {
     return this.state();
   }
 
+  /** Tap the middle of the button with this name, or of an element. Other fingers stay where they are */
+  async tap(what) {
+    const element = what instanceof RegExp ? this.page.getByRole('button', { name: what }) : what;
+    await element.waitFor({ timeout: 10_000 });
+    const others = this.#fingers;
+    await this.fingers({ ...others, tap: await this.middleOf(element) });
+    return this.fingers(others);
+  }
+
+  /** The middle of an element, for fingers() */
+  async middleOf(locator) {
+    const box = await locator.boundingBox();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  }
+
+  /**
+   * All fingers that are on the screen now: { thumb: { x, y } }. One that is new touches the screen, one that is
+   * elsewhere has moved, and one that is missing is lifted. Playwright itself has only one finger.
+   */
+  async fingers(places) {
+    const before = this.#fingers;
+    this.#fingers = places;
+    const ids = Object.keys(places);
+    const lifted = Object.keys(before).filter(id => !places[id]);
+    const moved = ids.filter(id => before[id] && (before[id].x !== places[id].x || before[id].y !== places[id].y));
+    if (lifted.length) await this.#touch('touchEnd', lifted, before);
+    if (moved.length) await this.#touch('touchMove', moved, places);
+    if (ids.some(id => !before[id])) await this.#touch('touchStart', ids, places);
+    return this.step(1);
+  }
+
+  /** The system takes the fingers away, for example for a call */
+  async cancelTouch() {
+    this.#fingers = {};
+    await this.#touch('touchCancel', [], {});
+    return this.step(1);
+  }
+
+  async #touch(type, ids, places) {
+    const touchPoints = ids.map(id => ({ ...places[id], id: this.#idOf(id) }));
+    await (await this.#devTools()).send('Input.dispatchTouchEvent', { type, touchPoints });
+  }
+
+  #fingers = {};
+  #fingerIds = [];
+
+  #idOf(finger) {
+    if (!this.#fingerIds.includes(finger)) this.#fingerIds.push(finger);
+    return this.#fingerIds.indexOf(finger);
+  }
+
+  #session;
+  #devTools() {
+    this.#session ??= this.page.context().newCDPSession(this.page);
+    return this.#session;
+  }
+
+  /** A notch and rounded corners: how much of each edge the screen does not show, in pixels */
+  async setNotch(insets) {
+    await (await this.#devTools()).send('Emulation.setSafeAreaInsetsOverride', { insets });
+    return this.step(1);
+  }
+
   /**
    * Let the game play so many steps of 1/60 s, however many frames that takes. Only the last frames are drawn.
    * While it plays none, because it is paused or there is no game, it is the time of these steps that passes.
@@ -237,6 +300,14 @@ export class Game {
       navigator.getGamepads = () => [window.__pad];
       if (isNew) window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad }));
     }, pad);
+  }
+
+  async unplugGamepad() {
+    await this.page.evaluate(() => {
+      const gamepad = window.__pad;
+      window.__pad = null;
+      window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad }));
+    });
   }
 
   // --- Arranging a situation. Never for the behaviour under test ---

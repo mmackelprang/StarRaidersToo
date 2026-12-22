@@ -16,6 +16,9 @@ import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { HumonShip } from '@/entities/HumonShip';
 import type { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 
+/** Cross and range ring: easy to see, but darker than the beam and the dots */
+const GRID = '#008c00';
+
 export interface ScannerTarget {
   /** Where the player sees it: x is right, negative z is ahead */
   worldX: number;
@@ -61,10 +64,11 @@ export class ScannerDisplay {
 
   constructor(parentElement: HTMLElement) {
     this.container = document.createElement('div');
+    this.container.className = 'scanner-display';
     Object.assign(this.container.style, {
       position: 'absolute',
-      bottom: '185px',
-      left: '10px',
+      bottom: 'calc(185px + var(--safe-bottom))', // Above the joystick
+      left: 'calc(10px + var(--safe-left))',
       width: `${ScannerDisplay.SIZE}px`,
       height: `${ScannerDisplay.SIZE}px`,
       zIndex: '25',
@@ -110,14 +114,15 @@ export class ScannerDisplay {
     ctx.stroke();
 
     // Grid lines
-    ctx.strokeStyle = 'rgba(0, 60, 0, 0.5)';
-    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = GRID;
+    ctx.lineWidth = 1;
     // Crosshair
     ctx.beginPath();
-    ctx.moveTo(cx - r, cy);
-    ctx.lineTo(cx + r, cy);
-    ctx.moveTo(cx, cy - r);
-    ctx.lineTo(cx, cy + r);
+    // Half a pixel aside, or each line would be two pale ones
+    ctx.moveTo(cx - r, cy + 0.5);
+    ctx.lineTo(cx + r, cy + 0.5);
+    ctx.moveTo(cx + 0.5, cy - r);
+    ctx.lineTo(cx + 0.5, cy + r);
     ctx.stroke();
     // Range ring
     ctx.beginPath();

@@ -1,4 +1,4 @@
-/** iOS: toggleGalacticMap(), galacticSlide(), alpha() to delta(), DToggle(), gridWarp() */
+/** iOS: toggleGalacticMap(), galacticSlide(), alpha() to delta(), allQuads(), DToggle(), gridWarp() */
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'galactic-map';
@@ -30,7 +30,11 @@ export async function run(game) {
   const said = (await game.sounds()).join();
   game.expect('a quadrant button goes to that quadrant, beeps and names it', state.target < 32 && said === 'beep,AlphaSector', [state.target, said]);
   await game.click('ALL');
-  game.expect('a button switches to the 3D map', await game.page.getByRole('button', { name: /^[23]D$/ }).count() > 0, 'no 2D/3D button');
+  const announced = (await game.sounds()).join();
+  game.expect('ALL says "galactic map"', announced === 'galacticMap', announced);
+  if (game.expect('a button switches to the 3D map', await game.page.getByRole('button', { name: /^[23]D$/ }).count() > 0, 'no 2D/3D button')) {
+    await look3D(game);
+  } else game.cannotCheck('the 3D map', 'a button switches to the 3D map');
 
   await game.chooseSector(state.sector);
   await game.sounds();
@@ -56,4 +60,60 @@ export async function run(game) {
   await game.press('g');
   state = await game.step(5);
   game.expect('a key released on the map no longer turns the ship', turned[1] > 0.005 && state.rotation.join() === turned.join(), { turned, now: state.rotation });
+}
+
+/** iOS: GalaxyMapDisplay.swift, mapPan(), mapZoom(). Seen from the front, sector 1 of each quadrant is on the left */
+async function look3D(game) {
+  const map = game.page.locator('.galactic-map-view');
+  const { x, y, width, height } = await map.boundingBox();
+  await game.click('BETA');
+  await game.sounds();
+  await game.click('3D');
+  let state = await game.step(1);
+  game.expect('3D beeps, shows a picture instead of the grid and keeps the target',
+    state.target === 48 && await map.locator('canvas').isVisible() && !await game.page.locator('.classic-map').isVisible() && (await game.sounds()).join() === 'beep',
+    state.target);
+  await game.screenshot('3d-beta');
+  await game.click('ALL');
+  await game.step(1);
+  await game.screenshot('3d');
+
+  /** Where the red of the target is, or null */
+  const redAt = async () => {
+    const clip = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+    const places = (await game.colours(clip)).flatMap((c, i) => {
+      const [r, g, b] = [c >> 16, (c >> 8) & 255, c & 255];
+      return r > 90 && g < 45 && b < 45 ? [[i % clip.width, Math.floor(i / clip.width)]] : [];
+    });
+    return places.length < 30 ? null : [0, 1].map(axis => Math.round(places.reduce((sum, p) => sum + p[axis], 0) / places.length));
+  };
+  const place = {};
+  for (const [sector, keys] of [[48, []], [51, ['ArrowRight', 'ArrowRight', 'ArrowRight']]]) {
+    for (const key of keys) state = await game.press(key);
+    place[sector] = await redAt();
+  }
+  game.expect('the target moves to the right with the right arrow, as on the flat map', state.target === 51 && place[51]?.[0] > place[48]?.[0] + 30, place);
+
+  const middle = [x + width / 2, y + height / 2];
+  await game.page.mouse.move(...middle);
+  await game.page.mouse.down();
+  await game.page.mouse.move(middle[0] + 20, middle[1]);
+  state = await game.step(1);
+  const dragged = await redAt();
+  await game.page.mouse.up();
+  await game.screenshot('3d-turned');
+  game.expect('dragging to the right turns the near side to the right, and chooses nothing', dragged?.[0] > place[51][0] + 20 && state.target === 51, { before: place[51], dragged });
+
+  for (let i = 0; i < 3; i++) await game.press('ArrowLeft');
+  await game.page.mouse.click(x + dragged[0], y + dragged[1]);
+  state = await game.step(1);
+  game.expect('a click on the picture chooses the sector there', state.target === 51, state.target);
+
+  await game.press('g');
+  game.expect('closed, it leaves nothing on the page', await game.page.locator('.galactic-map-view canvas').count() === 0, 'a canvas');
+  await game.press('g');
+  game.expect('it is still in 3D when it opens again', await map.locator('canvas').isVisible(), '2D');
+  await game.click('2D');
+  await game.step(1);
+  game.expect('2D brings the grid back', await game.page.locator('.classic-map').isVisible() && await map.locator('canvas').count() === 0, 'no grid');
 }

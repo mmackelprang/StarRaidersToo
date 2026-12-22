@@ -64,16 +64,16 @@ export class InputManager {
     return { xThrust: this.invertedAxis ? 0 - xThrust : xThrust, yThrust };
   }
 
-  get joystickController(): JoystickController {
-    return this.joystick;
+  /** Of the joystick only: the browser says for sure when a key comes up */
+  releaseJoystick(): void {
+    this.joystick.release();
   }
 
-  /** Hide touch joystick (when gamepad connects) */
+  /** Lets go of it too */
   hideJoystick(): void {
     this.joystick.hide();
   }
 
-  /** Show touch joystick (when gamepad disconnects) */
   showJoystick(): void {
     this.joystick.show();
   }

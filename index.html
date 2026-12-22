@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Star Raiders Too</title>
   <style>
     * {
@@ -15,6 +15,12 @@
       height: 100%;
       overflow: hidden;
       background: #000;
+      /* A finger plays. It never scrolls or zooms the page, or selects something */
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent; /* Its blue would hide the colour of a sector */
     }
     #gameCanvas {
       width: 100%;

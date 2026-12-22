@@ -35,6 +35,8 @@ npm run uat       # Play the game in a real browser and check it (needs: npx pla
 | **T** | Toggle tactical display |
 | **P** | Pause. Hiding the tab pauses too |
 
+On a touch screen there are a joystick and buttons for all of this. On the galactic map, drag to turn the 3D view and pinch to zoom.
+
 ### Gamepad (Standard mapping)
 
 | Button | Action |
@@ -44,6 +46,7 @@ npm run uat       # Play the game in a real browser and check it (needs: npx pla
 | LT | Toggle shields |
 | B | Toggle fore/aft view |
 | LB | Toggle galactic map |
+| Start | Pause |
 
 ## Architecture
 
@@ -61,7 +64,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 | `src/entities/` | ZylonShip (player), HumonShip (enemy AI), ZylonStation, Torpedo |
 | `src/combat/` | CombatManager, CollisionHandler, TorpedoPool |
 | `src/galaxy/` | GalaxyMapModel (128 sectors), SectorGrid, TroopMovementManager |
-| `src/input/` | InputManager (unified), JoystickController, GamepadController |
+| `src/input/` | Commands (what the player can do), InputManager (steering), JoystickController, TouchControls, KeyBindings, GamepadController |
 | `src/audio/` | AudioManager, PhotonSoundPool, EngineSound, VoiceAnnouncer, SoundEffects |
 | `src/ui/` | HudOverlay, ScannerDisplay, TacticalDisplay, AlertSystem, GalacticMap3D |
 | `src/screens/` | MainMenu, PrologueScreen, GameOverScreen |

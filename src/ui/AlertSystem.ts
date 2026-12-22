@@ -30,7 +30,8 @@ export class AlertSystem {
     this.container = document.createElement('div');
     Object.assign(this.container.style, {
       position: 'absolute',
-      top: '20px',
+      top: 'calc(20px + var(--safe-top))',
+      whiteSpace: 'nowrap',
       left: '50%',
       transform: 'translateX(-50%)',
       zIndex: '30',
@@ -38,6 +39,7 @@ export class AlertSystem {
     });
 
     this.alertText = document.createElement('span');
+    this.alertText.className = 'alert-text';
     Object.assign(this.alertText.style, {
       fontFamily: 'monospace',
       fontSize: '16px',

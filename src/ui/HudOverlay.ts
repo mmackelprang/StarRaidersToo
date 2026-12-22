@@ -5,7 +5,6 @@
  */
 
 import { type FlashLimit, prefersReducedMotion } from '@/ui/FlashLimit';
-import { ViewMode } from '@/core/types';
 import { sectorQuadrant, sectorQuadrantNumber } from '@/galaxy/SectorGrid';
 
 /** Opacity of the shield tint, normally and at the peaks of a flash */
@@ -56,6 +55,7 @@ export class HudOverlay {
 
     // Crosshairs overlay (centered)
     this.crosshairs = document.createElement('div');
+    this.crosshairs.className = 'crosshairs';
     Object.assign(this.crosshairs.style, {
       position: 'absolute',
       top: '50%',
@@ -101,7 +101,7 @@ export class HudOverlay {
       width: '100%',
       display: 'flex',
       justifyContent: 'space-between',
-      padding: '8px 16px',
+      padding: '8px calc(16px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(16px + var(--safe-left))',
       color: '#0f0',
       fontFamily: 'monospace',
       fontSize: '13px',
@@ -130,9 +130,11 @@ export class HudOverlay {
 
     // Enemy indicator (below alert area)
     this.enemyIndicator = document.createElement('span');
+    this.enemyIndicator.className = 'enemy-indicator';
     Object.assign(this.enemyIndicator.style, {
       position: 'absolute',
-      top: '42px',
+      top: 'calc(42px + var(--safe-top))',
+      whiteSpace: 'nowrap',
       left: '50%',
       transform: 'translateX(-50%)',
       fontFamily: 'monospace',
@@ -239,15 +241,6 @@ export class HudOverlay {
   private stopShieldFlash(): void {
     clearTimeout(this.flashTimer);
     this.setFlash(null);
-  }
-
-  /** Update crosshairs for view mode */
-  setViewMode(mode: ViewMode): void {
-    if (mode === ViewMode.GalacticMap) {
-      this.crosshairs.style.display = 'none';
-    } else {
-      this.crosshairs.style.display = 'block';
-    }
   }
 
   show(): void {

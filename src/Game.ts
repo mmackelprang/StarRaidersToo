@@ -36,7 +36,7 @@ import { VoiceAnnouncer } from '@/audio/VoiceAnnouncer';
 import { WarpSoundSequence } from '@/audio/WarpSoundSequence';
 import { EFFECTS, MUSIC, loadAudio, preloadAudio, warnOfMissing } from '@/audio/AudioPreloader';
 import { GamepadController } from '@/input/GamepadController';
-import { GalacticMap3D } from '@/ui/GalacticMap3D';
+import { TouchControls } from '@/input/TouchControls';
 import { Explosions } from '@/particles/ExplosionEffect';
 import { PostProcessing } from '@/scene/PostProcessing';
 import { HapticFeedback } from '@/core/HapticFeedback';
@@ -84,7 +84,9 @@ export class Game {
   private voiceAnnouncer!: VoiceAnnouncer;
   private warpSoundSequence!: WarpSoundSequence;
   private gamepadController!: GamepadController;
-  private galacticMap3D!: GalacticMap3D;
+  private touchControls!: TouchControls;
+  /** The player has a finger, not a mouse. It may change, as when a tablet gets a keyboard */
+  private touchScreen!: MediaQueryList;
   private postProcessing!: PostProcessing;
   private troopMovement!: TroopMovementManager;
   private objectViewer!: ObjectViewer;
@@ -132,6 +134,7 @@ export class Game {
     this.setupScene();
     this.setupInput();
     this.setupUI();
+    this.setupControls();
     this.setupPostProcessing();
     this.startGameLoop();
     this.pauseIfHidden(); // Hidden while the sounds were loading
@@ -289,14 +292,33 @@ export class Game {
     }, this.listeners.signal);
 
     this.gamepadController = new GamepadController(this.commands);
+  }
 
-    // Hide touch joystick when gamepad connects, show when disconnects
-    this.gamepadController.onConnect(() => {
-      this.inputManager.hideJoystick();
-    });
-    this.gamepadController.onDisconnect(() => {
-      this.inputManager.showJoystick();
-    });
+  /** Joystick and touch buttons. After the UI, because it decides whether they are shown */
+  private setupControls(): void {
+    this.touchControls = new TouchControls(this.parentElement, this.commands);
+    this.touchScreen = window.matchMedia('(pointer: coarse)');
+    this.touchScreen.addEventListener('change', () => this.updateControls(), { signal: this.listeners.signal });
+    this.gamepadController.onConnect(() => this.updateControls());
+    this.gamepadController.onDisconnect(() => this.updateControls());
+    this.updateControls();
+  }
+
+  /** Show what there is to touch now. Call it whenever something changes that it asks for */
+  private updateControls(): void {
+    const isPlaying = !this.gameOver && !this.objectViewer.isActive;
+    const hasPad = this.gamepadController.isConnected;
+    const inFlight = isPlaying && !hasPad && this.viewModeManager.currentMode !== ViewMode.GalacticMap;
+
+    if (inFlight) this.inputManager.showJoystick();
+    else this.inputManager.hideJoystick();
+    if (inFlight && this.touchScreen.matches) this.touchControls.show();
+    else this.touchControls.hide();
+    // To go on is possible for everyone: a hidden tab pauses the game also for who has only a mouse
+    this.touchControls.setPause(
+      isPlaying && (this.pausedByPlayer || (this.touchScreen.matches && !hasPad)),
+      this.pausedByPlayer,
+    );
   }
 
   private setupUI(): void {
@@ -316,6 +338,9 @@ export class Game {
       onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
       mayChoose: () => this.commands.allowed.map,
       onWarpRequested: () => this.commands.engageWarp(),
+      onShields: () => this.commands.toggleShields(),
+      onClose: () => this.commands.toggleMap(),
+      onDimensionChanged: () => this.soundEffects.beep(),
       onQuadrantSelected: (quadrant) => {
         this.updateGalacticMap();
         // Announce quadrant name (matches iOS kohai.speak)
@@ -326,16 +351,10 @@ export class Game {
             : 'DeltaSector';
           this.soundEffects.beep();
           this.soundEffects.playClip(clipName);
+        } else {
+          this.soundEffects.playClip('galacticMap'); // Without a beep: allQuads()
         }
       },
-    });
-
-    // 3D galactic map overlay
-    this.galacticMap3D = new GalacticMap3D(parent);
-    this.galacticMap3D.setSectorSelectedCallback((sector) => {
-      if (!this.commands.allowed.map) return;
-      this.commands.setTarget(sector);
-      this.soundEffects.beep();
     });
 
     // Object viewer (F10 test mode)
@@ -372,6 +391,9 @@ export class Game {
     this.hud.covered = this.objectViewer.isActive;
     this.messages.covered = this.objectViewer.isActive;
     this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
+    // Whoever lifts the finger during the pause may do it where the browser does not tell
+    if (this.paused) this.inputManager.releaseJoystick();
+    this.updateControls();
   }
 
   private toggleGalacticMap(): void {
@@ -386,6 +408,7 @@ export class Game {
       this.galacticMapOverlay.hide();
       this.hud.show();
     }
+    this.updateControls();
   }
 
   private updateGalacticMap(): void {
@@ -528,6 +551,7 @@ export class Game {
     this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
 
     this.updateTactical(playedSeconds);
+    this.galacticMapOverlay.render(playedSeconds);
   }
 
   /** iOS: updateTactical() and updateScanner(). The display stays switched on behind the map and the object viewer, and during a warp */
@@ -587,6 +611,8 @@ export class Game {
     this.gameOver = true;
     this.leaveSector();
     this.showTactical(false);
+    this.galacticMapOverlay.hide();
+    this.updateControls();
     this.alertSystem.deactivateAlert();
     // iOS: boomAndLose() and justWin()
     if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
@@ -637,7 +663,7 @@ export class Game {
     this.messages.dispose();
     this.repairBeam?.dispose();
     this.galacticMapOverlay.dispose();
-    this.galacticMap3D.dispose();
+    this.touchControls.dispose();
     this.postProcessing.dispose();
     this.engineSound.dispose();
     this.soundEffects.dispose();

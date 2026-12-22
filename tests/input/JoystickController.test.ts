@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { JoystickController } from '@/input/JoystickController';
 import { degreesToRadians } from '@/utils/MathUtils';
+import { FakeElement, fakeEvent, stubBrowser } from '../helpers/dom';
 
 /**
  * Tests for joystick angle/displacement calculations.
@@ -109,5 +111,66 @@ describe('Joystick thrust calculation', () => {
     const normal = Math.cos(degreesToRadians(45)) / 100;
     const inverted = Math.cos(degreesToRadians(45) + Math.PI) / 100;
     expect(inverted).toBeCloseTo(-normal);
+  });
+});
+
+describe('Fingers on the joystick', () => {
+  beforeEach(() => { stubBrowser(); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  /** It is 150 wide, so its middle is at 75, 75 */
+  function setUp() {
+    const parent = new FakeElement();
+    const stick = new JoystickController(parent.asHtml());
+    const finger = (type: string, pointerId: number, clientX = 75, clientY = 75) => {
+      const event = fakeEvent(type, { pointerId, clientX, clientY });
+      parent.children[0].dispatchEvent(event);
+      return event;
+    };
+    return { stick, finger };
+  }
+
+  it('one finger to the right turns right, with full force at the rim', () => {
+    const { stick, finger } = setUp();
+    finger('pointerdown', 1, 150);
+    expect(stick.yThrust).toBeCloseTo(0.01);
+    expect(stick.xThrust).toBeCloseTo(0);
+  });
+
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s ends the turn, and later moves do not start it again', (type) => {
+    const { stick, finger } = setUp();
+    finger('pointerdown', 1, 140);
+    finger(type, 1, 140);
+    expect(stick.displacement).toBe(0);
+    finger('pointermove', 1, 10);
+    expect(stick.displacement).toBe(0);
+  });
+
+  it('a second finger neither steers nor lets go', () => {
+    const { stick, finger } = setUp();
+    finger('pointerdown', 1, 150);
+    const { yThrust } = stick;
+    finger('pointerdown', 2, 0);
+    finger('pointermove', 2, 10);
+    finger('pointerup', 2, 10);
+    expect(stick.yThrust).toBe(yThrust);
+    finger('pointermove', 1, 0);
+    expect(stick.yThrust).toBeCloseTo(-0.01);
+    finger('pointerup', 1, 0);
+    expect(stick.displacement).toBe(0);
+  });
+
+  it('after release() the finger that is still there does nothing, and a new touch steers again', () => {
+    const { stick, finger } = setUp();
+    finger('pointerdown', 1, 150);
+    stick.release();
+    finger('pointermove', 1, 0);
+    expect(stick.displacement).toBe(0);
+    finger('pointerdown', 2, 0);
+    expect(stick.yThrust).toBeCloseTo(-0.01);
+  });
+
+  it('a touch makes no click or selection', () => {
+    expect(setUp().finger('touchstart', 1).defaultPrevented).toBe(true);
   });
 });

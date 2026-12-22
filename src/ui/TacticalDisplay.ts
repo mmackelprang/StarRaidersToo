@@ -36,8 +36,8 @@ export class TacticalDisplay {
     this.container.className = 'tactical-display';
     Object.assign(this.container.style, {
       position: 'absolute',
-      top: '40px',
-      right: '10px',
+      top: 'calc(var(--tactical-top) + var(--safe-top))',
+      right: 'calc(10px + var(--safe-right))',
       display: 'none',
       flexDirection: 'column',
       gap: '2px',
