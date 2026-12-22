@@ -4,3 +4,5 @@ dist/
 .DS_Store
 .claude/
 public/models/*.glb
+uat/results/
+__pycache__/
