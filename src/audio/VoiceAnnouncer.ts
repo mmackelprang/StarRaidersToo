@@ -7,10 +7,22 @@
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { volumeOf } from '@/audio/volumes';
 import { GameClock } from '@/core/GameClock';
+import { sectorQuadrant, sectorQuadrantNumber } from '@/galaxy/SectorGrid';
 
-const QUADRANT_NAMES = ['alpha', 'beta', 'gamma', 'delta'] as const;
 const NUMBER_NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'] as const;
+
+/** "Entering sector, gamma, zero, two" for sector 65: 1 to 32 in the quadrant as in the HUD, always with two digits */
+export function sectorClips(index: number): string[] {
+  const number = sectorQuadrantNumber(index + 1);
+  return [
+    'entering_sector',
+    sectorQuadrant(index + 1),
+    NUMBER_NAMES[Math.floor(number / 10)],
+    NUMBER_NAMES[number % 10],
+  ];
+}
 
 export class VoiceAnnouncer {
   private audioManager: AudioManager;
@@ -25,26 +37,9 @@ export class VoiceAnnouncer {
     this.audioManager = audioManager;
   }
 
-  /**
-   * Announce entry into a sector: "Entering sector [quadrant] [tens] [ones]"
-   * Sector number 0-127, quadrant derived from sector / 32.
-   */
+  /** Announce entry into a sector, 0 to 127 */
   announceSector(sectorNumber: number): void {
-    if (this.playing) return;
-
-    const quadrantIndex = Math.floor(sectorNumber / 32);
-    const localSector = sectorNumber % 32;
-    const tens = Math.floor(localSector / 10);
-    const ones = localSector % 10;
-
-    const clips: string[] = ['entering_sector', QUADRANT_NAMES[quadrantIndex]];
-
-    if (localSector >= 10) {
-      clips.push(NUMBER_NAMES[tens]);
-    }
-    clips.push(NUMBER_NAMES[ones]);
-
-    this.playSequence(clips);
+    if (!this.playing) this.playSequence(sectorClips(sectorNumber));
   }
 
   /**
@@ -81,7 +76,7 @@ export class VoiceAnnouncer {
       source.buffer = buffer;
 
       const gain = ctx.createGain();
-      gain.gain.value = 1.0;
+      gain.gain.value = volumeOf(name);
       source.connect(gain);
       gain.connect(this.audioManager.getMasterGain());
 

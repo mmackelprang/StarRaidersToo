@@ -3,20 +3,26 @@
  * Ported from MainMenuViewController.swift.
  *
  * Displays cycling credits, difficulty selector, prologue toggle,
- * inverted axis toggle, and a START button.
+ * inverted axis toggle, and a START button. Every button beeps, and there is music.
  */
 
+import type { AudioManager } from '@/audio/AudioManager';
+import { MusicPlayer } from '@/audio/MusicPlayer';
 import { Difficulty, GameSettings } from '@/core/types';
 import { CreditsDisplay } from '@/ui/CreditsDisplay';
 import type { Screen } from '@/core/ScreenManager';
 
+/** iOS: setDifficulty() */
 const DIFFICULTY_ORDER: Difficulty[] = [
   Difficulty.Novice,
   Difficulty.Pilot,
-  Difficulty.Warrior,
   Difficulty.Commander,
+  Difficulty.Warrior,
   Difficulty.Lord,
 ];
+
+/** Seconds in which the music fades when the game starts */
+const MUSIC_FADE = 1.5;
 
 export interface MainMenuCallbacks {
   onStartGame(): void;
@@ -28,11 +34,18 @@ export class MainMenu implements Screen {
   private creditsDisplay: CreditsDisplay;
   private settings: GameSettings;
   private callbacks: MainMenuCallbacks;
+  private music: MusicPlayer;
   private difficultyButton!: HTMLButtonElement;
   private prologueButton!: HTMLButtonElement;
   private invertedButton!: HTMLButtonElement;
 
-  constructor(parent: HTMLElement, settings: GameSettings, callbacks: MainMenuCallbacks) {
+  constructor(
+    parent: HTMLElement,
+    settings: GameSettings,
+    callbacks: MainMenuCallbacks,
+    private readonly audioManager: AudioManager,
+  ) {
+    this.music = new MusicPlayer(audioManager);
     this.settings = { ...settings };
     this.callbacks = callbacks;
 
@@ -65,6 +78,7 @@ export class MainMenu implements Screen {
 
     // Start button
     const startBtn = this.createButton('START GAME', () => {
+      this.music.fadeOut(MUSIC_FADE);
       this.callbacks.onStartGame();
     });
     startBtn.style.fontSize = '1.8vw';
@@ -112,7 +126,11 @@ export class MainMenu implements Screen {
     btn.addEventListener('mouseleave', () => {
       btn.style.background = 'transparent';
     });
-    btn.addEventListener('click', onClick);
+    btn.addEventListener('click', () => {
+      // The first click of all allows sound, and the beep is ready a moment later
+      void this.audioManager.whenLoaded('beep').then(() => this.audioManager.playOneShot('beep'));
+      onClick();
+    });
     return btn;
   }
 
@@ -158,14 +176,17 @@ export class MainMenu implements Screen {
   show(): void {
     this.container.style.display = 'flex';
     this.creditsDisplay.start();
+    this.music.play('dreadnaught');
   }
 
+  /** The music may still be fading */
   hide(): void {
     this.container.style.display = 'none';
     this.creditsDisplay.stop();
   }
 
   dispose(): void {
+    this.music.dispose();
     this.creditsDisplay.dispose();
     this.container.remove();
   }

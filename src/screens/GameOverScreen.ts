@@ -6,6 +6,7 @@
  * Restart button appears after 6 seconds.
  */
 
+import type { AudioManager } from '@/audio/AudioManager';
 import { TelemetryDisplay, GAME_OVER_CHAR_SPEED } from '@/ui/TelemetryDisplay';
 import { calculateRank } from '@/core/RankCalculator';
 import type { Screen } from '@/core/ScreenManager';
@@ -24,7 +25,7 @@ export class GameOverScreen implements Screen {
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private startTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(parent: HTMLElement, onRestart: () => void) {
+  constructor(parent: HTMLElement, onRestart: () => void, audioManager: AudioManager) {
     this.onRestart = onRestart;
 
     this.container = document.createElement('div');
@@ -47,7 +48,7 @@ export class GameOverScreen implements Screen {
     this.container.appendChild(this.restartButton);
 
     parent.appendChild(this.container);
-    this.telemetry = new TelemetryDisplay(this.container);
+    this.telemetry = new TelemetryDisplay(this.container, audioManager);
     this.container.style.display = 'none';
   }
 
@@ -86,6 +87,7 @@ export class GameOverScreen implements Screen {
   hide(): void {
     this.container.style.display = 'none';
     this.telemetry.hide();
+    this.telemetry.abort();
     this.telemetry.clear();
     this.restartButton.style.opacity = '0';
     this.restartButton.style.pointerEvents = 'none';

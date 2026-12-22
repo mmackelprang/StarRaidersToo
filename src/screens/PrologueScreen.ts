@@ -4,8 +4,11 @@
  *
  * Displays messages at 0.037s/char, skip button appears at 2.85s.
  * After all messages, waits 3.5s then transitions to game.
+ * Music plays from the start, and fades when the screen is left.
  */
 
+import type { AudioManager } from '@/audio/AudioManager';
+import { MusicPlayer } from '@/audio/MusicPlayer';
 import { TelemetryDisplay, PROLOGUE_CHAR_SPEED } from '@/ui/TelemetryDisplay';
 import type { Screen } from '@/core/ScreenManager';
 
@@ -14,6 +17,10 @@ export const SKIP_BUTTON_DELAY = 2.85;
 
 /** Delay after last message before transitioning (seconds) */
 export const POST_MESSAGE_DELAY = 3.5;
+
+/** How long the music takes to fade, in seconds, after SKIP and after the last message */
+const SKIP_FADE = 1.5;
+const END_FADE = 2.0;
 
 interface PrologueMessage {
   text: string;
@@ -38,13 +45,15 @@ export const PROLOGUE_MESSAGES: PrologueMessage[] = [
 export class PrologueScreen implements Screen {
   private container: HTMLDivElement;
   private telemetry: TelemetryDisplay;
+  private music: MusicPlayer;
   private skipButton: HTMLButtonElement;
   private onComplete: () => void;
   private messageIndex = 0;
   private skipTimer: ReturnType<typeof setTimeout> | null = null;
   private messageTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(parent: HTMLElement, onComplete: () => void) {
+  constructor(parent: HTMLElement, onComplete: () => void, audioManager: AudioManager) {
+    this.music = new MusicPlayer(audioManager);
     this.onComplete = onComplete;
 
     this.container = document.createElement('div');
@@ -65,7 +74,7 @@ export class PrologueScreen implements Screen {
     this.container.appendChild(this.skipButton);
 
     parent.appendChild(this.container);
-    this.telemetry = new TelemetryDisplay(this.container);
+    this.telemetry = new TelemetryDisplay(this.container, audioManager);
     this.container.style.display = 'none';
   }
 
@@ -74,6 +83,7 @@ export class PrologueScreen implements Screen {
     this.telemetry.show();
     this.telemetry.clear();
     this.messageIndex = 0;
+    this.music.play('zylonHope');
 
     // Show skip button after delay
     this.skipTimer = setTimeout(() => {
@@ -85,8 +95,10 @@ export class PrologueScreen implements Screen {
     this.scheduleNextMessage();
   }
 
+  /** The music may still be fading */
   hide(): void {
     this.container.style.display = 'none';
+    this.telemetry.abort();
     this.telemetry.hide();
     this.clearTimers();
   }
@@ -95,6 +107,7 @@ export class PrologueScreen implements Screen {
     if (this.messageIndex >= PROLOGUE_MESSAGES.length) {
       // All messages done — wait then transition
       this.messageTimer = setTimeout(() => {
+        this.music.fadeOut(END_FADE);
         this.onComplete();
       }, POST_MESSAGE_DELAY * 1000);
       return;
@@ -114,6 +127,7 @@ export class PrologueScreen implements Screen {
   private skip(): void {
     this.clearTimers();
     this.telemetry.abort();
+    this.music.fadeOut(SKIP_FADE);
     this.onComplete();
   }
 
@@ -131,6 +145,7 @@ export class PrologueScreen implements Screen {
   dispose(): void {
     this.clearTimers();
     this.telemetry.dispose();
+    this.music.dispose();
     this.container.remove();
   }
 }

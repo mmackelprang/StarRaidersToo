@@ -126,7 +126,8 @@ Hiding the tab pauses as well, and coming back does not go on by itself. The gam
 **Speed.** All times and frame counts above are game time: 60 steps a second on every display. Below 12 frames a second the game slows
 down instead of jumping ahead.
 
-**The end.** No enemies left is a victory; no starbases, no energy or a hit without shields is a defeat. The
+**The end.** No enemies left is a victory; no starbases, no energy or a hit without shields is a defeat, with a last
+explosion. The screen flashes white four times (`finalFlash()`), or fades once with reduced motion. After 2 seconds the
 result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
 
 **Unfinished on iOS too, so not bugs:** enemy fleets moving through the galaxy, sieges, and damage to single systems.

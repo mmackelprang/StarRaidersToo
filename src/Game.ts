@@ -45,6 +45,7 @@ import { SectorGridType } from '@/core/types';
 import { randIntRange } from '@/utils/MathUtils';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { PauseOverlay } from '@/ui/PauseOverlay';
+import { FinalFlash } from '@/ui/FinalFlash';
 import { MessageDisplay } from '@/ui/MessageDisplay';
 import { GameClock } from '@/core/GameClock';
 
@@ -74,7 +75,7 @@ export class Game {
   private repairBeam: RepairBeam | null = null;
   private explosions!: Explosions;
   private stateManager: GameStateManager;
-  private audioManager!: AudioManager;
+  private audioManager: AudioManager;
   private engineSound!: EngineSound;
   private photonSoundPool!: PhotonSoundPool;
   private soundEffects!: SoundEffects;
@@ -86,6 +87,7 @@ export class Game {
   private troopMovement!: TroopMovementManager;
   private objectViewer!: ObjectViewer;
   private pauseOverlay!: PauseOverlay;
+  private finalFlash!: FinalFlash;
   private messages!: MessageDisplay;
   private perfMonitor: PerformanceMonitor;
   private clock = new GameClock();
@@ -101,13 +103,16 @@ export class Game {
 
   constructor(
     canvas: HTMLCanvasElement,
-    options?: {
+    options: {
+      /** That of the page. It outlives the game */
+      audioManager: AudioManager;
       stateManager?: GameStateManager;
       onGameEnd?: (cause: string, occupiedRatio: number, diffScalar: number) => void;
     },
   ) {
-    this.stateManager = options?.stateManager ?? new GameStateManager();
-    this.onGameEnd = options?.onGameEnd ?? null;
+    this.audioManager = options.audioManager;
+    this.stateManager = options.stateManager ?? new GameStateManager();
+    this.onGameEnd = options.onGameEnd ?? null;
     this.perfMonitor = new PerformanceMonitor();
     this.ctx = createScene(canvas);
     this.init();
@@ -132,7 +137,7 @@ export class Game {
   }
 
   private async setupAudio(): Promise<void> {
-    this.audioManager = new AudioManager();
+    this.audioManager.getContext(); // Allowed, because it took a click to get here
     await preloadAllAudio(this.audioManager);
     this.engineSound = new EngineSound(this.audioManager);
     this.photonSoundPool = new PhotonSoundPool(this.audioManager);
@@ -285,6 +290,7 @@ export class Game {
     this.alertSystem = new AlertSystem(parent, this.audioManager);
     this.helpOverlay = new HelpOverlay(parent);
     this.pauseOverlay = new PauseOverlay(parent);
+    this.finalFlash = new FinalFlash(parent);
     this.messages = new MessageDisplay(parent, this.audioManager);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
@@ -484,7 +490,6 @@ export class Game {
 
   /** Once per frame: show what the last step left */
   private updateDisplays(playedSeconds: number): void {
-    // Update engine sound volume based on speed
     this.engineSound.setSpeed(this.ship.currentSpeed);
 
     // Update HUD
@@ -560,7 +565,9 @@ export class Game {
     this.leaveSector();
     this.showTactical(false);
     this.alertSystem.deactivateAlert();
-    this.soundEffects.deathExplosion();
+    // iOS: boomAndLose() and justWin()
+    if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
+    this.finalFlash.play();
     this.engineSound.stop();
 
     const ratio = this.galaxyModel.occupiedSectorRatio;
@@ -596,17 +603,17 @@ export class Game {
     this.alertSystem.dispose();
     this.helpOverlay.dispose();
     this.pauseOverlay.dispose();
+    this.finalFlash.dispose();
     this.messages.dispose();
     this.repairBeam?.dispose();
     this.galacticMapOverlay.dispose();
     this.galacticMap3D.dispose();
     this.postProcessing.dispose();
     this.engineSound.dispose();
-    this.photonSoundPool.dispose();
     this.soundEffects.dispose();
     this.voiceAnnouncer.dispose();
     this.warpSoundSequence.dispose();
-    this.audioManager.dispose();
+    this.audioManager.paused = false; // Last, or the sounds above would be heard once more
     this.ctx.dispose();
   }
 }

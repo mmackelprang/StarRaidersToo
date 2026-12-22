@@ -1,0 +1,59 @@
+/**
+ * The whole screen flashes white at the end of a game. iOS: HUD.finalFlash()
+ *
+ * iOS flashes four times within half a second. More than three flashes in one second can cause
+ * seizures, so ours are further apart, and players who want less motion get one slow fade.
+ */
+
+const ALPHA = '0.25';
+const FLASHES = 4;
+const WHITE_MS = 100;
+/** From one flash to the next: any second has 3 of them at most */
+const INTERVAL_MS = 400;
+/** Each way */
+const SLOW_FADE_MS = 900;
+
+export class FinalFlash {
+  private readonly light: HTMLDivElement;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(parentElement: HTMLElement) {
+    this.light = document.createElement('div');
+    this.light.className = 'final-flash';
+    Object.assign(this.light.style, {
+      position: 'absolute',
+      top: '0',
+      left: '0',
+      width: '100%',
+      height: '100%',
+      background: '#fff',
+      opacity: '0',
+      pointerEvents: 'none',
+      zIndex: '90', // Above the map, below the end screen
+    });
+    parentElement.appendChild(this.light);
+  }
+
+  play(): void {
+    clearTimeout(this.timer);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.light.style.transition = `opacity ${SLOW_FADE_MS / 1000}s ease-in-out`;
+      this.flash(1, SLOW_FADE_MS);
+    } else {
+      this.flash(FLASHES, WHITE_MS);
+    }
+  }
+
+  private flash(times: number, whiteMs: number): void {
+    this.light.style.opacity = ALPHA;
+    this.timer = setTimeout(() => {
+      this.light.style.opacity = '0';
+      if (times > 1) this.timer = setTimeout(() => this.flash(times - 1, whiteMs), INTERVAL_MS - whiteMs);
+    }, whiteMs);
+  }
+
+  dispose(): void {
+    clearTimeout(this.timer);
+    this.light.remove();
+  }
+}

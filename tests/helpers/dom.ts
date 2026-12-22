@@ -60,7 +60,7 @@ export class FakeElement extends EventTarget {
 
 /** Gives the test its own window and document. Undo it with vi.unstubAllGlobals() */
 export function stubBrowser(): EventTarget {
-  const window = new EventTarget();
+  const window = Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', Object.assign(new EventTarget(), {
     createElement: (tag: string) => new FakeElement(tag),

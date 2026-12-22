@@ -8,6 +8,8 @@ export async function run(game) {
   game.expect('a first visit starts as Cadet with the prologue on',
     await game.shows('Difficulty: Cadet') && await game.shows('PROLOGUE ON') && await game.shows('INVERT AXIS OFF'), await game.text());
 
+  game.expect('it is silent until the first click', (await game.sounds()).length === 0 && !await game.hasSoundCard(), 'something plays or wants to');
+
   const order = [];
   for (let i = 0; i < 5; i++) {
     await game.click('Difficulty:');
@@ -15,9 +17,8 @@ export async function run(game) {
   }
   game.expect('the difficulty button goes from easy to hard: Pilot, Commander, Warrior, Zylon Lord, Cadet',
     order.join() === 'Pilot,Commander,Warrior,Zylon Lord,Cadet', order);
-  game.expect('menu buttons beep', (await game.sounds()).includes('beep'), 'no beep');
-  await game.wait(1);
-  game.expect('music plays after the first click', (await game.sounds()).includes('dreadnaught'), 'no dreadnaught');
+  game.expect('menu buttons beep', await game.hears('beep'), 'no beep');
+  game.expect('music plays after the first click', await game.hears('dreadnaught'), 'no dreadnaught');
 
   await game.click('Difficulty:');
   await game.click('PROLOGUE ON');

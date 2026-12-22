@@ -7,6 +7,7 @@ export async function run(game) {
   await game.start({ galaxy: { ...QUIET_GALAXY, 65: [SCOUT, FIGHTER, DESTROYER] } });
   await game.hold('d', 150);
   let state = await game.warpTo(65);
+  await game.press('f'); // Or a torpedo may end the game before the last check
   game.expect('all three types appear', state.enemies.map(e => e.type).join() === '0,1,2', state.enemies);
   game.expect('they appear ahead, whichever way the ship turned before',
     state.enemies.every(e => e.position[2] < -50 && Math.abs(e.position[0]) < 15), state.enemies);

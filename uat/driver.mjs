@@ -96,8 +96,9 @@ export class Game {
 
   /** After something asked for a game: wait until it runs, then lay out the galaxy */
   async enterGame(galaxy = QUIET_GALAXY) {
-    await this.wait(2.1); // Fade out and in
+    await this.wait(1.1); // Fade out
     await this.page.waitForFunction(() => window.__uat.snapshot().playing, null, { timeout: 60_000 });
+    await this.wait(1); // Fade in. Only now, because wait() cannot stop a game from drawing that is not there yet
     if (galaxy) await this.setGalaxy(galaxy);
     return this.step(2);
   }
@@ -274,6 +275,17 @@ export class Game {
   /** Names of the sound files started since the last call */
   async sounds() {
     return this.page.evaluate(() => window.__ear.started.splice(0));
+  }
+
+  /** Has the page asked the browser for sound at all? Before the first click the browser would refuse and complain */
+  async hasSoundCard() {
+    return this.page.evaluate(() => window.__ear.contexts.length > 0);
+  }
+
+  /** Wait for a sound that starts as soon as its file is loaded, which takes real time. Returns whether it did since the last sounds() */
+  async hears(sound) {
+    return this.page.waitForFunction(name => window.__ear.started.includes(name), sound, { timeout: 20_000 })
+      .then(() => true, () => false);
   }
 
   /** The volume of the last start of a sound, 0 to 1, or null if it never started. A loop may change it later */

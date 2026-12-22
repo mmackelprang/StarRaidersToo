@@ -14,28 +14,6 @@ export const KNOWN_FAILURES = {
     'and draws each of them': 'Task 11: without internet the ships and the station stay invisible',
     'the game loads nothing from other servers': 'Task 11: the viewer loads its light from babylonjs.com',
   },
-  menu: {
-    'the difficulty button goes from easy to hard: Pilot, Commander, Warrior, Zylon Lord, Cadet': 'Task 10: Warrior and Commander are swapped',
-    'menu buttons beep': 'Task 10: only the game itself has sound',
-    'music plays after the first click': 'Task 10: MusicPlayer is never used',
-  },
-  prologue: {
-    'typing makes its sound': 'Task 10: TelemetryAudio is never used',
-  },
-  victory: {
-    'a victory does not sound like a death': 'Task 10: every end plays the death explosion',
-  },
-  warp: {
-    'the voice names the same sector as the HUD: gamma one two': 'Task 10: the voice counts from 0, the HUD and iOS from 1',
-  },
-  volumes: {
-    'ship_hum plays at 1': 'Task 10: 0.08 here',
-    'photon_sound plays at 1': 'Task 10: 0.3 here',
-    'torpedo_fail plays at 0.5': 'Task 10: 0.2 here',
-    'shieldsUp plays at 0.5': 'Task 10: 0.6 here',
-    'shieldsDown plays at 0.5': 'Task 10: 0.6 here',
-    'galacticMap plays at 0.5': 'Task 10: 0.6 here',
-  },
   loading: {
     'while sounds load, the screen says so': 'Task 11: the screen stays black',
   },

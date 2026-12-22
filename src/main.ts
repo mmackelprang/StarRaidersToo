@@ -3,6 +3,8 @@
  */
 
 import { Game } from '@/Game';
+import { AudioManager } from '@/audio/AudioManager';
+import { preloadAllAudio } from '@/audio/AudioPreloader';
 import { GameStateManager } from '@/core/GameStateManager';
 import { ScreenManager } from '@/core/ScreenManager';
 import { MainMenu } from '@/screens/MainMenu';
@@ -18,22 +20,38 @@ const parent = canvas.parentElement!;
 const stateManager = new GameStateManager();
 const screenManager = new ScreenManager(parent);
 
+/** iOS lets the last explosion and the flash be seen before the result: boomAndLose(), justWin() */
+const SECONDS_UNTIL_RESULT = 2;
+
+// One for the whole page. The files come while the player is in the menu
+const audioManager = new AudioManager();
+void preloadAllAudio(audioManager);
+// Browsers allow sound only from the first click or key on. Before the buttons get it, because they beep.
+// Each time, because a key such as Escape does not count for all of them
+for (const type of ['click', 'keydown']) {
+  window.addEventListener(type, () => { audioManager.getContext(); }, { capture: true });
+}
+
 let currentGame: Game | null = null;
+let resultTimer: ReturnType<typeof setTimeout> | undefined;
+
+function endCurrentGame(): void {
+  clearTimeout(resultTimer);
+  currentGame?.dispose();
+  currentGame = null;
+}
 
 // Game over screen
 const gameOverScreen = new GameOverScreen(parent, () => {
   // Restart — return to main menu
-  if (currentGame) {
-    currentGame.dispose();
-    currentGame = null;
-  }
+  endCurrentGame();
   screenManager.transitionTo('mainMenu', 2.0);
-});
+}, audioManager);
 
 // Prologue screen
 const prologueScreen = new PrologueScreen(parent, () => {
   screenManager.transitionTo('game');
-});
+}, audioManager);
 
 // Main menu
 const mainMenu = new MainMenu(parent, stateManager.settings, {
@@ -49,33 +67,28 @@ const mainMenu = new MainMenu(parent, stateManager.settings, {
     stateManager.settings = settings;
     stateManager.saveSettings();
   },
-});
+}, audioManager);
 
 // Register a game screen adapter
 const gameScreen = {
   show: () => {
     canvas.style.display = 'block';
     currentGame = new Game(canvas, {
+      audioManager,
       stateManager,
       onGameEnd: (cause, ratio, scalar) => {
-        gameOverScreen.showWithResults(cause, ratio, scalar);
-        screenManager.transitionTo('gameOver');
+        resultTimer = setTimeout(() => {
+          gameOverScreen.showWithResults(cause, ratio, scalar);
+          screenManager.transitionTo('gameOver');
+        }, SECONDS_UNTIL_RESULT * 1000);
       },
     });
   },
   hide: () => {
     canvas.style.display = 'none';
-    if (currentGame) {
-      currentGame.dispose();
-      currentGame = null;
-    }
+    endCurrentGame();
   },
-  dispose: () => {
-    if (currentGame) {
-      currentGame.dispose();
-      currentGame = null;
-    }
-  },
+  dispose: endCurrentGame,
 };
 
 screenManager.registerScreen('mainMenu', mainMenu);

@@ -7,10 +7,11 @@
 
 import { vi } from 'vitest';
 import { Logger } from '@babylonjs/core/Misc/logger';
+import { AudioManager } from '@/audio/AudioManager';
 import { ShipType } from '@/core/types';
 import { Game } from '@/Game';
 import { installUatHook, type SectorSetup, type UatHook } from '@/dev/uatHook';
-import { FakeAudioContext } from './audio';
+import { FakeAudioContext, soundServer } from './audio';
 import { FakeElement, fakeEvent, stubBrowser } from './dom';
 
 // Without this, Babylon.js prints its version for every game
@@ -47,24 +48,21 @@ const QUIET: Record<number, SectorSetup> = {
 export function stubPage(): EventTarget {
   vi.useFakeTimers();
   const window = stubBrowser();
-  FakeAudioContext.all = [];
-  FakeAudioContext.started = [];
-  FakeAudioContext.looping.clear();
+  FakeAudioContext.reset();
   vi.stubGlobal('AudioContext', FakeAudioContext);
   vi.stubGlobal('navigator', { getGamepads: () => [] });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
-  vi.stubGlobal('fetch', async (url: string) => ({
-    arrayBuffer: async () => url.split('/').pop()!.replace('.mp3', ''),
-  }));
+  vi.stubGlobal('fetch', soundServer());
   return window;
 }
 
-export async function startGame(sectors: Record<number, SectorSetup> = {}): Promise<RunningGame> {
+/** The page has one AudioManager for all its games. Without one, this game gets its own */
+export async function startGame(sectors: Record<number, SectorSetup> = {}, audioManager = new AudioManager()): Promise<RunningGame> {
   const page = new FakeElement();
   const canvas = new FakeElement('canvas');
   page.appendChild(canvas);
   let end: string | null = null;
-  const game = new Game(canvas as unknown as HTMLCanvasElement, { onGameEnd: (cause) => { end = cause; } });
+  const game = new Game(canvas as unknown as HTMLCanvasElement, { audioManager, onGameEnd: (cause) => { end = cause; } });
   const uat = installUatHook({ screen: () => 'game', game: () => game });
   for (let i = 0; i < 100 && !uat.snapshot().playing; i++) await vi.advanceTimersByTimeAsync(0);
 

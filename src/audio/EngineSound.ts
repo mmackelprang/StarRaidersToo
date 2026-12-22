@@ -1,59 +1,42 @@
 /**
- * Ship engine hum — loops continuously, volume scales with speed.
- * Ported from ZylonGameViewController engine sound logic.
- *
- * Speed 0 = silent, speed >= 1 = full volume.
+ * Ship engine hum — loops as long as the game, and fades when the ship stops or flies on.
+ * iOS: playEngineSound() and setSpeed(). It is not louder at a higher speed.
  */
 
-import { AudioManager } from '@/audio/AudioManager';
+import { AudioManager, type PlayingSound } from '@/audio/AudioManager';
+import { volumeOf } from '@/audio/volumes';
+
+const FADE_SECONDS = 1;
 
 export class EngineSound {
-  private audioManager: AudioManager;
-  private source: AudioBufferSourceNode | null = null;
-  private gainNode: GainNode | null = null;
+  private hum: PlayingSound | null = null;
+  private audible = true;
 
-  constructor(audioManager: AudioManager) {
-    this.audioManager = audioManager;
-  }
+  constructor(private readonly audioManager: AudioManager) {}
 
   start(): void {
-    if (this.source) return;
-
-    const buffer = this.audioManager.getBuffer('ship_hum');
-    if (!buffer) return;
-
-    const ctx = this.audioManager.getContext();
-    this.source = ctx.createBufferSource();
-    this.source.buffer = buffer;
-    this.source.loop = true;
-
-    this.gainNode = ctx.createGain();
-    this.gainNode.gain.value = 0;
-
-    this.source.connect(this.gainNode);
-    this.gainNode.connect(this.audioManager.getMasterGain());
-    this.source.start();
+    this.hum ??= this.audioManager.startSound('ship_hum', true);
   }
 
-  /** Update engine volume based on ship speed (0-9) */
+  /** Call it as often as you like: only from and to 0 something happens */
   setSpeed(speed: number): void {
-    if (!this.gainNode) return;
-    this.gainNode.gain.value = speed >= 1 ? 0.08 : 0;
+    this.setAudible(speed > 0);
   }
 
+  /** The ship is gone, or the game is over */
   stop(): void {
-    if (this.gainNode) {
-      this.gainNode.gain.value = 0;
-    }
+    this.setAudible(false);
+  }
+
+  private setAudible(audible: boolean): void {
+    if (!this.hum || audible === this.audible) return;
+    this.audible = audible;
+    this.audioManager.fade(this.hum.gain, audible ? volumeOf('ship_hum') : 0, FADE_SECONDS);
   }
 
   dispose(): void {
-    this.stop();
-    if (this.source) {
-      try { this.source.stop(); } catch { /* already stopped */ }
-      this.source.disconnect();
-    }
-    this.source = null;
-    this.gainNode = null;
+    this.hum?.source.stop();
+    this.hum?.source.disconnect();
+    this.hum = null;
   }
 }

@@ -2,9 +2,12 @@
  * Typewriter text display with cursor blink.
  * Ported from TelemetryPlayer.swift.
  *
- * Writes text character-by-character at configurable speed,
+ * Writes text character-by-character at configurable speed, with a rattle,
  * then blinks a cursor when the message is complete.
  */
+
+import type { AudioManager } from '@/audio/AudioManager';
+import { TelemetryAudio } from '@/audio/TelemetryAudio';
 
 /** Default speeds matching iOS (seconds per character) */
 export const PROLOGUE_CHAR_SPEED = 0.037;
@@ -28,9 +31,10 @@ const PLACES: Record<Place, { container: string; text: string }> = {
 };
 
 export class TelemetryDisplay {
-  /** Letters and cursor stand still */
+  /** Letters and cursor stand still. AudioManager does the same with the sound */
   paused = false;
   private container: HTMLElement;
+  private sound: TelemetryAudio;
   private textElement: HTMLPreElement;
   private charTimer: ReturnType<typeof setInterval> | null = null;
   private blinkTimer: ReturnType<typeof setInterval> | null = null;
@@ -40,7 +44,8 @@ export class TelemetryDisplay {
   private _isWriting = false;
   private onComplete: (() => void) | null = null;
 
-  constructor(parent: HTMLElement, place: Place = 'middle') {
+  constructor(parent: HTMLElement, audioManager: AudioManager, place: Place = 'middle') {
+    this.sound = new TelemetryAudio(audioManager);
     this.container = document.createElement('div');
     this.container.style.cssText =
       `position:absolute;display:flex;pointer-events:none;${PLACES[place].container}`;
@@ -72,6 +77,7 @@ export class TelemetryDisplay {
     this.currentMessage = message;
     this.currentIndex = 0;
     this._isWriting = true;
+    this.sound.start();
     this.onComplete = onComplete ?? null;
 
     this.charTimer = setInterval(() => {
@@ -86,6 +92,7 @@ export class TelemetryDisplay {
   }
 
   private finishWriting(): void {
+    this.sound.stop();
     if (this.charTimer) {
       clearInterval(this.charTimer);
       this.charTimer = null;
@@ -112,7 +119,7 @@ export class TelemetryDisplay {
     }
   }
 
-  /** Stop all writing and blinking */
+  /** Stop all writing and blinking, and the sound */
   abort(): void {
     this.stopTimers();
     this._isWriting = false;
@@ -137,6 +144,7 @@ export class TelemetryDisplay {
   }
 
   private stopTimers(): void {
+    this.sound.stop();
     if (this.charTimer) {
       clearInterval(this.charTimer);
       this.charTimer = null;

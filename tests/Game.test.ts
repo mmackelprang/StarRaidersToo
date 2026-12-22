@@ -3,8 +3,9 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScannerTarget } from '@/ui/ScannerDisplay';
+import { AudioManager } from '@/audio/AudioManager';
 import { FakeAudioContext } from './helpers/audio';
-import { fakeEvent } from './helpers/dom';
+import { fakeEvent, type FakeElement } from './helpers/dom';
 import { startGame, stubPage, type RunningGame } from './helpers/game';
 import { particlesAreDrawn } from './helpers/scene';
 
@@ -760,8 +761,86 @@ it('8 warps leave no more behind in the scene than one', async () => {
 it('the hum of the engine does not outlive the ship', async () => {
   const running = await start();
   await running.play(0.1);
-  expect(FakeAudioContext.gainOf('ship_hum')).toBeGreaterThan(0);
+  expect(FakeAudioContext.gainOf('ship_hum')).toBe(1);
   running.uat.setShip({ energyStore: 0 });
-  await running.play(1);
+  await running.play(1.1); // It fades
   expect(FakeAudioContext.gainOf('ship_hum')).toBe(0);
+});
+
+it('the hum fades over a second when the ship stops, and when it flies on', async () => {
+  const running = await start();
+  const hum = () => FakeAudioContext.gainOf('ship_hum')!;
+  await running.play(0.1);
+  running.press('Digit7');
+  await running.play(0.5);
+  expect(hum()).toBe(1); // Not louder at a higher speed
+  running.press('Digit0');
+  await running.play(0.5);
+  expect(hum()).toBeGreaterThan(0.4);
+  expect(hum()).toBeLessThan(0.6);
+  await running.play(0.6);
+  expect(hum()).toBe(0);
+  running.press('Digit3');
+  await running.play(0.5);
+  expect(hum()).toBeGreaterThan(0.4);
+  expect(hum()).toBeLessThan(0.6);
+  await running.play(0.6);
+  expect(hum()).toBe(1);
+});
+
+describe('One AudioManager for all games', () => {
+  /** Hum, rattle, alarm and the end of the sector's name ("three") at once, while a repair begins */
+  async function noisyGame(audio: AudioManager): Promise<RunningGame> {
+    const running = await startGame({ 66: 'starbase' }, audio);
+    warpTo(running, 66);
+    await running.play(9.5);
+    (running.game as unknown as { alertSystem: { activateAlert(text: string): void } }).alertSystem.activateAlert('SHIELD FAILURE!');
+    await running.play(0.1);
+    return running;
+  }
+
+  it('three games leave no more behind than one: nothing', async () => {
+    const audio = new AudioManager();
+    for (let i = 0; i < 3; i++) {
+      const running = await noisyGame(audio);
+      expect(FakeAudioContext.running()).toEqual(['ship_hum', 'three', 'tone', 'wopr']);
+      running.game.dispose();
+      expect(FakeAudioContext.running()).toEqual([]);
+    }
+    expect(FakeAudioContext.all.map(({ state }) => state)).toEqual(['running']);
+  });
+
+  it('a game that ends while it is paused leaves the sound on, and silent', async () => {
+    const audio = new AudioManager();
+    const running = await noisyGame(audio);
+    running.press('KeyP');
+    expect(FakeAudioContext.all[0].state).toBe('suspended');
+    running.game.dispose();
+    expect(audio.paused).toBe(false);
+    expect(FakeAudioContext.all[0].state).toBe('running');
+    expect(FakeAudioContext.running()).toEqual([]);
+  });
+});
+
+describe('The last flash', () => {
+  const flash = ({ page }: RunningGame) => page.all().find((e: FakeElement) => e.className === 'final-flash');
+
+  it('a victory flashes and does not sound like a death', async () => {
+    const running = await start();
+    running.sounds();
+    running.uat.setGalaxy({ 0: 'starbase' });
+    await running.play(0.05);
+    expect(running.end()).toContain('Victory');
+    expect(flash(running)!.style.opacity).toBe('0.25');
+    expect(running.sounds()).not.toContain('death');
+  });
+
+  it('a defeat flashes too, with the last explosion', async () => {
+    const running = await start();
+    running.sounds();
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.05);
+    expect(flash(running)!.style.opacity).toBe('0.25');
+    expect(running.sounds()).toContain('death');
+  });
 });

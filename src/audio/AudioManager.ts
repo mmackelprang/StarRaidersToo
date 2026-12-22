@@ -1,28 +1,46 @@
 /**
- * Central audio manager — Web Audio context, preloading, and buffer cache.
+ * Central audio manager — Web Audio context, loading, and buffer cache.
  * Ported from ZylonGameViewController audio setup.
  *
- * Manages the AudioContext lifecycle and provides a buffer cache
- * for loaded audio files. All audio goes through a master gain node.
+ * There is one for the page: menu, prologue, all games and the end screen share it, so nothing is
+ * loaded twice. All audio goes through a master gain node.
  * A pause stops the context itself, so every sound goes on later where it was.
  */
+
+import { volumeOf } from '@/audio/volumes';
+
+export interface PlayingSound {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+}
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private bufferCache = new Map<string, AudioBuffer>();
+  private buffers = new Map<string, AudioBuffer>();
+  /** Loads that are under way or done. A failed one is forgotten, so that it can be tried again */
+  private loads = new Map<string, Promise<AudioBuffer | null>>();
+  private contextIsMade!: (ctx: AudioContext) => void;
+  private readonly context = new Promise<AudioContext>((resolve) => { this.contextIsMade = resolve; });
   private _muted = false;
   private _paused = false;
 
+  /**
+   * Browsers allow sound only after the first click or key, and complain about a context made before
+   * it. main.ts calls this then. Do not call it earlier.
+   */
   getContext(): AudioContext {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this._muted ? 0 : 1;
       this.masterGain.connect(this.ctx.destination);
+      if (this._paused) this.ctx.suspend().catch(() => {});
+      this.contextIsMade(this.ctx);
     }
     // Resume if suspended (browser autoplay policy)
     if (this.ctx.state === 'suspended' && !this._paused) {
-      this.ctx.resume();
+      this.ctx.resume().catch(() => {});
     }
     return this.ctx;
   }
@@ -55,32 +73,41 @@ export class AudioManager {
   }
 
   /**
-   * Load an audio file and cache the buffer.
-   * Supports .ogg and .mp3 with fallback.
+   * Load a sound file once. Without it the game goes on in silence: null, and never an exception.
+   * The file is fetched at once, and decoded as soon as there is a context.
    */
-  async loadSound(name: string, url: string): Promise<AudioBuffer> {
-    if (this.bufferCache.has(name)) {
-      return this.bufferCache.get(name)!;
-    }
+  loadSound(name: string, url: string): Promise<AudioBuffer | null> {
+    const known = this.loads.get(name);
+    if (known) return known;
 
-    const ctx = this.getContext();
-    try {
-      const response = await fetch(url);
-      const arrayBuffer = await response.arrayBuffer();
-      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
-      this.bufferCache.set(name, audioBuffer);
-      return audioBuffer;
-    } catch {
-      // Return a silent buffer on failure
-      const silent = ctx.createBuffer(1, 1, ctx.sampleRate);
-      this.bufferCache.set(name, silent);
-      return silent;
-    }
+    const load = this.fetchSound(url).then(
+      (buffer) => {
+        this.buffers.set(name, buffer);
+        return buffer;
+      },
+      () => {
+        this.loads.delete(name);
+        return null;
+      },
+    );
+    this.loads.set(name, load);
+    return load;
   }
 
-  /** Play a cached sound. Returns the source node for control. */
-  playSound(name: string, loop = false, volume = 1.0): AudioBufferSourceNode | null {
-    const buffer = this.bufferCache.get(name);
+  private async fetchSound(url: string): Promise<AudioBuffer> {
+    const response = await fetch(url);
+    const bytes = await response.arrayBuffer();
+    return (await this.context).decodeAudioData(bytes);
+  }
+
+  /** Wait for a sound that is being loaded. null if it failed, or if nobody asked for it */
+  whenLoaded(name: string): Promise<AudioBuffer | null> {
+    return this.loads.get(name) ?? Promise.resolve(null);
+  }
+
+  /** Play a loaded sound, as loud as on iOS unless told otherwise. null if it is not there */
+  startSound(name: string, loop = false, volume = volumeOf(name)): PlayingSound | null {
+    const buffer = this.buffers.get(name);
     if (!buffer) return null;
 
     const ctx = this.getContext();
@@ -94,29 +121,35 @@ export class AudioManager {
     gain.connect(this.getMasterGain());
     source.loop = loop;
     source.start();
-    return source;
+    return { source, gain };
   }
 
-  /** Play a one-shot sound at a given volume */
-  playOneShot(name: string, volume = 1.0): void {
+  /** The same for who needs only the source node */
+  playSound(name: string, loop = false, volume?: number): AudioBufferSourceNode | null {
+    return this.startSound(name, loop, volume)?.source ?? null;
+  }
+
+  /** Play a sound once and forget it */
+  playOneShot(name: string, volume?: number): void {
     this.playSound(name, false, volume);
+  }
+
+  /** iOS: setVolume(_:fadeDuration:). From wherever an earlier fade has got to */
+  fade({ gain }: GainNode, volume: number, seconds: number): void {
+    const now = this.getContext().currentTime;
+    const from = gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(from, now);
+    gain.linearRampToValueAtTime(volume, now + seconds);
   }
 
   /** Get a cached buffer by name (for direct-playback use) */
   getBuffer(name: string): AudioBuffer | null {
-    return this.bufferCache.get(name) ?? null;
+    return this.buffers.get(name) ?? null;
   }
 
   /** Check if a sound is cached */
   hasSound(name: string): boolean {
-    return this.bufferCache.has(name);
-  }
-
-  dispose(): void {
-    this.bufferCache.clear();
-    if (this.ctx) {
-      this.ctx.close();
-      this.ctx = null;
-    }
+    return this.buffers.has(name);
   }
 }

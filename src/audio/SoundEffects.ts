@@ -3,16 +3,11 @@
  * Ported from UtilityFunctions.swift and ZylonGameViewController.swift.
  *
  * All effects route through AudioManager.playOneShot() which creates
- * a buffer source, connects to master gain, and fires once.
+ * a buffer source, connects to master gain, and fires once. volumes.ts says how loud.
  */
 
 import { AudioManager } from '@/audio/AudioManager';
 import { randIntRange } from '@/utils/MathUtils';
-
-/** Volume constants matching iOS */
-const BEEP_VOLUME = 0.5;
-const ENVIRONMENT_VOLUME = 0.6;
-const EXPLOSION_VOLUME = 0.6;
 
 const EXPLOSION_VARIANTS = ['explosion', 'explosion2', 'explosion3', 'explosion4'];
 
@@ -23,75 +18,75 @@ export class SoundEffects {
     this.audioManager = audioManager;
   }
 
-  /** UI beep — button presses, mode changes. Volume 0.5 */
+  /** UI beep — button presses, mode changes */
   beep(): void {
-    this.audioManager.playOneShot('beep', BEEP_VOLUME);
+    this.audioManager.playOneShot('beep');
   }
 
-  /** Random explosion from 4 variants. Volume 0.6 */
+  /** Random explosion from 4 variants */
   explosion(): void {
     const variant = EXPLOSION_VARIANTS[randIntRange(0, 3)];
-    this.audioManager.playOneShot(variant, EXPLOSION_VOLUME);
+    this.audioManager.playOneShot(variant);
   }
 
-  /** Final death explosion. Volume 0.6 */
+  /** Final death explosion */
   deathExplosion(): void {
-    this.audioManager.playOneShot('death', EXPLOSION_VOLUME);
+    this.audioManager.playOneShot('death');
   }
 
   /** Shields up sound */
   shieldsUp(): void {
-    this.audioManager.playOneShot('shieldsUp', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('shieldsUp');
   }
 
   /** Shields down sound */
   shieldsDown(): void {
-    this.audioManager.playOneShot('shieldsDown', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('shieldsDown');
   }
 
   /** Forcefield hit sound */
   shieldHit(): void {
-    this.audioManager.playOneShot('forcefieldHit', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('forcefieldHit');
   }
 
   /** Hull hit sound */
   hullHit(): void {
-    this.audioManager.playOneShot('hullHit', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('hullHit');
   }
 
   /** Ship hull impact */
   shipHullHit(): void {
-    this.audioManager.playOneShot('shipHullHit', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('shipHullHit');
   }
 
   /** Alert sound */
   alert(): void {
-    this.audioManager.playOneShot('alert', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('alert');
   }
 
   /** All-clear: the last enemy of a sector is destroyed, as in decrementEnemyCount() */
   enemyAlert(): void {
-    this.audioManager.playOneShot('enemyAlert', BEEP_VOLUME);
+    this.audioManager.playOneShot('enemyAlert');
   }
 
   /** Torpedo fail sound */
   torpedoFail(): void {
-    this.audioManager.playOneShot('torpedo_fail', BEEP_VOLUME);
+    this.audioManager.playOneShot('torpedo_fail');
   }
 
   /** Refuel complete */
   refuelComplete(): void {
-    this.audioManager.playOneShot('refuelComplete', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('refuelComplete');
   }
 
   /** Bad idea — destroying own station */
   badIdea(): void {
-    this.audioManager.playOneShot('badIdea', ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot('badIdea');
   }
 
-  /** Play a named clip at standard environment volume */
+  /** Play a clip by its name */
   playClip(name: string): void {
-    this.audioManager.playOneShot(name, ENVIRONMENT_VOLUME);
+    this.audioManager.playOneShot(name);
   }
 
   dispose(): void {
