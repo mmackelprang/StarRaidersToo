@@ -23,7 +23,7 @@ export function createTestScene(): Scene {
 
 /**
  * Combat as Game sets it up. `log` receives, in order: 'playerDestroyed', 'enemyDestroyed',
- * 'stationDestroyed', 'shieldHit' and 'sectorCleared'.
+ * 'stationDestroyed', 'shieldHit', 'shieldsFailed' and 'sectorCleared'.
  * 'sectorCleared' needs combat.setEnemyCount() after spawnEnemies(), as EntitySpawner does it.
  */
 export function createCombat(scene: Scene): {
@@ -40,6 +40,7 @@ export function createCombat(scene: Scene): {
     onEnemyDestroyed: () => log.push('enemyDestroyed'),
     onStationDestroyed: () => log.push('stationDestroyed'),
     onPlayerShieldHit: () => log.push('shieldHit'),
+    onShieldsFailed: () => log.push('shieldsFailed'),
     onSectorCleared: () => log.push('sectorCleared'),
   });
   return { combat, sector, ship, log };

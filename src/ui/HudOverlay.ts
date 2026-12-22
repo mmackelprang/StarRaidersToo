@@ -7,6 +7,12 @@
 import { ViewMode } from '@/core/types';
 import { sectorQuadrant, sectorQuadrantNumber } from '@/galaxy/SectorGrid';
 
+/** Opacity of the shield tint, normally and at the peaks of a flash */
+const SHIELD_ALPHA = 0.14;
+const SHIELD_FLASH_ALPHA = 0.6;
+
+const shieldColour = (alpha: number) => `rgba(0, 80, 255, ${alpha})`;
+
 export class HudOverlay {
   private container: HTMLDivElement;
   private energyLabel: HTMLSpanElement;
@@ -18,20 +24,25 @@ export class HudOverlay {
   private enemyIndicator: HTMLSpanElement;
   private crosshairs: HTMLDivElement;
   private shieldOverlay: HTMLDivElement;
+  private shieldsUp = false;
+  /** False while the galactic map is open */
+  private visible = true;
+  private flashTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(parentElement: HTMLElement) {
-    // Shield flash overlay (full screen blue tint)
+    // Blue tint over the full screen while the shields are up
     this.shieldOverlay = document.createElement('div');
+    this.shieldOverlay.className = 'shield-tint';
     Object.assign(this.shieldOverlay.style, {
       position: 'absolute',
       top: '0',
       left: '0',
       width: '100%',
       height: '100%',
-      background: 'rgba(0, 80, 255, 0.14)',
+      display: 'none',
+      background: shieldColour(SHIELD_ALPHA),
       pointerEvents: 'none',
       zIndex: '15',
-      transition: 'opacity 0.1s',
     });
     parentElement.appendChild(this.shieldOverlay);
 
@@ -165,22 +176,27 @@ export class HudOverlay {
     }
   }
 
+  /** Tint the view while the shields are up */
+  setShields(up: boolean): void {
+    this.shieldsUp = up;
+    this.updateShieldTint();
+  }
+
+  private updateShieldTint(): void {
+    this.shieldOverlay.style.display = this.shieldsUp && this.visible ? 'block' : 'none';
+  }
+
   /**
-   * Shield flash effect — 3 rapid flashes from HUD.swift shieldFlash().
-   * Alpha goes 0.14 → 0.6 → 0.14 three times.
+   * Two rapid flashes, ported from HUD.swift shieldFlash(). They change only the colour, so
+   * lowered or destroyed shields stay invisible. A hit during a flash starts it again.
    */
   shieldFlash(): void {
-    let step = 0;
-    const flash = () => {
-      if (step >= 6) {
-        this.shieldOverlay.style.opacity = '1'; // back to base 0.14
-        return;
-      }
-      this.shieldOverlay.style.opacity = step % 2 === 0 ? '4.3' : '1'; // 0.6/0.14 ≈ 4.3x
-      step++;
-      setTimeout(flash, 50 + Math.random() * 50);
+    clearTimeout(this.flashTimer);
+    const show = ([alpha, ...rest]: number[]) => {
+      this.shieldOverlay.style.background = shieldColour(alpha);
+      if (rest.length > 0) this.flashTimer = setTimeout(() => show(rest), 50 + Math.random() * 50);
     };
-    flash();
+    show([SHIELD_FLASH_ALPHA, SHIELD_ALPHA, SHIELD_FLASH_ALPHA, SHIELD_ALPHA]);
   }
 
   /** Update crosshairs for view mode */
@@ -195,16 +211,19 @@ export class HudOverlay {
   show(): void {
     this.container.style.display = 'flex';
     this.crosshairs.style.display = 'block';
-    this.shieldOverlay.style.display = 'block';
+    this.visible = true;
+    this.updateShieldTint();
   }
 
   hide(): void {
     this.container.style.display = 'none';
     this.crosshairs.style.display = 'none';
-    this.shieldOverlay.style.display = 'none';
+    this.visible = false;
+    this.updateShieldTint();
   }
 
   dispose(): void {
+    clearTimeout(this.flashTimer);
     this.container.remove();
     this.crosshairs.remove();
     this.shieldOverlay.remove();

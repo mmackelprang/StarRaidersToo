@@ -61,6 +61,16 @@ export class ZylonShip extends SectorObject {
   }
 
   /**
+   * Raise or lower the shields. Destroyed ones cannot be raised until a starbase repairs them.
+   * Ported from ZylonGameViewController.toggleShields().
+   */
+  toggleShields(): 'up' | 'down' | 'refused' {
+    if (!this.shieldsAreUp && this.shipSystems.shieldIntegrity === DamageAmount.Destroyed) return 'refused';
+    this.shieldsAreUp = !this.shieldsAreUp;
+    return this.shieldsAreUp ? 'up' : 'down';
+  }
+
+  /**
    * Full repair at starbase. Ported from ZylonShip.swift lines 113-119.
    */
   repair(): void {
@@ -72,7 +82,7 @@ export class ZylonShip extends SectorObject {
   }
 
   /**
-   * Take damage when hit without shields. Ported from ZylonShip.swift lines 120-144.
+   * A hit at strength 0 or less destroys raised shields. Ported from ZylonShip.swift lines 120-144.
    */
   takeDamage(): void {
     if (this.shieldStrength <= 0 && this.shieldsAreUp) {

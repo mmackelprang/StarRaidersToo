@@ -14,6 +14,10 @@ const NUMBER_NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'sev
 export class VoiceAnnouncer {
   private audioManager: AudioManager;
   private playing = false;
+  private sources: AudioBufferSourceNode[] = [];
+  private endTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Shield strength to say when the current message ends */
+  private waitingStrength: number | null = null;
 
   constructor(audioManager: AudioManager) {
     this.audioManager = audioManager;
@@ -42,18 +46,21 @@ export class VoiceAnnouncer {
   }
 
   /**
-   * Announce shield status: "Shields [percentage] percent"
+   * Announce shield status: "Shields [percentage] percent", all in one clip.
+   * It waits for the end of another message, and only the latest strength is said. The failure
+   * matters most, so it cuts any other message short.
    */
   announceShields(percentage: number): void {
-    if (this.playing) return;
-
     if (percentage <= 0) {
+      this.stop();
       this.playSequence(['ShieldsFailure']);
+    } else if (this.playing) {
+      this.waitingStrength = percentage;
     } else {
       // Round to nearest 10
       const rounded = Math.round(percentage / 10) * 10;
       const clamped = Math.max(10, Math.min(100, rounded));
-      this.playSequence([`Shields${clamped}`, 'percent']);
+      this.playSequence([`Shields${clamped}`]);
     }
   }
 
@@ -77,17 +84,31 @@ export class VoiceAnnouncer {
       gain.connect(this.audioManager.getMasterGain());
 
       source.start(startTime);
+      this.sources.push(source);
       startTime += buffer.duration;
     }
 
     // Mark as done after estimated total duration
     const totalDuration = (startTime - ctx.currentTime) * 1000;
-    setTimeout(() => {
+    this.endTimer = setTimeout(() => {
       this.playing = false;
+      this.sources = [];
+      const strength = this.waitingStrength;
+      this.waitingStrength = null;
+      if (strength !== null) this.announceShields(strength);
     }, Math.max(totalDuration, 500));
   }
 
-  dispose(): void {
+  /** Fall silent, also with the clips that are still to come */
+  private stop(): void {
+    clearTimeout(this.endTimer);
+    for (const source of this.sources) source.stop();
+    this.sources = [];
+    this.waitingStrength = null;
     this.playing = false;
+  }
+
+  dispose(): void {
+    this.stop();
   }
 }

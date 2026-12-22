@@ -19,13 +19,15 @@ import { TorpedoPool } from '@/combat/TorpedoPool';
 import { CollisionHandler, CollisionEvent } from '@/combat/CollisionHandler';
 import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { Constants } from '@/core/Constants';
-import { ShipType, DamageAmount, ViewMode } from '@/core/types';
+import { ShipType, ViewMode } from '@/core/types';
 
 export interface CombatCallbacks {
   onPlayerDestroyed: (cause: string) => void;
   onEnemyDestroyed: (enemy: HumonShip) => void;
   onStationDestroyed: (station: ZylonStation) => void;
   onPlayerShieldHit: () => void;
+  /** The hit just reported by onPlayerShieldHit destroyed the shields */
+  onShieldsFailed: () => void;
   onSectorCleared: () => void;
 }
 
@@ -198,12 +200,10 @@ export class CombatManager {
     }
     ship.shieldStrength -= 5 * difficultyScalar;
 
-    if (ship.shieldStrength <= 0) {
-      ship.shipSystems.shieldIntegrity = DamageAmount.Destroyed;
-      ship.shieldsAreUp = false;
-    }
+    ship.takeDamage();
 
     this.callbacks.onPlayerShieldHit();
+    if (!ship.shieldsAreUp) this.callbacks.onShieldsFailed();
     return false;
   }
 

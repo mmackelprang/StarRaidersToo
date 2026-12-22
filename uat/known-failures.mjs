@@ -10,13 +10,6 @@ export const KNOWN_FAILURES = {
   kill: {
     'and an explosion to see': 'Task 8: explosion effects exist, but nothing uses them',
   },
-  shields: {
-    'raised shields tint the view blue, lowered ones do not': 'Task 4: the tint is always on',
-    'a hit flashes the shields': 'Task 4: sets an opacity above 1, which is the same as 1',
-    'the computer says how strong they still are': 'Task 4: announceShields() is never called',
-    'SHIELD FAILURE! is shown and sounds an alarm': 'Task 4: activateAlert() is never called',
-    'destroyed shields cannot be raised': 'Task 4: F does not look at the damage',
-  },
   death: {
     'nothing of the first game still listens to the keys': 'Task 5: listeners are never removed',
   },

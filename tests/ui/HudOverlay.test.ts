@@ -1,0 +1,120 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { HudOverlay } from '@/ui/HudOverlay';
+
+/** As much of an element as HudOverlay needs. The tests run without a browser */
+class FakeElement {
+  style: Record<string, string> = {};
+  className = '';
+  textContent = '';
+  children: FakeElement[] = [];
+  appendChild(child: FakeElement): void {
+    this.children.push(child);
+  }
+  remove(): void {}
+}
+
+const BASE = 0.14;
+const FLASH = 0.6;
+
+function setUp() {
+  const parent = new FakeElement();
+  const hud = new HudOverlay(parent as unknown as HTMLElement);
+  const tint = parent.children.find((child) => child.className === 'shield-tint')!;
+  const alpha = () => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(tint.style.background)![1]);
+  return {
+    hud,
+    alpha,
+    visible: () => tint.style.display !== 'none',
+    /** The alpha at every change, with the time since the previous one */
+    record(milliseconds: number) {
+      const changes: { alpha: number; after: number }[] = [];
+      let last = alpha();
+      let since = 0;
+      for (let t = 0; t < milliseconds; t++) {
+        vi.advanceTimersByTime(1);
+        since += 1;
+        if (alpha() !== last) {
+          last = alpha();
+          changes.push({ alpha: last, after: since });
+          since = 0;
+        }
+      }
+      return changes;
+    },
+  };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('document', { createElement: () => new FakeElement() });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('Shield tint', () => {
+  it('is there only while the shields are up', () => {
+    const { hud, alpha, visible } = setUp();
+    expect(visible()).toBe(false);
+    hud.setShields(true);
+    expect(visible()).toBe(true);
+    expect(alpha()).toBe(BASE);
+    hud.setShields(false);
+    expect(visible()).toBe(false);
+  });
+
+  it.each([true, false])('follows the shields when the map closes: up %s', (up) => {
+    const { hud, visible } = setUp();
+    hud.setShields(!up);
+    hud.hide();
+    hud.setShields(up); // The game goes on behind the map
+    expect(visible()).toBe(false);
+    hud.show();
+    expect(visible()).toBe(up);
+  });
+});
+
+describe('Shield flash', () => {
+  it('flashes twice, 50 to 100 ms each, and ends in the normal tint', () => {
+    const { hud, alpha, record } = setUp();
+    hud.setShields(true);
+    hud.shieldFlash();
+    expect(alpha()).toBe(FLASH);
+    const changes = record(1000);
+    expect(changes.map((change) => change.alpha)).toEqual([BASE, FLASH, BASE]);
+    for (const { after } of changes) {
+      expect(after).toBeGreaterThanOrEqual(50);
+      expect(after).toBeLessThanOrEqual(101);
+    }
+  });
+
+  it('leaves nothing behind if the shields fail meanwhile', () => {
+    const { hud, alpha, visible } = setUp();
+    hud.setShields(true);
+    hud.shieldFlash();
+    hud.setShields(false);
+    vi.advanceTimersByTime(1000);
+    expect(visible()).toBe(false);
+    hud.setShields(true);
+    expect(alpha()).toBe(BASE);
+  });
+
+  it('starts again at a second hit instead of running twice', () => {
+    const { hud, record } = setUp();
+    hud.setShields(true);
+    hud.shieldFlash();
+    vi.advanceTimersByTime(30);
+    hud.shieldFlash();
+    expect(vi.getTimerCount()).toBe(1);
+    expect(record(1000).map((change) => change.alpha)).toEqual([BASE, FLASH, BASE]);
+  });
+
+  it('stops with the HUD', () => {
+    const { hud } = setUp();
+    hud.shieldFlash();
+    hud.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

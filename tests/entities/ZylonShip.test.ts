@@ -1,10 +1,9 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { DamageAmount } from '@/core/types';
+import { ZylonShip } from '@/entities/ZylonShip';
+import { createTestScene } from '../helpers/scene';
 
-/**
- * Tests for ZylonShip state logic.
- * We test the pure state/math functions without requiring Babylon.js Scene.
- */
+const createShip = () => new ZylonShip(createTestScene());
 
 describe('ZylonShip energy drain', () => {
   // Port the drain logic directly for unit testing without Scene dependency
@@ -81,54 +80,62 @@ describe('ZylonShip initial state', () => {
 });
 
 describe('ZylonShip repair', () => {
-  it('restores all systems to functional', () => {
-    const systems = {
-      outerHull: DamageAmount.Destroyed,
-      shieldIntegrity: DamageAmount.SeverelyDamaged,
-      engineIntegrity: DamageAmount.Damaged,
-      scanner: DamageAmount.Functional,
-      babelfishCircuit: DamageAmount.Destroyed,
-      genderIdentityCircuit: DamageAmount.Functional,
-    };
+  it('restores energy, shields and all systems that iOS repairs', () => {
+    const ship = createShip();
+    ship.shipSystems.outerHull = DamageAmount.Destroyed;
+    ship.shipSystems.shieldIntegrity = DamageAmount.SeverelyDamaged;
+    ship.shipSystems.engineIntegrity = DamageAmount.Damaged;
+    ship.shieldStrength = 0;
+    ship.energyStore = 40;
 
-    // Simulate repair
-    systems.outerHull = DamageAmount.Functional;
-    systems.engineIntegrity = DamageAmount.Functional;
-    systems.shieldIntegrity = DamageAmount.Functional;
+    ship.repair();
 
-    expect(systems.outerHull).toBe(DamageAmount.Functional);
-    expect(systems.engineIntegrity).toBe(DamageAmount.Functional);
-    expect(systems.shieldIntegrity).toBe(DamageAmount.Functional);
+    expect(ship.shipSystems.outerHull).toBe(DamageAmount.Functional);
+    expect(ship.shipSystems.shieldIntegrity).toBe(DamageAmount.Functional);
+    expect(ship.shipSystems.engineIntegrity).toBe(DamageAmount.Functional);
+    expect(ship.shieldStrength).toBe(100);
+    expect(ship.energyStore).toBe(10000);
   });
 });
 
 describe('ZylonShip takeDamage', () => {
-  it('destroys shields when strength <= 0 and shields are up', () => {
-    let shieldStrength = 0;
-    let shieldsAreUp = true;
-    let shieldIntegrity = DamageAmount.Functional;
-
-    // takeDamage logic
-    if (shieldStrength <= 0 && shieldsAreUp) {
-      shieldIntegrity = DamageAmount.Destroyed;
-      shieldsAreUp = false;
-    }
-
-    expect(shieldIntegrity).toBe(DamageAmount.Destroyed);
-    expect(shieldsAreUp).toBe(false);
+  it.each([0, -5])('destroys raised shields at strength %i', (strength) => {
+    const ship = createShip();
+    ship.shieldsAreUp = true;
+    ship.shieldStrength = strength;
+    ship.takeDamage();
+    expect(ship.shipSystems.shieldIntegrity).toBe(DamageAmount.Destroyed);
+    expect(ship.shieldsAreUp).toBe(false);
   });
 
   it('does not destroy shields when strength > 0', () => {
-    let shieldStrength = 50;
-    let shieldsAreUp = true;
-    let shieldIntegrity = DamageAmount.Functional;
+    const ship = createShip();
+    ship.shieldsAreUp = true;
+    ship.shieldStrength = 50;
+    ship.takeDamage();
+    expect(ship.shipSystems.shieldIntegrity).toBe(DamageAmount.Functional);
+    expect(ship.shieldsAreUp).toBe(true);
+  });
+});
 
-    if (shieldStrength <= 0 && shieldsAreUp) {
-      shieldIntegrity = DamageAmount.Destroyed;
-      shieldsAreUp = false;
-    }
+describe('ZylonShip toggleShields', () => {
+  it('raises and lowers them', () => {
+    const ship = createShip();
+    expect(ship.toggleShields()).toBe('up');
+    expect(ship.shieldsAreUp).toBe(true);
+    expect(ship.toggleShields()).toBe('down');
+    expect(ship.shieldsAreUp).toBe(false);
+  });
 
-    expect(shieldIntegrity).toBe(DamageAmount.Functional);
-    expect(shieldsAreUp).toBe(true);
+  it('refuses while they are destroyed, until they are repaired', () => {
+    const ship = createShip();
+    ship.shipSystems.shieldIntegrity = DamageAmount.Destroyed;
+    expect(ship.toggleShields()).toBe('refused');
+    expect(ship.shieldsAreUp).toBe(false);
+
+    ship.repair();
+    expect(ship.shieldsAreUp).toBe(false);
+    expect(ship.toggleShields()).toBe('up');
+    expect(ship.shieldsAreUp).toBe(true);
   });
 });

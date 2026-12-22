@@ -99,8 +99,9 @@ backwards. (`fireTorp()`)
 weave and count down to their first shot. Their torpedoes home in on you.
 A hit destroys one with an explosion, and the galaxy has one ship less. After the last one SECTOR CLEARED appears.
 
-**Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`). At 0:
-SHIELD FAILURE!, blinking, with an alarm, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
+**Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`),
+and the voice says what is left (iOS has the files, but never plays them). At 0: SHIELD FAILURE!, blinking, with an alarm, until
+a warp, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
 
 **Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
 A warp costs the distance in sectors times the difficulty. The game goes on behind the map.

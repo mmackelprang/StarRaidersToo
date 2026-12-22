@@ -163,11 +163,12 @@ export class Game {
       onPlayerShieldHit: () => {
         this.hud.shieldFlash();
         this.soundEffects.shieldHit();
+        this.voiceAnnouncer.announceShields(this.ship.shieldStrength);
         HapticFeedback.medium();
       },
+      onShieldsFailed: () => this.alertSystem.activateAlert('SHIELD FAILURE!'),
       onSectorCleared: () => {
         this.soundEffects.enemyAlert();
-        this.alertSystem.deactivateAlert();
         this.hud.updateEnemyIndicator(0);
       },
     });
@@ -227,15 +228,7 @@ export class Game {
           }
           break;
         case 'KeyF':
-          // Toggle shields (mirrors gamepad LT handler)
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            this.ship.shieldsAreUp = !this.ship.shieldsAreUp;
-            if (this.ship.shieldsAreUp) {
-              this.soundEffects.shieldsUp();
-            } else {
-              this.soundEffects.shieldsDown();
-            }
-          }
+          this.toggleShields();
           break;
         case 'Digit0': case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4':
         case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9':
@@ -315,14 +308,7 @@ export class Game {
           }
         }
       },
-      onToggleShields: () => {
-        this.ship.shieldsAreUp = !this.ship.shieldsAreUp;
-        if (this.ship.shieldsAreUp) {
-          this.soundEffects.shieldsUp();
-        } else {
-          this.soundEffects.shieldsDown();
-        }
-      },
+      onToggleShields: () => this.toggleShields(),
       onToggleView: () => {
         this.viewModeManager.toggleForeAft();
         this.soundEffects.beep();
@@ -403,6 +389,22 @@ export class Game {
     );
   }
 
+  /** The tint follows in the game loop */
+  private toggleShields(): void {
+    if (this.ship.isCurrentlyInWarp || this.gameOver) return;
+    switch (this.ship.toggleShields()) {
+      case 'up':
+        this.soundEffects.shieldsUp();
+        break;
+      case 'down':
+        this.soundEffects.shieldsDown();
+        break;
+      case 'refused':
+        this.soundEffects.torpedoFail();
+        break;
+    }
+  }
+
   private toggleGalacticMap(): void {
     this.viewModeManager.toggleGalacticMap();
     if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
@@ -438,6 +440,7 @@ export class Game {
       difficultyScalar(this.difficulty);
     this.ship.energyStore -= energyUsed;
     this.ship.isCurrentlyInWarp = true;
+    this.alertSystem.deactivateAlert();
 
     // Clear current sector entities
     this.combatManager.clearSector();
@@ -480,6 +483,7 @@ export class Game {
       // Populate sector after 1 more second (7s total from warp start)
       setTimeout(() => {
         this.entitySpawner.populateSector(this.ship, this.galaxyModel, () => {
+          this.alertSystem.deactivateAlert();
           this.soundEffects.refuelComplete();
         });
       }, 1000);
@@ -530,6 +534,7 @@ export class Game {
           this.ship.targetSectorNumber,
           this.ship.isCurrentlyInWarp,
         );
+        this.hud.setShields(this.ship.shieldsAreUp);
         this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
 
         // Update scanner
@@ -586,6 +591,7 @@ export class Game {
   private endGame(cause: string): void {
     if (this.gameOver) return;
     this.gameOver = true;
+    this.alertSystem.deactivateAlert();
     this.soundEffects.deathExplosion();
     this.engineSound.stop();
 
