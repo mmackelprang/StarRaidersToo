@@ -7,7 +7,13 @@
  * not checked      something could not be checked, and no known failure explains why
  * fail             a check failed
  * error            the journey could not finish
+ * not run          the browser could not reach the test server, which says nothing about the game
  */
+
+/** The browser got no connection to the test server */
+export class PageNotLoaded extends Error {
+  name = 'PageNotLoaded';
+}
 
 /**
  * @param checks {label, status: 'pass'|'fail'|'not checked', because?}[]
@@ -15,7 +21,8 @@
  * @param error whatever stopped the journey early
  */
 export function judge(checks, known = {}, error = null) {
-  const missing = Object.keys(known)
+  const notLoaded = error instanceof PageNotLoaded;
+  const missing = notLoaded ? [] : Object.keys(known)
     .filter(label => !checks.some(c => c.label === label))
     .map(label => ({ label, status: 'not checked', because: 'listed as a known failure, but the journey has no such check' }));
 
@@ -29,18 +36,19 @@ export function judge(checks, known = {}, error = null) {
 
   const has = status => judged.some(c => c.status === status);
   let status = 'pass';
-  if (error) status = 'error';
+  if (error && !notLoaded) status = 'error';
   else if (has('fail')) status = 'fail';
+  else if (notLoaded) status = 'not run';
   else if (has('not checked') || judged.length === 0) status = 'not checked';
   else if (has('unexpected pass')) status = 'unexpected pass';
   else if (has('known failure')) status = 'known failure';
   return { status, checks: judged };
 }
 
-/** 0: all fine. 1: something needs attention. 2: nothing ran */
+/** 0: all fine. 1: something needs attention. 2: nothing ran, or not everything */
 export function exitCode(statuses) {
-  if (statuses.length === 0) return 2;
-  return statuses.every(s => s === 'pass' || s === 'known failure') ? 0 : 1;
+  if (!statuses.every(s => ['pass', 'known failure', 'not run'].includes(s))) return 1;
+  return statuses.length === 0 || statuses.includes('not run') ? 2 : 0;
 }
 
 /**

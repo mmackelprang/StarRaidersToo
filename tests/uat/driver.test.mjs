@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { FRAME_MS, Game } from '../../uat/driver.mjs';
+import { PageNotLoaded } from '../../uat/lib/outcome.mjs';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -62,4 +63,24 @@ it.each([['step', 60], ['wait', 1]])('%s() leaves drawing on when it breaks off,
   page.breaksAt = 5;
   await expect(game[method](length)).rejects.toThrow('The page is gone');
   expect(page.drawing).toBe(true);
+});
+
+describe('loading the page', () => {
+  /** A page on which every attempt to load it ends with this error */
+  const brokenPage = message => {
+    const load = async () => { throw new Error(message); };
+    return new Game({ clock: { install: async () => {} }, addInitScript: async () => {}, goto: load, reload: load }, { name: 'test' });
+  };
+
+  it.each(['open', 'reload'])('%s() tells a missing connection from a fault of the game', async method => {
+    for (const code of ['ERR_CONNECTION_FAILED', 'ERR_CONNECTION_REFUSED', 'ERR_ADDRESS_UNREACHABLE', 'ERR_NETWORK_CHANGED']) {
+      const attempt = brokenPage(`page.goto: net::${code} at http://127.0.0.1:1/`)[method]();
+      await expect(attempt).rejects.toBeInstanceOf(PageNotLoaded);
+      await expect(attempt).rejects.toThrow(code);
+    }
+    // The game may hang while it loads, or go to another address
+    for (const message of ['page.goto: Timeout 30000ms exceeded.', 'page.goto: net::ERR_ABORTED']) {
+      await expect(brokenPage(message)[method]()).rejects.not.toBeInstanceOf(PageNotLoaded);
+    }
+  });
 });

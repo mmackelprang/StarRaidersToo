@@ -8,8 +8,7 @@ export async function run(game) {
       // A new visit with other settings, on the same stopped clock
       await game.page.evaluate(d => localStorage.setItem('starRaidersToo_settings',
         JSON.stringify({ prologueEnabled: false, invertedAxis: false, difficulty: d })), difficulty);
-      await game.page.reload();
-      await game.page.waitForFunction(() => window.__uat);
+      await game.reload();
       await game.click('START GAME');
       await game.enterGame(null);
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exitCode, isFromDevServer, judge } from '../../uat/lib/outcome.mjs';
+import { exitCode, isFromDevServer, judge, PageNotLoaded } from '../../uat/lib/outcome.mjs';
 
 const pass = label => ({ label, status: 'pass' });
 const fail = label => ({ label, status: 'fail' });
@@ -42,6 +42,18 @@ describe('judging a journey', () => {
     expect(result.status).toBe('not checked');
     expect(result.checks.find(c => c.label === 'a')).toMatchObject({ status: 'not checked' });
   });
+
+  it('did not run without its page, whatever was to be checked or passed before', () => {
+    const gone = new PageNotLoaded('net::ERR_CONNECTION_FAILED');
+    expect(judge([], {}, gone).status).toBe('not run');
+    expect(judge([], { a: 'bug' }, gone)).toEqual({ status: 'not run', checks: [] });
+    expect(judge([pass('a')], {}, gone).status).toBe('not run');
+    expect(judge([fail('a')], { a: 'bug' }, gone).status).toBe('not run');
+  });
+
+  it('still reports what failed before a page could not be loaded again', () => {
+    expect(judge([fail('a')], {}, new PageNotLoaded('net::ERR_CONNECTION_FAILED')).status).toBe('fail');
+  });
 });
 
 describe('the exit code', () => {
@@ -51,6 +63,13 @@ describe('the exit code', () => {
       expect(exitCode(['pass', bad])).toBe(1);
     }
     expect(exitCode([])).toBe(2);
+  });
+
+  it('is 2 when a journey did not run, unless another one needs attention', () => {
+    expect(exitCode(['pass', 'not run', 'known failure'])).toBe(2);
+    for (const bad of ['fail', 'error', 'not checked', 'unexpected pass']) {
+      expect(exitCode(['not run', bad])).toBe(1);
+    }
   });
 });
 

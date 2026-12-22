@@ -8,6 +8,7 @@
  */
 
 import { join } from 'node:path';
+import { PageNotLoaded } from './lib/outcome.mjs';
 import { countListeners, installEar, seedRandom } from './lib/page-setup.mjs';
 
 /** Time between two animation frames of the stepped clock */
@@ -54,10 +55,24 @@ export class Game {
         if (!localStorage.getItem(key)) localStorage.setItem(key, value);
       }, [SETTINGS_KEY, JSON.stringify(settings)]);
     }
-    await this.page.goto(`${this.url}?uat`);
-    await this.page.waitForFunction(() => window.__uat);
+    await this.#load(() => this.page.goto(`${this.url}?uat`));
     await this.page.clock.pauseAt(60_000);
     return this.state();
+  }
+
+  /** Load the page again, as a player does. Its clock stays stopped */
+  async reload() {
+    await this.#load(() => this.page.reload());
+    return this.state();
+  }
+
+  async #load(go) {
+    await go().catch(error => {
+      // Only without a connection. A page that hangs or answers with an error may be a fault of the game
+      if (/net::ERR_(CONNECTION|ADDRESS|NETWORK)_/.test(error.message)) throw new PageNotLoaded(error.message, { cause: error });
+      throw error;
+    });
+    await this.page.waitForFunction(() => window.__uat);
   }
 
   /** From a fresh page into a game, the way a player does it. Difficulty as the menu names it */

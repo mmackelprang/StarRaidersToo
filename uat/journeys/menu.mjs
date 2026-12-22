@@ -22,8 +22,7 @@ export async function run(game) {
   await game.click('Difficulty:');
   await game.click('PROLOGUE ON');
   await game.click('INVERT AXIS OFF');
-  await game.page.reload();
-  await game.page.waitForFunction(() => window.__uat);
+  await game.reload();
   game.expect('settings survive a reload',
     await game.shows('Difficulty: Pilot') && await game.shows('PROLOGUE OFF') && await game.shows('INVERT AXIS ON'), await game.text());
 }

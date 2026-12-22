@@ -15,7 +15,7 @@ export const NOT_COVERED = [
 
 export function markdown({ date, filters, seconds, journeys }) {
   const count = status => journeys.filter(j => j.status === status).length;
-  const statuses = ['pass', 'known failure', 'unexpected pass', 'not checked', 'fail', 'error'];
+  const statuses = ['pass', 'known failure', 'unexpected pass', 'not checked', 'fail', 'error', 'not run'];
   const active = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `--${k} ${v}`);
   const lines = [
     '# UAT report', '',
@@ -35,7 +35,10 @@ export function markdown({ date, filters, seconds, journeys }) {
       : [];
   };
   section('Failures', table('fail', 'Seen', c => c.detail));
-  section('Stopped early', journeys.filter(j => j.error).flatMap(j => [`### ${j.name}`, '', '```', j.error, '```']));
+  const stopped = notLoaded => journeys.filter(j => j.error && Boolean(j.pageNotLoaded) === notLoaded)
+    .flatMap(j => [`### ${j.name}`, '', '```', j.error, '```']);
+  section('Stopped early', stopped(false));
+  section('Page could not be loaded: run these again. net-log.json tells what the browser tried', stopped(true));
   section('Not checked', table('not checked', 'Why', c => c.because));
   section('Unexpected passes: remove these from uat/known-failures.mjs', table('unexpected pass', 'Listed because', c => c.reason));
   section('Known failures', table('known failure', 'Reason / seen', c => `${c.reason}. Seen: ${c.detail}`));

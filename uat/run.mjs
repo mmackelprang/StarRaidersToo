@@ -7,7 +7,7 @@
  *   npm run uat -- --jobs 2            fewer pages at once (default 6)
  *
  * Exit code: 0 all passed (known failures allowed), 1 something needs attention,
- * 2 the suite could not run.
+ * 2 the suite could not run, or a journey could not load its page.
  */
 
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -17,7 +17,8 @@ import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { Game } from './driver.mjs';
 import { KNOWN_FAILURES } from './known-failures.mjs';
-import { exitCode, isFromDevServer, judge } from './lib/outcome.mjs';
+import { createNetLog } from './lib/net-log.mjs';
+import { exitCode, isFromDevServer, judge, PageNotLoaded } from './lib/outcome.mjs';
 import { untilStuck } from './lib/patience.mjs';
 import { markdown } from './lib/report.mjs';
 import { startServer } from './lib/server.mjs';
@@ -68,10 +69,14 @@ async function runJourney(browser, url, journey, seed) {
   if (!error && game.checks.length === 0) error = new Error('The journey checked nothing');
 
   const known = KNOWN_FAILURES[journey.name] ?? {};
+  const pageNotLoaded = error instanceof PageNotLoaded;
   const surprised = error || game.checks.some(c => c.status === 'fail' && !known[c.label]);
-  if (surprised) await orGiveUp(game.screenshot('failed'));
-  game.expect(NO_ERRORS, pageErrors.length === 0, pageErrors.slice(0, 5));
-  game.expect(NO_OUTSIDE, outsideRequests.length === 0, outsideRequests.slice(0, 5));
+  if (surprised && !pageNotLoaded) await orGiveUp(game.screenshot('failed'));
+  // Without a page there was nothing that could have reported errors
+  if (!pageNotLoaded || game.checks.length > 0) {
+    game.expect(NO_ERRORS, pageErrors.length === 0, pageErrors.slice(0, 5));
+    game.expect(NO_OUTSIDE, outsideRequests.length === 0, outsideRequests.slice(0, 5));
+  }
   await orGiveUp(context.close());
 
   return {
@@ -79,6 +84,7 @@ async function runJourney(browser, url, journey, seed) {
     seed,
     seconds: Number(((performance.now() - started) / 1000).toFixed(1)),
     ...judge(game.checks, known, error),
+    pageNotLoaded,
     error: error && (error.stack ?? String(error)),
     screenshots: game.screenshots,
   };
@@ -105,9 +111,11 @@ async function main() {
   const queue = (await loadJourneys(options)).sort((a, b) => (b.slow ?? 0) - (a.slow ?? 0));
   const server = await startServer(ROOT);
   let browser;
+  let netLog;
   const results = [];
   try {
-    browser = await chromium.launch();
+    netLog = await createNetLog();
+    browser = await chromium.launch({ args: netLog.browserArgs });
     await Promise.all(Array.from({ length: jobs }, async () => {
       for (let journey = queue.shift(); journey; journey = queue.shift()) {
         const result = await runJourney(browser, server.url, journey, seed);
@@ -117,6 +125,7 @@ async function main() {
     }));
   } finally {
     await orGiveUp(browser?.close() ?? Promise.resolve());
+    await netLog?.close({ keepAs: results.some(r => r.pageNotLoaded) ? join(RESULTS, 'net-log.json') : undefined });
     await server.close();
   }
 
@@ -137,6 +146,7 @@ async function main() {
     }
     if (error) console.log(`\n${name}: stopped early: ${error}`);
   }
+  if (results.some(r => r.pageNotLoaded)) console.log('\nA page could not be loaded. What the browser tried: uat/results/net-log.json');
   console.log(`\n${results.length} journeys in ${report.seconds} s. Report: uat/results/report.md`);
   return report.exitCode;
 }
