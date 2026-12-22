@@ -337,6 +337,15 @@ Runs after Task 12 and before Task 13. The owner approved on 2026-12-22 that the
 - [ ] **Step 7:** Measure and report: total download, frame time with 3 ships and with the station before and after, on the software renderer of the suite. Report it, do not guess at phones.
 - [ ] **Step 8:** `.gitignore` lets exactly the four new files through; the old names stay ignored. README credits ZylonDefenders by jglasse as the source of models and sounds and says that it has no licence. Run everything, commit `feat: the detailed ships and station of the iOS game`.
 
+### Task 15: Wishes of the owner after playing
+
+Runs after Task 14 and before Task 13. These go beyond iOS where they say so.
+
+- [ ] **Story text:** no letter moves once it is on the screen, and letters appear evenly. Average speed as before, 0.037 s per character.
+- [ ] **Skipping:** a click, a tap or Enter skips the prologue, the 2 s after the end of a game, and the result screen. One press is one step; presses in the first 0.5 s after the end and of the result screen do not count.
+- [ ] **Credits:** `iOS Version Programmed and designed by Jeff Glasse`, then `Typescript port by Mark Mackelprang`.
+- [ ] **Torpedoes** (beyond iOS): electricity for the player, fire for the enemy. Made in code, on game steps, soft in brightness.
+
 ### Task 13: Finish
 
 **Files:**
@@ -351,5 +360,5 @@ Runs after Task 12 and before Task 13. The owner approved on 2026-12-22 that the
 
 ## Order
 
-1 and 2 come first. 3, 4 and 5 follow in any order. 6 needs 5; 7 needs 6; 8 and 9 need 2; 10 needs 7; 11 needs 10; 12 needs 5; 14 needs 8, 11 and 12; 13 is last. After Task 6 the game is
+1 and 2 come first. 3, 4 and 5 follow in any order. 6 needs 5; 7 needs 6; 8 and 9 need 2; 10 needs 7; 11 needs 10; 12 needs 5; 14 needs 8, 11 and 12; 15 follows 14; 13 is last. After Task 6 the game is
 correct to play; after Task 12 it is complete.
