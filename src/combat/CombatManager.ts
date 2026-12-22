@@ -23,11 +23,10 @@ import { ShipType, ViewMode } from '@/core/types';
 
 export interface CombatCallbacks {
   onPlayerDestroyed: (cause: string) => void;
-  /** `at` is where the player sees it, here and below */
+  /** `at` is where the player sees it */
   onEnemyDestroyed: (enemy: HumonShip, at: Vector3) => void;
   onStationDestroyed: (station: ZylonStation, at: Vector3) => void;
-  /** `at` is the place of the torpedo */
-  onPlayerShieldHit: (at: Vector3) => void;
+  onPlayerShieldHit: () => void;
   /** The hit just reported by onPlayerShieldHit destroyed the shields */
   onShieldsFailed: () => void;
   onSectorCleared: () => void;
@@ -205,7 +204,7 @@ export class CombatManager {
 
     ship.takeDamage();
 
-    this.callbacks.onPlayerShieldHit(event.torpedo.position);
+    this.callbacks.onPlayerShieldHit();
     if (!ship.shieldsAreUp) this.callbacks.onShieldsFailed();
     return false;
   }

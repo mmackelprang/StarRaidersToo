@@ -33,7 +33,7 @@ function setUp() {
 const expectNear = (actual: Vector3, expected: Vector3) => expect(Vector3.Distance(actual, expected)).toBeLessThan(1e-4);
 
 describe('An explosion', () => {
-  it.each([['ship', 'explosion', 1], ['shields', 'shieldExplosion', 1], ['station', 'stationExplosion', 8]] as const)(
+  it.each([['ship', 'explosion', 1], ['station', 'stationExplosion', 8]] as const)(
     'of %s is seen, and nothing is left of it after 300 frames', (kind, name, count) => {
       const { scene, explosions, systems, places } = setUp();
       explosions[kind](new Vector3(0, 0, -40));
@@ -101,7 +101,7 @@ describe('An explosion', () => {
     explosions.station(Vector3.Zero());
     expect(new Set(systems().map(({ particleTexture }) => particleTexture))).toEqual(new Set([texture]));
     explosions.clear();
-    explosions.shields(Vector3.Zero());
+    explosions.ship(Vector3.Zero());
     expect(systems()[0].particleTexture).toBe(texture);
     expect((texture as { url?: string | null }).url).toBeFalsy();
     expect(scene.textures).toHaveLength(textures + 1);

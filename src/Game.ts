@@ -194,8 +194,7 @@ export class Game {
         if (this.entitySpawner.loseStation()) this.soundEffects.alert();
         this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
-      onPlayerShieldHit: (at) => {
-        this.explosions.shields(at);
+      onPlayerShieldHit: () => {
         this.hud.shieldFlash();
         this.soundEffects.shieldHit();
         this.voiceAnnouncer.announceShields(this.ship.shieldStrength);

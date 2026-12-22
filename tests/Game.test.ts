@@ -498,11 +498,6 @@ describe('Explosions and trails', () => {
     expect(running.state().enemies).toHaveLength(1);
   };
 
-  const getHit = async (running: RunningGame) => {
-    running.uat.orderEnemyToFire(0);
-    for (let i = 0; i < 150 && !running.state().effects.includes('shieldExplosion'); i++) await running.play(1 / 60);
-  };
-
   it('a kill explodes where the player saw the ship, and 300 frames later nothing is left', async () => {
     const running = await meetEnemy();
     await kill(running);
@@ -511,25 +506,26 @@ describe('Explosions and trails', () => {
     expect(running.state().effects).toEqual([]);
   });
 
-  it('a hit on the shields shows where the torpedo was, just outside', async () => {
+  it('a hit on the shields makes none, and the torpedo takes its trail with it', async () => {
     const running = await meetEnemy();
-    await getHit(running);
-    expect(running.state().shieldStrength).toBeLessThan(100);
-    const [{ name, at }, ...others] = particles(running);
-    expect([name, others]).toEqual(['shieldExplosion', []]); // The torpedo took its trail with it
-    expect(at[2]).toBeLessThan(-3);
-    expect(at[2]).toBeGreaterThan(-6);
+    const { shieldStrength } = running.state();
+    running.uat.orderEnemyToFire(0);
+    await running.play(0.1);
+    expect(running.state().effects).toEqual(['humonTrail']);
+    for (let i = 0; i < 150 && running.state().shieldStrength === shieldStrength; i++) await running.play(1 / 60);
+    expect(running.state().shieldStrength).toBe(shieldStrength - 5);
+    expect(running.state().effects).toEqual([]);
   });
 
   it('they stand still during a pause, although the picture is drawn', async () => {
     const running = await meetEnemy();
-    await getHit(running);
+    await kill(running);
     running.press('Space');
     await running.play(0.2);
     running.uat.draw(true);
     await particlesAreDrawn(sceneOf(running));
     const before = particles(running);
-    expect(before.map(({ name }) => name)).toEqual(['shieldExplosion', 'zylonTrail']);
+    expect(before.map(({ name }) => name)).toEqual(['explosion', 'zylonTrail']);
     running.press('KeyP');
     const paused = particles(running);
     await running.play(3);
@@ -542,10 +538,9 @@ describe('Explosions and trails', () => {
   it('a warp leaves them behind', async () => {
     const running = await meetEnemy();
     await kill(running);
-    await getHit(running);
     running.press('Space');
     await running.play(0.1);
-    expect(running.state().effects).toEqual(['explosion', 'shieldExplosion', 'zylonTrail']);
+    expect(running.state().effects).toEqual(['explosion', 'zylonTrail']);
     warpTo(running, 67);
     expect(running.state().effects).toEqual([]);
     await running.play(8);
