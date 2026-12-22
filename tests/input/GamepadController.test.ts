@@ -49,6 +49,20 @@ describe('Gamepad stick', () => {
   });
 });
 
+describe('A browser that gives no gamepads', () => {
+  it.each<[string, object]>([
+    ['does not know them, as some do on a plain http address', {}],
+    ['forbids them, as in some frames', { getGamepads: () => { throw new DOMException('no', 'SecurityError'); } }],
+  ])('%s: the game starts and plays without', (_, navigator) => {
+    vi.stubGlobal('navigator', navigator);
+    const { controller } = setUp();
+    const connected = vi.fn();
+    controller.onConnect(connected);
+    expect(connected).not.toHaveBeenCalled();
+    expect(controller.poll()).toEqual({ xThrust: 0, yThrust: 0 });
+  });
+});
+
 describe('Gamepad buttons', () => {
   it.each([[0, 'fire'], [7, 'fire'], [6, 'shields'], [1, 'view'], [4, 'map']])('button %i calls %s', (button, call) => {
     const { controller, log } = setUp();

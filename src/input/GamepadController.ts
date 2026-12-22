@@ -67,9 +67,13 @@ export class GamepadController {
 
   /** Get the current gamepad (if any) */
   private getGamepad(): Gamepad | null {
-    const gamepads = navigator.getGamepads();
-    for (const gp of gamepads) {
-      if (gp && gp.mapping === 'standard') return gp;
+    try {
+      // Missing in some browsers on plain http addresses, whatever the types say
+      for (const gp of navigator.getGamepads?.() ?? []) {
+        if (gp && gp.mapping === 'standard') return gp;
+      }
+    } catch {
+      // Forbidden, for example in a frame of another site
     }
     return null;
   }

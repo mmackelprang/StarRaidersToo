@@ -209,6 +209,7 @@ export class Game {
       ),
       toggleMap: () => this.toggleGalacticMap(),
       moveTarget: (delta) => this.galacticMapOverlay.navigateByDelta(delta),
+      showTarget: () => this.updateGalacticMap(),
       toggleTactical: () => this.toggleTactical(),
       startWarp: () => this.startWarp(),
     });
@@ -239,21 +240,11 @@ export class Game {
     this.helpOverlay = new HelpOverlay(parent);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
-      onTargetChanged: (sectorIndex) => {
-        this.ship.targetSectorNumber = sectorIndex;
-        this.galacticMapOverlay.updateDisplay(
-          this.galaxyModel,
-          this.ship.currentSectorNumber,
-          this.ship.targetSectorNumber,
-        );
-      },
+      onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
+      mayChoose: () => this.commands.allowed.map,
       onWarpRequested: () => this.commands.engageWarp(),
       onQuadrantSelected: (quadrant) => {
-        this.galacticMapOverlay.updateDisplay(
-          this.galaxyModel,
-          this.ship.currentSectorNumber,
-          this.ship.targetSectorNumber,
-        );
+        this.updateGalacticMap();
         // Announce quadrant name (matches iOS kohai.speak)
         if (quadrant) {
           const clipName = quadrant === 'alpha' ? 'AlphaSector'
@@ -268,7 +259,8 @@ export class Game {
     // 3D galactic map overlay
     this.galacticMap3D = new GalacticMap3D(parent);
     this.galacticMap3D.setSectorSelectedCallback((sector) => {
-      this.ship.targetSectorNumber = sector;
+      if (!this.commands.allowed.map) return;
+      this.commands.setTarget(sector);
       this.soundEffects.beep();
     });
 
@@ -309,11 +301,7 @@ export class Game {
   private toggleGalacticMap(): void {
     this.viewModeManager.toggleGalacticMap();
     if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-      this.galacticMapOverlay.updateDisplay(
-        this.galaxyModel,
-        this.ship.currentSectorNumber,
-        this.ship.targetSectorNumber,
-      );
+      this.updateGalacticMap();
       this.galacticMapOverlay.show();
       this.hud.hide();
       this.helpOverlay.hide();
@@ -322,6 +310,14 @@ export class Game {
       this.galacticMapOverlay.hide();
       this.hud.show();
     }
+  }
+
+  private updateGalacticMap(): void {
+    this.galacticMapOverlay.updateDisplay(
+      this.galaxyModel,
+      this.ship.currentSectorNumber,
+      this.ship.targetSectorNumber,
+    );
   }
 
   /**
@@ -374,6 +370,7 @@ export class Game {
 
       // Pick a new random target
       this.ship.targetSectorNumber = randIntRange(0, 126);
+      this.updateGalacticMap();
 
       // Announce sector arrival
       this.voiceAnnouncer.announceSector(targetAtWarp);

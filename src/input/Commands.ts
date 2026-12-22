@@ -24,7 +24,10 @@ export interface CommandTargets {
   /** Returns false if too many torpedoes are in flight */
   fireTorpedo(): boolean;
   toggleMap(): void;
+  /** Leads to setTarget() */
   moveTarget(delta: number): void;
+  /** Show the target of the ship on the open map */
+  showTarget(): void;
   toggleTactical(): void;
   startWarp(): void;
 }
@@ -81,6 +84,13 @@ export class Commands {
     if (!this.allowed.map || !this.mapIsOpen) return;
     this.targets.moveTarget(delta);
     this.targets.sounds.beep();
+  }
+
+  /** The only way to set the target. If it is refused, the map goes back to the old one */
+  setTarget(sector: number): void {
+    if (!this.mapIsOpen) return;
+    if (this.allowed.map) this.targets.ship.targetSectorNumber = sector;
+    this.targets.showTarget();
   }
 
   toggleTactical(): void {

@@ -43,7 +43,8 @@ function setUp() {
       log.push('map');
       view.currentMode = view.currentMode === ViewMode.GalacticMap ? ViewMode.ForeView : ViewMode.GalacticMap;
     },
-    moveTarget: (delta) => log.push(`target ${delta}`),
+    moveTarget: (delta) => log.push(`move ${delta}`),
+    showTarget: note('show target'),
     toggleTactical: note('tactical'),
     startWarp: note('warp'),
   });
@@ -106,10 +107,20 @@ describe('Commands in flight', () => {
     });
 
   it('neither moves the target nor warps while the map is closed', () => {
-    const { commands, log } = setUp();
+    const { commands, ship, log } = setUp();
     commands.moveTarget(1);
+    commands.setTarget(5);
     commands.engageWarp();
     expect(log).toEqual([]);
+    expect(ship.targetSectorNumber).toBe(68);
+  });
+
+  it('sets the target on the open map and shows it', () => {
+    const { commands, ship, view, log } = setUp();
+    view.currentMode = ViewMode.GalacticMap;
+    commands.setTarget(5);
+    expect(ship.targetSectorNumber).toBe(5);
+    expect(log).toEqual(['show target']);
   });
 });
 
@@ -144,13 +155,16 @@ describe('What is possible when', () => {
     const setup = setUp();
     setup.view.currentMode = ViewMode.GalacticMap;
     situations[situation](setup);
-    const { commands, log } = setup;
+    const { commands, ship, log } = setup;
     expect(commands.allowed.map).toBe(false);
     commands.toggleMap();
     commands.moveTarget(1);
+    commands.setTarget(5);
     commands.engageWarp();
     commands.toggleTactical();
-    expect(log).toEqual([]);
+    expect(ship.targetSectorNumber).toBe(68);
+    // A slider that was moved nevertheless goes back
+    expect(log).toEqual(['show target']);
   });
 
   it('with the map open: shields, tactical display, target and warp, and toggleMap() closes it', () => {
@@ -163,7 +177,7 @@ describe('What is possible when', () => {
     commands.engageWarp();
     commands.toggleMap();
     expect(view.currentMode).toBe(ViewMode.ForeView);
-    expect(log).toEqual(['map', 'beep', 'shields', 'shieldsUp', 'tactical', 'beep', 'target 16', 'beep', 'warp', 'map', 'beep']);
+    expect(log).toEqual(['map', 'beep', 'shields', 'shieldsUp', 'tactical', 'beep', 'move 16', 'beep', 'warp', 'map', 'beep']);
   });
 
   it('refuses a warp to the own sector with the failure sound', () => {

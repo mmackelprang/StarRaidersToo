@@ -20,7 +20,7 @@ interface UatSources {
 }
 
 type Xyz = [number, number, number];
-type SectorSetup = 'empty' | 'starbase' | ShipType[];
+export type SectorSetup = 'empty' | 'starbase' | ShipType[];
 
 /** The fields of Game that the hook uses. They are private, and only this file may look past that */
 interface GameParts {
@@ -61,7 +61,9 @@ function setSector(sector: SectorGrid, setup: SectorSetup): void {
   }
 }
 
-export function installUatHook(sources: UatSources): void {
+export type UatHook = ReturnType<typeof installUatHook>;
+
+export function installUatHook(sources: UatSources) {
   /** null while there is no game, or while it still loads its sounds */
   const parts = (): GameParts | null => {
     const game = sources.game() as unknown as GameParts | null;
@@ -168,4 +170,5 @@ export function installUatHook(sources: UatSources): void {
   };
 
   (window as unknown as { __uat: typeof hook }).__uat = hook;
+  return hook;
 }

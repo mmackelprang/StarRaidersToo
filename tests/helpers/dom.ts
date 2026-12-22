@@ -13,6 +13,7 @@ export class FakeElement extends EventTarget {
   value = '';
   offsetWidth = 150;
   children: FakeElement[] = [];
+  parentElement: FakeElement | null = null;
 
   constructor(readonly tag = 'div') {
     super();
@@ -20,11 +21,17 @@ export class FakeElement extends EventTarget {
 
   appendChild(child: FakeElement): void {
     this.children.push(child);
+    child.parentElement = this;
   }
   remove(): void {}
   setPointerCapture(): void {}
   getBoundingClientRect() {
     return { left: 0, top: 0, width: this.offsetWidth, height: this.offsetWidth };
+  }
+
+  /** A canvas on which nothing can be seen */
+  getContext(): object {
+    return new Proxy({}, { get: () => () => {}, set: () => true });
   }
 
   /** This element and everything in it */
@@ -41,7 +48,11 @@ export class FakeElement extends EventTarget {
 export function stubBrowser(): EventTarget {
   const window = new EventTarget();
   vi.stubGlobal('window', window);
-  vi.stubGlobal('document', Object.assign(new EventTarget(), { createElement: (tag: string) => new FakeElement(tag) }));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), {
+    createElement: (tag: string) => new FakeElement(tag),
+    body: new FakeElement('body'),
+    hidden: false,
+  }));
   return window;
 }
 

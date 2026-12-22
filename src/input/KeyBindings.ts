@@ -9,7 +9,7 @@ import type { Commands } from '@/input/Commands';
 const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'Enter', 'F10']);
 
 export function bindKeys(
-  commands: Omit<Commands, 'allowed'>,
+  commands: Omit<Commands, 'allowed' | 'setTarget'>,
   screens: { toggleHelp(): void; toggleViewer(): void },
   signal: AbortSignal,
 ): void {

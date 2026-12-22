@@ -62,7 +62,7 @@ export function installEar() {
 
 /** Count listeners that the page adds to the window and does not remove: window.__listeners() */
 export function countListeners() {
-  const watched = ['keydown', 'keyup', 'blur', 'resize'];
+  const watched = ['keydown', 'keyup', 'blur', 'resize', 'gamepadconnected', 'gamepaddisconnected'];
   const active = new Map(watched.map(type => [type, new Set()]));
   const add = window.addEventListener;
   const remove = window.removeEventListener;

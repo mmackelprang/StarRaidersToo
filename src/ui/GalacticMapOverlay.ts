@@ -16,6 +16,8 @@ export interface GalacticMapCallbacks {
   onTargetChanged: (sectorIndex: number) => void;
   onWarpRequested: () => void;
   onQuadrantSelected: (quadrant: KnownQuadrants | null) => void;
+  /** False while the game is paused or over */
+  mayChoose: () => boolean;
 }
 
 export class GalacticMapOverlay {
@@ -140,6 +142,7 @@ export class GalacticMapOverlay {
   }
 
   private selectQuadrant(quadrant: KnownQuadrants | null): void {
+    if (!this.callbacks.mayChoose()) return;
     this.currentQuadrant = quadrant;
 
     if (quadrant) {

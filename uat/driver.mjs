@@ -249,7 +249,7 @@ export class Game {
     return [16, 8, 0].map(shift => Number((pixels.reduce((sum, p) => sum + ((p >> shift) & 255), 0) / pixels.length).toFixed(1)));
   }
 
-  /** How many listeners the page has on the window for keys, blur and resize */
+  /** How many listeners the page has on the window for keys, blur, resize and gamepads */
   async windowListeners() {
     return this.page.evaluate(() => window.__listeners());
   }
