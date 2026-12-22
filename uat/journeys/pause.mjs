@@ -25,15 +25,10 @@ export async function run(game) {
   game.expect(rest[2], !state.paused && state.energy < before.energy && !await game.shows('PAUSED'), state.energy);
   game.expect(rest[3], silent && await game.soundIs('running'), { silent });
 
-  /** Only the browser can hide a tab, so this says that it did */
-  const hide = hidden => game.page.evaluate(h => {
-    Object.defineProperty(document, 'hidden', { value: h, configurable: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-  await hide(true);
+  await game.hideTab(true);
   state = await game.step(1);
   game.expect(rest[5], state.paused, state.paused);
-  await hide(false);
+  await game.hideTab(false);
   const back = await game.wait(2);
   game.expect(rest[6], back.paused && back.energy === state.energy && await game.shows('PAUSED'), back.paused);
 

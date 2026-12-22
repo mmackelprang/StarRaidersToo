@@ -1,9 +1,11 @@
 /**
  * The whole screen flashes white at the end of a game. iOS: HUD.finalFlash()
  *
- * iOS flashes four times within half a second. More than three flashes in one second can cause
- * seizures, so ours are further apart, and players who want less motion get one slow fade.
+ * iOS flashes four times within half a second. That can cause seizures, so ours are further apart,
+ * and wait if the shields have just flashed. Players who want less motion get one slow fade.
  */
+
+import { type FlashLimit, prefersReducedMotion } from '@/ui/FlashLimit';
 
 const ALPHA = '0.25';
 const FLASHES = 4;
@@ -17,7 +19,7 @@ export class FinalFlash {
   private readonly light: HTMLDivElement;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(parentElement: HTMLElement) {
+  constructor(parentElement: HTMLElement, private readonly limit: FlashLimit) {
     this.light = document.createElement('div');
     this.light.className = 'final-flash';
     Object.assign(this.light.style, {
@@ -36,7 +38,7 @@ export class FinalFlash {
 
   play(): void {
     clearTimeout(this.timer);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (prefersReducedMotion()) {
       this.light.style.transition = `opacity ${SLOW_FADE_MS / 1000}s ease-in-out`;
       this.flash(1, SLOW_FADE_MS);
     } else {
@@ -45,6 +47,11 @@ export class FinalFlash {
   }
 
   private flash(times: number, whiteMs: number): void {
+    const wait = this.limit.begin();
+    if (wait > 0) {
+      this.timer = setTimeout(() => this.flash(times, whiteMs), wait);
+      return;
+    }
     this.light.style.opacity = ALPHA;
     this.timer = setTimeout(() => {
       this.light.style.opacity = '0';

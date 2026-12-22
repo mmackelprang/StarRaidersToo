@@ -19,6 +19,10 @@ export async function run(game) {
     order.join() === 'Pilot,Commander,Warrior,Zylon Lord,Cadet', order);
   game.expect('menu buttons beep', await game.hears('beep'), 'no beep');
   game.expect('music plays after the first click', await game.hears('dreadnaught'), 'no dreadnaught');
+  await game.hideTab(true);
+  const silent = await game.soundIs('suspended');
+  await game.hideTab(false);
+  game.expect('it stops while the tab is hidden and goes on afterwards', silent && await game.soundIs('running'), { silent });
 
   await game.click('Difficulty:');
   await game.click('PROLOGUE ON');

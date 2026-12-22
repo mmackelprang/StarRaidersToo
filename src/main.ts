@@ -32,6 +32,11 @@ for (const type of ['click', 'keydown']) {
   window.addEventListener(type, () => { audioManager.getContext(); }, { capture: true });
 }
 
+// The game pauses by itself then, but menu, prologue and end screen have sound too
+const followTab = () => { audioManager.hidden = document.hidden; };
+document.addEventListener('visibilitychange', followTab);
+followTab();
+
 let currentGame: Game | null = null;
 let resultTimer: ReturnType<typeof setTimeout> | undefined;
 

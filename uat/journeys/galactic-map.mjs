@@ -27,7 +27,8 @@ export async function run(game) {
   await game.sounds();
   await game.click('ALPHA');
   state = await game.step(1);
-  game.expect('a quadrant button goes to that quadrant and names it', state.target < 32 && (await game.sounds()).includes('AlphaSector'), state.target);
+  const said = (await game.sounds()).join();
+  game.expect('a quadrant button goes to that quadrant, beeps and names it', state.target < 32 && said === 'beep,AlphaSector', [state.target, said]);
   await game.click('ALL');
   game.expect('a button switches to the 3D map', await game.page.getByRole('button', { name: /^[23]D$/ }).count() > 0, 'no 2D/3D button');
 

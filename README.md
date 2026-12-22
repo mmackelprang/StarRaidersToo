@@ -8,7 +8,7 @@ Defend the Zylon Empire against Humon invaders across a 128-sector galaxy. Warp 
 
 - **3D Engine**: [Babylon.js](https://www.babylonjs.com/) (TypeScript-first, closest to SceneKit)
 - **HUD / UI**: HTML/CSS overlays on the 3D canvas
-- **Audio**: Web Audio API (OscillatorNode for tones, AudioBuffer for samples)
+- **Audio**: Web Audio API
 - **Input**: Touch joystick, keyboard (WASD/arrows), and Gamepad API
 - **Build**: Vite + TypeScript (strict mode)
 - **Tests**: Vitest for units, Playwright for user acceptance ([guide](docs/uat/README.md))
@@ -75,11 +75,11 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 - **Ship at origin**: The player ship sits at the world origin. `SectorObjectsNode` rotates around it via quaternion multiplication to simulate steering — matching the iOS SceneKit paradigm.
 - **Programmatic models**: All 3D models are built from Babylon.js primitives (no imported mesh files) for zero external asset dependencies.
 - **Integer division porting**: Swift integer division is ported as `Math.trunc(a / b)` applied per operand, not to the whole expression.
-- **Original sounds**: `public/audio` holds the sounds of the iOS game as MP3s. `python tools/port_audio.py check --source <ZylonDefenders/zylons>` compares them with the originals, and `convert` ports them again. Only the alarm is a generated tone, as on iOS.
+- **Original sounds**: `public/audio` holds the sounds of the iOS game as MP3s. `python tools/port_audio.py check --source <ZylonDefenders/zylons>` compares them with the originals, and `convert` ports them again.
 
 ## Gameplay
 
-- **5 difficulty levels**: Cadet, Pilot, Warrior, Commander, Zylon Lord
+- **5 difficulty levels**: Cadet, Pilot, Commander, Warrior, Zylon Lord
 - **128-sector galaxy**: 4 quadrants (Alpha, Beta, Gamma, Delta), each with 32 sectors
 - **Enemy types**: Scouts, fighters, and destroyers with zig-zag AI and homing torpedoes
 - **Starbases**: Dock to repair shields and refuel energy

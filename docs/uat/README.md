@@ -101,7 +101,7 @@ weave and count down to their first shot. Their torpedoes home in on you.
 A hit destroys one with an explosion, and the galaxy has one ship less. After the last one SECTOR CLEARED appears.
 
 **Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`),
-and the voice says what is left (iOS has the files, but never plays them). At 0: SHIELD FAILURE!, blinking, with an alarm, until
+and the voice says what is left (iOS has the files, but never plays them). At 0: SHIELD FAILURE!, blinking, with `alert` every 2 seconds, until
 a warp, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
 
 **Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
@@ -116,12 +116,15 @@ goes on behind the map: shields still work there, but not fire, speed, view and 
 Turning away changes nothing. Warping away ends it without a repair. So does shooting the station: "Repairs aborted" with an
 `alert`. That also loses the station for good, and the voice calls it a bad idea.
 
+**Flashes.** Those of the shields and of the end together are never more than three in one second (`FlashLimit.ts`). Under heavy
+fire some hits do not flash. With reduced motion each is one soft change.
+
 **Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
 on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too. A starbase has no dot. Both are hidden during a warp
 and behind the map, and come back afterwards.
 
 **Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again. Only P and H work meanwhile.
-Hiding the tab pauses as well, and coming back does not go on by itself. The game never pauses after its end. (`pauseGame()`)
+Hiding the tab pauses as well, and stops the music of the menu, and coming back does not go on by itself. The game never pauses after its end. (`pauseGame()`)
 
 **Speed.** All times and frame counts above are game time: 60 steps a second on every display. Below 12 frames a second the game slows
 down instead of jumping ahead.

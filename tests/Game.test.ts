@@ -789,13 +789,13 @@ it('the hum fades over a second when the ship stops, and when it flies on', asyn
 });
 
 describe('One AudioManager for all games', () => {
-  /** Hum, rattle, alarm and the end of the sector's name ("three") at once, while a repair begins */
+  /** Hum, rattle and alarm at once, while a repair begins */
   async function noisyGame(audio: AudioManager): Promise<RunningGame> {
     const running = await startGame({ 66: 'starbase' }, audio);
     warpTo(running, 66);
-    await running.play(9.5);
+    await running.play(7.6);
     (running.game as unknown as { alertSystem: { activateAlert(text: string): void } }).alertSystem.activateAlert('SHIELD FAILURE!');
-    await running.play(0.1);
+    await running.play(2.2);
     return running;
   }
 
@@ -803,7 +803,7 @@ describe('One AudioManager for all games', () => {
     const audio = new AudioManager();
     for (let i = 0; i < 3; i++) {
       const running = await noisyGame(audio);
-      expect(FakeAudioContext.running()).toEqual(['ship_hum', 'three', 'tone', 'wopr']);
+      expect(FakeAudioContext.running()).toEqual(expect.arrayContaining(['alert', 'ship_hum', 'wopr']));
       running.game.dispose();
       expect(FakeAudioContext.running()).toEqual([]);
     }
@@ -842,5 +842,105 @@ describe('The last flash', () => {
     await running.play(0.05);
     expect(flash(running)!.style.opacity).toBe('0.25');
     expect(running.sounds()).toContain('death');
+  });
+});
+
+describe('Beeps', () => {
+  it('the quadrant buttons beep and then say the name', async () => {
+    const running = await start();
+    running.press('KeyG');
+    for (const [button, name] of [['ALPHA', 'AlphaSector'], ['BETA', 'BetaSector'], ['GAMMA', 'GammaSector'], ['DELTA', 'DeltaSector']]) {
+      running.sounds();
+      running.click(button);
+      expect(running.sounds()).toEqual(['beep', name]);
+    }
+  });
+
+  it('a held key beeps once, however far the speed changes, and a warp not at all', async () => {
+    const running = await start();
+    running.sounds();
+    for (let i = 0; i < 12; i++) window.dispatchEvent(fakeEvent('keydown', { code: 'Equal', repeat: i > 0 }));
+    expect(running.state().speed).toBe(9);
+    expect(running.sounds()).toEqual(['beep']);
+    running.press('Digit4');
+    warpTo(running, 66);
+    running.sounds();
+    running.press('Digit7');
+    await running.play(6.5);
+    expect(running.state().speed).toBe(4);
+    expect(running.sounds()).not.toContain('beep');
+  });
+});
+
+describe('SHIELD FAILURE!', () => {
+  /** In 66, just after the shields were destroyed by a hit */
+  async function fail(others: Parameters<typeof start>[0] = {}): Promise<RunningGame> {
+    const running = await start({ 66: [0], ...others });
+    warpTo(running, 66);
+    await running.play(7.1);
+    running.press('Digit0');
+    running.press('KeyF');
+    running.uat.setShip({ shieldStrength: 5 });
+    running.uat.holdEnemy(0, [0, 0, -30]);
+    running.uat.orderEnemyToFire(0);
+    for (let i = 0; i < 150 && running.state().shieldStrength > 0; i++) await running.play(1 / 60);
+    expect(running.state().shieldsUp).toBe(false);
+    return running;
+  }
+  const alerts = (running: RunningGame) => running.sounds().filter((name) => name === 'alert').length;
+
+  it('sounds every 2 seconds, quietly while the voice says so', async () => {
+    const running = await fail();
+    expect(running.sounds()).toContain('ShieldsFailure');
+    await running.play(1.9);
+    expect(alerts(running)).toBe(0);
+    await running.play(8);
+    expect(alerts(running)).toBe(4);
+  });
+
+  it('stands still in a pause', async () => {
+    const running = await fail();
+    await running.play(1);
+    running.press('KeyP');
+    running.sounds();
+    await running.play(20);
+    expect(running.sounds()).toEqual([]);
+    running.press('KeyP');
+    await running.play(0.9);
+    expect(alerts(running)).toBe(0);
+    await running.play(0.2);
+    expect(alerts(running)).toBe(1);
+  });
+
+  it.each([
+    ['a warp', (running: RunningGame) => warpTo(running, 67)],
+    ['death', (running: RunningGame) => running.uat.setShip({ energyStore: 0 })],
+    ['dispose()', (running: RunningGame) => {
+      games.splice(0);
+      running.game.dispose();
+    }],
+  ])('ends with %s', async (_, end) => {
+    const running = await fail();
+    await running.play(2.2);
+    expect(FakeAudioContext.running()).toContain('alert');
+    end(running);
+    await running.play(0.05);
+    expect(FakeAudioContext.running()).not.toContain('alert');
+    running.sounds();
+    await running.play(5);
+    expect(alerts(running)).toBe(0);
+  });
+
+  it('ends with the repair', async () => {
+    const running = await start({ 66: 'starbase' });
+    warpTo(running, 66);
+    await running.play(7.1);
+    (running.game as unknown as { alertSystem: { activateAlert(text: string): void } }).alertSystem.activateAlert('SHIELD FAILURE!');
+    await running.play(7.5);
+    expect(alerts(running)).toBe(3);
+    await running.play(1);
+    running.sounds();
+    await running.play(5);
+    expect(alerts(running)).toBe(0);
   });
 });

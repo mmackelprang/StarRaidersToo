@@ -69,7 +69,7 @@ export class FakeAudioContext {
     FakeAudioContext.sources.clear();
   }
 
-  /** What can be heard now, loops and tones too, in alphabetical order */
+  /** What can be heard now, loops too, in alphabetical order */
   static running(): string[] {
     return [...FakeAudioContext.sources].filter((s) => s.context.currentTime < s.end).map((s) => s.name).sort();
   }
@@ -116,19 +116,6 @@ export class FakeAudioContext {
         if (this.loop) FakeAudioContext.looping.delete(this.buffer!.name);
         FakeAudioContext.sources.delete(running);
       },
-    };
-  }
-  createOscillator() {
-    const running: Running = { name: 'tone', context: this, end: Infinity };
-    return {
-      frequency: { value: 0 },
-      connect() {},
-      disconnect() {},
-      start() {
-        FakeAudioContext.started.push('tone');
-        FakeAudioContext.sources.add(running);
-      },
-      stop() { FakeAudioContext.sources.delete(running); },
     };
   }
   async decodeAudioData(name: unknown): Promise<FakeBuffer> {

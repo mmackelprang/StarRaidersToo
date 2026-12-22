@@ -8,7 +8,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 function setUp() {
   const log: string[] = [];
-  const note = (name: string) => (...args: number[]) => { log.push([name, ...args].join(' ')); };
+  const note = (name: string) => (...args: unknown[]) => { log.push([name, ...args].join(' ')); };
   const listeners = new AbortController();
   bindKeys({
     fire: note('fire'),
@@ -35,7 +35,7 @@ describe('Keys', () => {
   it.each([
     ['Space', 'fire'], ['KeyF', 'shields'], ['KeyV', 'view'], ['KeyG', 'map'], ['KeyT', 'tactical'], ['KeyH', 'help'], ['KeyP', 'pause'],
     ['F10', 'viewer'], ['Enter', 'warp'], ['Digit0', 'speed 0'], ['Digit9', 'speed 9'], ['Numpad3', 'speed 3'],
-    ['Equal', 'change 1'], ['NumpadAdd', 'change 1'], ['Minus', 'change -1'], ['NumpadSubtract', 'change -1'],
+    ['Equal', 'change 1 false'], ['NumpadAdd', 'change 1 false'], ['Minus', 'change -1 false'], ['NumpadSubtract', 'change -1 false'],
     ['ArrowLeft', 'target -1'], ['ArrowRight', 'target 1'], ['ArrowUp', 'target -16'], ['ArrowDown', 'target 16'],
   ])('%s calls %s', (code, call) => {
     const { log } = setUp();
@@ -49,7 +49,8 @@ describe('Keys', () => {
     expect(log).toEqual([]);
     press('Space', true);
     press('ArrowRight', true);
-    expect(log).toEqual(['fire', 'target 1']);
+    press('Equal', true); // Says so, because only the first change beeps
+    expect(log).toEqual(['fire', 'target 1', 'change 1 true']);
   });
 
   it('Enter does not also press the map button that was clicked last', () => {

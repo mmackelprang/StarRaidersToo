@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinalFlash } from '@/ui/FinalFlash';
+import { FlashLimit } from '@/ui/FlashLimit';
 import { FakeElement, stubBrowser } from '../helpers/dom';
 
 describe('The final flash', () => {
@@ -16,7 +17,7 @@ describe('The final flash', () => {
     const matchMedia = (query: string) => ({ matches: reducedMotion && query === '(prefers-reduced-motion: reduce)' });
     Object.assign(window, { matchMedia });
     const parent = new FakeElement();
-    const flash = new FinalFlash(parent.asHtml());
+    const flash = new FinalFlash(parent.asHtml(), new FlashLimit());
     const { style } = parent.children[0];
     /** When it turned white, in ms, over 4 seconds */
     const watch = () => {

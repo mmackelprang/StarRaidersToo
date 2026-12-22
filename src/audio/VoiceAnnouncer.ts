@@ -37,6 +37,11 @@ export class VoiceAnnouncer {
     this.audioManager = audioManager;
   }
 
+  /** Is a message being spoken? */
+  get speaks(): boolean {
+    return this.playing;
+  }
+
   /** Announce entry into a sector, 0 to 127 */
   announceSector(sectorNumber: number): void {
     if (!this.playing) this.playSequence(sectorClips(sectorNumber));

@@ -46,6 +46,7 @@ import { randIntRange } from '@/utils/MathUtils';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { PauseOverlay } from '@/ui/PauseOverlay';
 import { FinalFlash } from '@/ui/FinalFlash';
+import { FlashLimit } from '@/ui/FlashLimit';
 import { MessageDisplay } from '@/ui/MessageDisplay';
 import { GameClock } from '@/core/GameClock';
 
@@ -284,13 +285,14 @@ export class Game {
   private setupUI(): void {
     const parent = this.ctx.engine.getRenderingCanvas()!.parentElement!;
 
-    this.hud = new HudOverlay(parent);
+    const flashLimit = new FlashLimit();
+    this.hud = new HudOverlay(parent, flashLimit);
     this.scannerDisplay = new ScannerDisplay(parent);
     this.tacticalDisplay = new TacticalDisplay(parent);
-    this.alertSystem = new AlertSystem(parent, this.audioManager);
+    this.alertSystem = new AlertSystem(parent, this.audioManager, () => this.voiceAnnouncer.speaks);
     this.helpOverlay = new HelpOverlay(parent);
     this.pauseOverlay = new PauseOverlay(parent);
-    this.finalFlash = new FinalFlash(parent);
+    this.finalFlash = new FinalFlash(parent, flashLimit);
     this.messages = new MessageDisplay(parent, this.audioManager);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
@@ -305,6 +307,7 @@ export class Game {
             : quadrant === 'beta' ? 'BetaSector'
             : quadrant === 'gamma' ? 'GammaSector'
             : 'DeltaSector';
+          this.soundEffects.beep();
           this.soundEffects.playClip(clipName);
         }
       },
@@ -567,6 +570,7 @@ export class Game {
     this.alertSystem.deactivateAlert();
     // iOS: boomAndLose() and justWin()
     if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
+    this.hud.endShieldFlash();
     this.finalFlash.play();
     this.engineSound.stop();
 

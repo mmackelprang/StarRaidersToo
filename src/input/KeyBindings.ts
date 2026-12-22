@@ -29,8 +29,8 @@ export function bindKeys(
       case 'KeyV': commands.toggleView(); break;
       case 'KeyG': commands.toggleMap(); break;
       case 'KeyT': commands.toggleTactical(); break;
-      case 'Equal': case 'NumpadAdd': commands.changeSpeed(1); break;
-      case 'Minus': case 'NumpadSubtract': commands.changeSpeed(-1); break;
+      case 'Equal': case 'NumpadAdd': commands.changeSpeed(1, e.repeat); break;
+      case 'Minus': case 'NumpadSubtract': commands.changeSpeed(-1, e.repeat); break;
       case 'ArrowLeft': commands.moveTarget(-1); break;
       case 'ArrowRight': commands.moveTarget(1); break;
       case 'ArrowUp': commands.moveTarget(-16); break;

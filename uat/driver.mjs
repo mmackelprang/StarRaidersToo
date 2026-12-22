@@ -258,6 +258,14 @@ export class Game {
     await this.page.evaluate(i => window.__uat.orderEnemyToFire(i), index);
   }
 
+  /** Hide the tab or show it again. Only the browser can really do it, so this says that it did */
+  async hideTab(hidden) {
+    await this.page.evaluate(h => {
+      Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  }
+
   // --- Looking and listening ---
 
   /** Is this text on the screen, and not hidden? */
@@ -305,15 +313,6 @@ export class Game {
   /** Files that the browser could not decode */
   async undecodable() {
     return this.page.evaluate(() => window.__ear.undecodable);
-  }
-
-  /** How many separate tones (the alarm) started since the last call */
-  async tones() {
-    return this.page.evaluate(() => {
-      const { tones } = window.__ear;
-      window.__ear.tones = 0;
-      return tones;
-    });
   }
 
   /** The colour of every pixel of a clip { x, y, width, height } of the page, as numbers 0xRRGGBB */

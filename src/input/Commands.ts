@@ -104,13 +104,17 @@ export class Commands {
     this.targets.sounds.beep();
   }
 
-  setSpeed(speed: number): void {
-    if (!this.allowed.fly) return;
-    this.targets.ship.currentSpeed = Math.max(0, Math.min(MAX_SPEED, speed));
+  /** iOS: speedChanged(). `held` is for the repeats of a held key: they change the speed without a beep */
+  setSpeed(speed: number, held = false): void {
+    const { ship, sounds } = this.targets;
+    const wanted = Math.max(0, Math.min(MAX_SPEED, speed));
+    if (!this.allowed.fly || wanted === ship.currentSpeed) return;
+    ship.currentSpeed = wanted;
+    if (!held) sounds.beep();
   }
 
-  changeSpeed(delta: 1 | -1): void {
-    this.setSpeed(this.targets.ship.currentSpeed + delta);
+  changeSpeed(delta: 1 | -1, held = false): void {
+    this.setSpeed(this.targets.ship.currentSpeed + delta, held);
   }
 
   /** Warp to the target chosen on the open map */

@@ -1,31 +1,32 @@
 /**
- * Alert system — blinking text and alternating alarm tones.
- * Ported from HUD.swift alert logic.
+ * Alert system — blinking text with a sound.
+ * iOS: activateAlert(), alert() and deactivateAlert() in HUD.swift
  *
- * Alert alarm: 486Hz and 334Hz alternating every 1 second, 7 repeats total.
- * Alert text blinks at 1-second intervals. The seconds are those of the game, so a pause stops both.
+ * Every second the text goes or comes back, and each time it comes back `alert` plays.
+ * The seconds are those of the game, so a pause stops both.
  */
 
 import { AudioManager } from '@/audio/AudioManager';
-import { ToneGenerator } from '@/audio/ToneGenerator';
+import { volumeOf } from '@/audio/volumes';
 import { GameClock } from '@/core/GameClock';
 
-const HIGH_TONE = 486;
-const LOW_TONE = 334;
 const STEPS_PER_CHANGE = Math.round(1 / GameClock.STEP);
-const MAX_ALARM_REPEATS = 7;
+/** Of its usual volume, while the voice speaks. On iOS no voice says that the shields failed */
+const VOLUME_BEHIND_VOICE = 0.3;
 
 export class AlertSystem {
   private container: HTMLDivElement;
   private alertText: HTMLSpanElement;
-  private toneGenerator: ToneGenerator;
+  private sound: AudioBufferSourceNode | null = null;
   private active = false;
   /** Steps since the alert began */
   private steps = 0;
 
-  constructor(parentElement: HTMLElement, audioManager: AudioManager) {
-    this.toneGenerator = new ToneGenerator(audioManager);
-
+  constructor(
+    parentElement: HTMLElement,
+    private readonly audioManager: AudioManager,
+    private readonly voiceSpeaks: () => boolean,
+  ) {
     this.container = document.createElement('div');
     Object.assign(this.container.style, {
       position: 'absolute',
@@ -49,17 +50,12 @@ export class AlertSystem {
     parentElement.appendChild(this.container);
   }
 
-  /**
-   * Activate alert with blinking text and alarm tones.
-   * Ported from HUD.swift activateAlert() / soundSectorAlarm().
-   */
+  /** Show a text that blinks, with the sound from its first return on */
   activateAlert(message: string): void {
     this.active = true;
     this.steps = 0;
     this.alertText.textContent = message;
     this.alertText.style.visibility = 'visible';
-    this.toneGenerator.frequency = HIGH_TONE;
-    this.toneGenerator.play();
   }
 
   /** Call it in every step of the game */
@@ -68,18 +64,22 @@ export class AlertSystem {
     this.steps += 1;
     if (this.steps % STEPS_PER_CHANGE !== 0) return;
 
-    const changes = this.steps / STEPS_PER_CHANGE;
-    const even = changes % 2 === 0;
-    this.alertText.style.visibility = even ? 'visible' : 'hidden';
-    if (changes < MAX_ALARM_REPEATS) this.toneGenerator.frequency = even ? HIGH_TONE : LOW_TONE;
-    else this.toneGenerator.stop();
+    const isBack = (this.steps / STEPS_PER_CHANGE) % 2 === 0;
+    this.alertText.style.visibility = isBack ? 'visible' : 'hidden';
+    if (isBack) this.playSound();
+  }
+
+  private playSound(): void {
+    const volume = volumeOf('alert') * (this.voiceSpeaks() ? VOLUME_BEHIND_VOICE : 1);
+    this.sound = this.audioManager.playSound('alert', false, volume);
   }
 
   deactivateAlert(): void {
     this.active = false;
     this.alertText.textContent = '';
     this.alertText.style.visibility = 'visible';
-    this.toneGenerator.stop();
+    this.sound?.stop();
+    this.sound = null;
   }
 
   /** Update status text without alert (non-blinking) */
@@ -91,10 +91,6 @@ export class AlertSystem {
 
   dispose(): void {
     this.deactivateAlert();
-    this.toneGenerator.dispose();
     this.container.remove();
   }
 }
-
-/** Alert tone constants for testing */
-export { HIGH_TONE, LOW_TONE, MAX_ALARM_REPEATS };

@@ -89,3 +89,39 @@ describe('Pause', () => {
     expect(audio.getContext().state).toBe('running');
   });
 });
+
+describe('A hidden tab', () => {
+  it('is silent, and goes on afterwards', () => {
+    const audio = new AudioManager();
+    const context = audio.getContext();
+    audio.hidden = true;
+    expect(context.state).toBe('suspended');
+    audio.getContext();
+    expect(context.state).toBe('suspended');
+    audio.hidden = false;
+    expect(context.state).toBe('running');
+  });
+
+  it('and a pause: sound comes back only when both are over', () => {
+    const audio = new AudioManager();
+    const context = audio.getContext();
+    audio.hidden = true;
+    audio.paused = true;
+    audio.hidden = false;
+    expect(context.state).toBe('suspended');
+    audio.paused = false;
+    expect(context.state).toBe('running');
+    audio.paused = true;
+    audio.hidden = true;
+    audio.paused = false;
+    expect(context.state).toBe('suspended');
+    audio.hidden = false;
+    expect(context.state).toBe('running');
+  });
+
+  it('that loads its first sound stays silent', () => {
+    const audio = new AudioManager();
+    audio.hidden = true;
+    expect(audio.getContext().state).toBe('suspended');
+  });
+});

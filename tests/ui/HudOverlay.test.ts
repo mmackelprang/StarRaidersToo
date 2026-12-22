@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { FlashLimit } from '@/ui/FlashLimit';
 import { HudOverlay } from '@/ui/HudOverlay';
 
 /** As much of an element as HudOverlay needs. The tests run without a browser */
@@ -18,7 +19,7 @@ const FLASH = 0.6;
 
 function setUp() {
   const parent = new FakeElement();
-  const hud = new HudOverlay(parent as unknown as HTMLElement);
+  const hud = new HudOverlay(parent as unknown as HTMLElement, new FlashLimit());
   const tint = parent.children.find((child) => child.className === 'shield-tint')!;
   const alpha = () => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(tint.style.background)![1]);
   return {
@@ -46,6 +47,7 @@ function setUp() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal('document', { createElement: () => new FakeElement() });
 });
 

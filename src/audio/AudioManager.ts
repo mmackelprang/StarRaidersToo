@@ -4,7 +4,7 @@
  *
  * There is one for the page: menu, prologue, all games and the end screen share it, so nothing is
  * loaded twice. All audio goes through a master gain node.
- * A pause stops the context itself, so every sound goes on later where it was.
+ * A pause or a hidden tab stops the context itself, so every sound goes on later where it was.
  */
 
 import { volumeOf } from '@/audio/volumes';
@@ -24,6 +24,7 @@ export class AudioManager {
   private readonly context = new Promise<AudioContext>((resolve) => { this.contextIsMade = resolve; });
   private _muted = false;
   private _paused = false;
+  private _hidden = false;
 
   /**
    * Browsers allow sound only after the first click or key, and complain about a context made before
@@ -35,11 +36,11 @@ export class AudioManager {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this._muted ? 0 : 1;
       this.masterGain.connect(this.ctx.destination);
-      if (this._paused) this.ctx.suspend().catch(() => {});
+      if (this.standsStill) this.ctx.suspend().catch(() => {});
       this.contextIsMade(this.ctx);
     }
     // Resume if suspended (browser autoplay policy)
-    if (this.ctx.state === 'suspended' && !this._paused) {
+    if (this.ctx.state === 'suspended' && !this.standsStill) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -66,10 +67,24 @@ export class AudioManager {
   }
 
   set paused(value: boolean) {
-    if (value === this._paused) return;
-    this._paused = value;
-    // Refused only if the context was closed meanwhile, and then there is nothing to hear
-    (value ? this.ctx?.suspend() : this.ctx?.resume())?.catch(() => {});
+    this.changeStandstill(() => { this._paused = value; });
+  }
+
+  /** The tab cannot be seen. Not the same as a pause: that one may go on when the player comes back */
+  set hidden(value: boolean) {
+    this.changeStandstill(() => { this._hidden = value; });
+  }
+
+  private get standsStill(): boolean {
+    return this._paused || this._hidden;
+  }
+
+  private changeStandstill(change: () => void): void {
+    const before = this.standsStill;
+    change();
+    if (this.standsStill === before) return;
+    // Refused only if the browser does not allow sound yet, and then there is nothing to hear
+    (before ? this.ctx?.resume() : this.ctx?.suspend())?.catch(() => {});
   }
 
   /**

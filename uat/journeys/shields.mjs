@@ -39,12 +39,11 @@ export async function run(game) {
   game.expect('the computer says how strong they still are', sounds.some(s => /^Shields\d/.test(s)), sounds);
 
   await game.setShip({ shieldStrength: 5 });
-  await game.tones();
   state = await hit(game);
   await game.wait(2.5); // It blinks: gone after 1 second, back after 2, as alert() in HUD.swift
   sounds = await game.sounds();
   game.expect('a hit at the last points destroys the shields', !state?.shieldsUp && !state?.gameOver, state?.shieldStrength);
-  game.expect('SHIELD FAILURE! is shown and sounds an alarm', await game.shows('SHIELD FAILURE') && (sounds.includes('alert') || await game.tones() > 0), { text: await game.text(), sounds });
+  game.expect('SHIELD FAILURE! is shown and sounds an alarm', await game.shows('SHIELD FAILURE') && sounds.includes('alert'), { text: await game.text(), sounds });
   await game.screenshot('failure');
   game.expect('the voice says so', sounds.includes('ShieldsFailure'), sounds);
   const failed = await game.colour();

@@ -20,7 +20,7 @@ export function installEar() {
   const nameOfBytes = new WeakMap();
   const nameOfBuffer = new WeakMap();
   const gainAfter = new WeakMap();
-  const ear = { started: [], tones: 0, undecodable: [], gains: {}, contexts: [] };
+  const ear = { started: [], undecodable: [], gains: {}, contexts: [] };
   window.__ear = ear;
   window.AudioContext = class extends AudioContext {
     constructor(...args) {
@@ -58,11 +58,6 @@ export function installEar() {
   AudioNode.prototype.connect = function (target, ...rest) {
     if (target instanceof GainNode) gainAfter.set(this, target);
     return connect.call(this, target, ...rest);
-  };
-  const startTone = OscillatorNode.prototype.start;
-  OscillatorNode.prototype.start = function (...args) {
-    ear.tones += 1;
-    return startTone.apply(this, args);
   };
 }
 

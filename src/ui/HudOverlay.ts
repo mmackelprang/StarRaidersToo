@@ -4,12 +4,16 @@
  * Ported from HUD.swift and ZylonGameViewController HUD elements.
  */
 
+import { type FlashLimit, prefersReducedMotion } from '@/ui/FlashLimit';
 import { ViewMode } from '@/core/types';
 import { sectorQuadrant, sectorQuadrantNumber } from '@/galaxy/SectorGrid';
 
 /** Opacity of the shield tint, normally and at the peaks of a flash */
 const SHIELD_ALPHA = 0.14;
 const SHIELD_FLASH_ALPHA = 0.6;
+/** For players who want less motion: one change, not so bright, and each way takes this long */
+const SOFT_FLASH_ALPHA = 0.35;
+const SOFT_FLASH_MS = 400;
 
 const shieldColour = (alpha: number) => `rgba(0, 80, 255, ${alpha})`;
 
@@ -28,8 +32,11 @@ export class HudOverlay {
   /** False while the galactic map is open */
   private visible = true;
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The tint is at the peak of a flash */
+  private flashIsLit = false;
+  private mayFlash = true;
 
-  constructor(parentElement: HTMLElement) {
+  constructor(parentElement: HTMLElement, private readonly flashLimit: FlashLimit) {
     // Blue tint over the full screen while the shields are up
     this.shieldOverlay = document.createElement('div');
     this.shieldOverlay.className = 'shield-tint';
@@ -189,14 +196,38 @@ export class HudOverlay {
   /**
    * Two rapid flashes, ported from HUD.swift shieldFlash(). They change only the colour, so
    * lowered or destroyed shields stay invisible. A hit during a flash starts it again.
+   * Under fire some flashes are left out, see FlashLimit.
    */
   shieldFlash(): void {
+    if (!this.mayFlash) return;
     clearTimeout(this.flashTimer);
-    const show = ([alpha, ...rest]: number[]) => {
-      this.shieldOverlay.style.background = shieldColour(alpha);
-      if (rest.length > 0) this.flashTimer = setTimeout(() => show(rest), 50 + Math.random() * 50);
-    };
-    show([SHIELD_FLASH_ALPHA, SHIELD_ALPHA, SHIELD_FLASH_ALPHA, SHIELD_ALPHA]);
+    const soft = prefersReducedMotion();
+    this.shieldOverlay.style.transition = soft ? `background-color ${SOFT_FLASH_MS / 1000}s ease-in-out` : '';
+    this.light(soft ? 1 : 2, soft);
+  }
+
+  private light(times: number, soft: boolean): void {
+    // One that is lit already only lasts longer
+    if (!this.flashIsLit && this.flashLimit.begin() > 0) return;
+    const halfAFlash = () => (soft ? SOFT_FLASH_MS : 50 + Math.random() * 50);
+    this.setFlash(soft ? SOFT_FLASH_ALPHA : SHIELD_FLASH_ALPHA);
+    this.flashTimer = setTimeout(() => {
+      this.setFlash(null);
+      if (times > 1) this.flashTimer = setTimeout(() => this.light(times - 1, soft), halfAFlash());
+    }, halfAFlash());
+  }
+
+  /** null is the normal tint */
+  private setFlash(alpha: number | null): void {
+    this.flashIsLit = alpha !== null;
+    this.shieldOverlay.style.background = shieldColour(alpha ?? SHIELD_ALPHA);
+  }
+
+  /** The final flash is next. No shield flashes from now on */
+  endShieldFlash(): void {
+    this.mayFlash = false;
+    clearTimeout(this.flashTimer);
+    this.setFlash(null);
   }
 
   /** Update crosshairs for view mode */
