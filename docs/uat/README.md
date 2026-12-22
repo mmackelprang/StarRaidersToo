@@ -12,7 +12,7 @@ Where iOS itself is broken or unfinished, the
 
 ```bash
 npx playwright install chromium       # once
-npm run uat                           # everything, about 4 minutes
+npm run uat                           # everything, about 5 minutes
 npm run uat -- --only warp,kill       # some journeys
 npm run uat -- --seed 42              # other randomness (default 7)
 npm run uat -- --jobs 2               # fewer pages at once, for a small computer (default 6)
@@ -100,6 +100,8 @@ more (`ZylonShip.swift`). Below 1 the game is over.
 **Torpedoes.** Space fires from the left and right in turn, each for 5 energy times the difficulty (1 to 5). At most 6 minus the
 difficulty are in flight, and 2 fewer in the aft view, but always one. Another one gives only the failure sound. In the aft view they fly
 backwards. (`fireTorp()`)
+The player's are balls of electricity: white-hot, cyan, with arcs that flicker around them. Those of enemies are balls of fire, whose
+orange-red flames lick backwards. No two look the same. (Not on iOS, where they are plain spheres of the same size)
 
 **Enemies.** They appear ahead one second after arrival and grow for 1.5 seconds. From the first frame, while still growing, they
 weave and count down to their first shot. Their torpedoes home in on you.
@@ -152,7 +154,8 @@ and behind the map, and come back afterwards.
 Hiding the tab pauses as well, and the game stays paused when the tab is shown again. Outside a game a hidden tab only stops the sound,
 which then goes on by itself. The game never pauses after its end. (`pauseGame()`)
 
-**Object viewer (F10).** The three ships, the station and both torpedoes, one at a time, on black. The game stands still and nothing of it
+**Object viewer (F10).** The three ships, the station and both torpedoes, one at a time, on black. The game stands still, only the
+torpedoes shown here go on burning, and nothing of it
 is in the picture, neither HUD nor shield tint. The arrows move the camera, + and - the distance. F10 or Escape goes back. During a
 warp, or with the map or the help open, F10 gives only the failure sound. (Not on iOS)
 

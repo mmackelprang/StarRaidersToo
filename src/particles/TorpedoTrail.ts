@@ -38,8 +38,8 @@ class TorpedoTrail extends GameParticles {
     this.color1 = bright;
     this.color2 = dark;
     this.colorDead = new Color4(dark.r, dark.g, dark.b, 0);
-    this.addSizeGradient(0, 0.6);
-    this.addSizeGradient(1, 0.1);
+    this.addSizeGradient(0, 0.4);
+    this.addSizeGradient(1, 0.08);
     this.start();
   }
 
@@ -50,7 +50,7 @@ class TorpedoTrail extends GameParticles {
 }
 
 export function createZylonTorpedoTrail(scene: Scene, torpedo: AbstractMesh): GameParticles {
-  return new TorpedoTrail('zylonTrail', scene, torpedo, new Color4(0.7, 0.95, 1, 1), new Color4(0, 0.5, 1, 1));
+  return new TorpedoTrail('zylonTrail', scene, torpedo, new Color4(0.4, 0.85, 1, 0.6), new Color4(0, 0.35, 1, 0.6));
 }
 
 export function createHumonTorpedoTrail(scene: Scene, torpedo: AbstractMesh): GameParticles {

@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { TorpType } from '@/core/types';
 import { Torpedo } from '@/entities/Torpedo';
@@ -38,6 +39,7 @@ beforeEach(() => {
   viewer = new ObjectViewer(page.asHtml(), scene);
 });
 afterEach(() => {
+  vi.useRealTimers();
   viewer.dispose();
   scene.getEngine().dispose();
   vi.unstubAllGlobals();
@@ -45,26 +47,51 @@ afterEach(() => {
 
 describe('The object viewer', () => {
   it('shows torpedoes in the colours they have in flight', () => {
-    const colourOf = (mesh: { material: unknown }) => {
-      const { emissiveColor, disableLighting } = mesh.material as StandardMaterial;
-      return { colour: emissiveColor.asArray(), disableLighting };
-    };
+    const materialsOf = (node: TransformNode) => node.getChildMeshes().map((mesh) => mesh.material!);
     const inFlight = [TorpType.Zylon, TorpType.Humon].map((type) => {
       const torpedo = new Torpedo(scene, type, Vector3.Zero(), Vector3.Zero());
-      const colour = colourOf(torpedo.getChildMeshes()[0]);
+      const materials = materialsOf(torpedo);
       torpedo.dispose();
-      return colour;
+      return materials;
     });
-    expect(inFlight).toEqual([
+    const plain = inFlight.map((materials) => materials.find((material) => material instanceof StandardMaterial)!);
+    expect(plain.map(({ emissiveColor, disableLighting }) => ({ colour: emissiveColor.asArray(), disableLighting }))).toEqual([
       { colour: [0.2, 0.8, 1], disableLighting: true },
       { colour: [1, 0.3, 0.1], disableLighting: true },
     ]);
+    const shown = () => materialsOf(scene.getTransformNodeByName('objectViewerContainer')!);
     viewer.enter();
     press('KeyP');
     press('KeyP');
-    expect(colourOf(scene.meshes.at(-1)!)).toEqual(inFlight[0]);
+    expect(shown()).toEqual(inFlight[0]);
     press('KeyN');
-    expect(colourOf(scene.meshes.at(-1)!)).toEqual(inFlight[1]);
+    expect(shown()).toEqual(inFlight[1]);
+    expect(inFlight[0].concat(inFlight[1]).every((material) => scene.materials.includes(material))).toBe(true);
+  });
+
+  it('shows how a torpedo burns, the same at every visit', () => {
+    vi.useFakeTimers();
+    const look = () => {
+      scene.render();
+      const glow = scene.getTransformNodeByName('objectViewerContainer')!.getChildMeshes().find(({ name }) => name === 'torpedoGlow');
+      return JSON.stringify((glow as unknown as { moment: object }).moment);
+    };
+    const visit = () => {
+      viewer.enter();
+      press('KeyP');
+      const looks = [look()];
+      vi.advanceTimersByTime(500);
+      looks.push(look());
+      viewer.dispose();
+      viewer = new ObjectViewer(page.asHtml(), scene); // Node does not remove the listener for keys, as browsers do
+      return looks;
+    };
+    const [first, later] = visit();
+    expect(later).not.toBe(first);
+    const { length } = scene.onBeforeRenderObservable.observers;
+    vi.advanceTimersByTime(1234);
+    expect(visit()).toEqual([first, later]);
+    expect(scene.onBeforeRenderObservable.observers).toHaveLength(length);
   });
 
   it('shows nothing of the game, such as torpedoes and their trails, and leaves it as it was', () => {

@@ -38,6 +38,7 @@ import { EFFECTS, MUSIC, loadAudio, preloadAudio, warnOfMissing } from '@/audio/
 import { GamepadController } from '@/input/GamepadController';
 import { TouchControls } from '@/input/TouchControls';
 import { Explosions } from '@/particles/ExplosionEffect';
+import { prepareParticles } from '@/particles/GameParticles';
 import { PostProcessing } from '@/scene/PostProcessing';
 import { HapticFeedback } from '@/core/HapticFeedback';
 import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
@@ -45,6 +46,7 @@ import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
 import { randIntRange } from '@/utils/MathUtils';
 import { ModelLibrary } from '@/models/ModelLibrary';
+import { prepareTorpedoes } from '@/models/TorpedoModel';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { PauseOverlay } from '@/ui/PauseOverlay';
 import { FinalFlash } from '@/ui/FinalFlash';
@@ -123,6 +125,9 @@ export class Game {
     this.onGameEnd = options.onGameEnd ?? null;
     this.perfMonitor = new PerformanceMonitor();
     this.ctx = createScene(canvas);
+    // Compiled while the sounds load, so that the first shot does not make the game stutter
+    prepareTorpedoes(this.ctx.scene);
+    prepareParticles(this.ctx.scene);
     this.loadingScreen = new LoadingScreen(this.parentElement);
     this.init();
   }

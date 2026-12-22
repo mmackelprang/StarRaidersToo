@@ -6,14 +6,18 @@
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
+// In the bundle of the game: what Babylon.js has to fetch at the first use may come after the game has ended
+import '@babylonjs/core/Shaders/particles.fragment';
+import '@babylonjs/core/Shaders/particles.vertex';
 import { GameClock } from '@/core/GameClock';
 
 const TEXTURE_NAME = 'glow';
 const TEXTURE_SIZE = 64;
 /** Drawn after everything else. Otherwise the starry sky, which is not quite transparent, would cover particles */
-const AFTER_THE_SKY = 1;
+export const AFTER_THE_SKY = 1;
 
 /** A soft white spot, brightest in the middle, like star.png of iOS. All particles of a scene share it */
 function glowTexture(scene: Scene): RawTexture {
@@ -61,4 +65,20 @@ export class GameParticles extends ParticleSystem {
   override dispose(): void {
     super.dispose(false);
   }
+}
+
+/** Compile their shader before anything needs it. Call it while the game loads. Nobody sees what this makes */
+export function prepareParticles(scene: Scene): void {
+  const source = new Mesh('particlesToCome', scene); // Without a shape
+  const particles = new GameParticles(source.name, 1, scene, source);
+  scene.particleSystems.splice(scene.particleSystems.indexOf(particles), 1);
+  const end = () => {
+    frames.remove();
+    closing.remove();
+    particles.dispose();
+    source.dispose();
+  };
+  // Asking is what makes Babylon.js compile it
+  const frames = scene.onAfterRenderObservable.add(() => { if (particles.isReady()) end(); });
+  const closing = scene.onDisposeObservable.add(end);
 }

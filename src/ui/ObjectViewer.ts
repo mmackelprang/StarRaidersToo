@@ -14,57 +14,57 @@ import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Light } from '@babylonjs/core/Lights/light';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createModel } from '@/models/createModel';
-import { createTorpedoMaterial } from '@/models/ShipMaterials';
+import { TorpedoModel } from '@/models/TorpedoModel';
+import { GameClock } from '@/core/GameClock';
 
 interface ObjectEntry {
   name: string;
   description: string;
-  /** Everything it makes must be there when it returns */
-  create: (scene: Scene, parent: TransformNode) => void;
+  /** Everything it makes must be there when it returns. What it returns shows the object after so many seconds */
+  create: (parent: TransformNode) => ((seconds: number) => void) | void;
 }
 
 const OBJECT_REGISTRY: ObjectEntry[] = [
   {
     name: 'Humon Scout',
     description: 'Light fighter — fast and agile',
-    create: (_, parent) => createModel('scout', parent),
+    create: (parent) => createModel('scout', parent),
   },
   {
     name: 'Humon Fighter',
     description: 'Gunship between two wings of solar panels',
-    create: (_, parent) => createModel('fighter', parent),
+    create: (parent) => createModel('fighter', parent),
   },
   {
     name: 'Humon Destroyer',
     description: 'Heavy warship with weapon hardpoints',
-    create: (_, parent) => createModel('destroyer', parent),
+    create: (parent) => createModel('destroyer', parent),
   },
   {
     name: 'Zylon Station',
     description: 'Orbital starbase — dock here to refuel',
-    create: (_, parent) => createModel('station', parent),
+    create: (parent) => createModel('station', parent),
   },
   {
     name: 'Zylon Torpedo',
     description: 'Player photon torpedo (cyan)',
-    create: (scene, parent) => createTorpedoModel(scene, parent, false),
+    create: (parent) => createTorpedoModel(parent, false),
   },
   {
     name: 'Humon Torpedo',
     description: 'Enemy torpedo (orange-red)',
-    create: (scene, parent) => createTorpedoModel(scene, parent, true),
+    create: (parent) => createTorpedoModel(parent, true),
   },
 ];
 
-/** Without its trail */
-function createTorpedoModel(scene: Scene, parent: TransformNode, isHumon: boolean): void {
-  const mesh = MeshBuilder.CreateSphere('torpedo', { diameter: 0.5, segments: 6 }, scene);
-  mesh.parent = parent;
-  mesh.material = createTorpedoMaterial(scene, isHumon);
+/** Without its trail. It burns and sparks, but stays in its place, and looks the same at every visit */
+function createTorpedoModel(parent: TransformNode, isHumon: boolean): (seconds: number) => void {
+  const model = new TorpedoModel(parent, isHumon, 0);
+  const flight = new Vector3(0, 0, isHumon ? 1 : -1); // As in the game
+  return (seconds) => model.show(seconds / GameClock.STEP, flight);
 }
 
 /** At first the camera looks at the nose of a ship, from its left and above */
@@ -97,6 +97,10 @@ export class ObjectViewer {
   private camera: ArcRotateCamera | null = null;
   private lights: Light[] = [];
   private container: TransformNode | null = null;
+  /** For objects that move by themselves. The game stands still meanwhile, so they follow the browser */
+  private animate: ((seconds: number) => void) | undefined;
+  private shownSince = 0;
+  private drawing: Observer<Scene> | null = null;
   private overlay: HTMLDivElement;
   private currentIndex = 0;
   private corners: Vector3[] = [];
@@ -167,6 +171,7 @@ export class ObjectViewer {
 
     this.overlay.style.display = 'block'; // First, because the camera makes room for it
     this.showObject(0);
+    this.drawing = this.scene.onBeforeRenderObservable.add(() => this.animate?.((performance.now() - this.shownSince) / 1000));
     this.resizing = this.scene.getEngine().onResizeObservable.add(() => this.fitAgain());
 
     // Keyboard listener
@@ -233,6 +238,8 @@ export class ObjectViewer {
 
     this.resizing?.remove();
     this.resizing = null;
+    this.drawing?.remove();
+    this.drawing = null;
     this.removeModel();
 
     for (const light of this.lights) light.dispose();
@@ -327,7 +334,9 @@ export class ObjectViewer {
   private spawnCurrentModel(): void {
     this.removeModel();
     this.container = new TransformNode('objectViewerContainer', this.scene);
-    OBJECT_REGISTRY[this.currentIndex].create(this.scene, this.container);
+    this.animate = OBJECT_REGISTRY[this.currentIndex].create(this.container) ?? undefined;
+    this.shownSince = performance.now();
+    this.animate?.(0);
     for (const mesh of this.container.getChildMeshes()) mesh.layerMask = VIEWER_LAYER;
     const { min, max } = this.container.getHierarchyBoundingVectors();
     const middle = Vector3.Center(min, max);
@@ -337,6 +346,7 @@ export class ObjectViewer {
 
   /** With its materials and textures. Those that ModelLibrary shares survive it */
   private removeModel(): void {
+    this.animate = undefined;
     this.container?.dispose(false, true);
     this.container = null;
   }

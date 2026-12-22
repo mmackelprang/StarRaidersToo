@@ -43,11 +43,11 @@ describe.each([
 
   it('is gone with it, and leaves nothing behind', () => {
     const { scene, torpedo } = setUp(type);
-    const others = scene.materials.filter(({ name }) => name === 'default material').length; // Babylon.js keeps it
+    const shared = scene.materials.length; // For all torpedoes, they stay with the scene
     torpedo.update();
     torpedo.dispose();
     expect(scene.particleSystems).toEqual([]);
-    expect([scene.meshes.length, scene.transformNodes.length, scene.materials.length]).toEqual([0, 0, others]);
+    expect([scene.meshes.length, scene.transformNodes.length, scene.materials.length]).toEqual([0, 0, shared]);
   });
 });
 
