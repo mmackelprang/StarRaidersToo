@@ -192,3 +192,21 @@ describe('placeAsSeen', () => {
     expectClose(seenAt(enemy), new Vector3(3, -4, -30));
   });
 });
+
+it.each([[0.7, 0], [-1.2, 0.5], [2.5, 2]])('a new station is upright after a turn by %d and %d, and turns slowly around itself', (pitch, yaw) => {
+  const { combat, sector, ship } = createCombat(createTestScene());
+  sector.applyJoystickInput(pitch, yaw);
+  combat.spawnStation();
+  const station = combat.activeStation!;
+  const axis = (local: Vector3) => {
+    sector.node.computeWorldMatrix(true);
+    station.computeWorldMatrix(true);
+    return station.getDirection(local);
+  };
+  expectClose(axis(Vector3.Up()), Vector3.Up());
+  const front = axis(Vector3.Forward());
+  // A quarter of a turn in a quarter of 90 seconds
+  for (let i = 0; i < (90 * 60) / 4; i++) combat.update(ship, 1, 1 / 60);
+  expectClose(axis(Vector3.Up()), Vector3.Up());
+  expect(Vector3.Dot(front, axis(Vector3.Forward()))).toBeCloseTo(0, 4);
+});

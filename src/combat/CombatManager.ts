@@ -112,11 +112,12 @@ export class CombatManager {
     }
   }
 
-  /** Spawn a starbase straight ahead of the player */
+  /** Spawn a starbase straight ahead of the player, upright however the ship pitched before */
   spawnStation(): void {
     this.station = new ZylonStation(this.scene);
     this.station.parent = this.sector.node;
     this.station.position = this.sector.toLocal(this.station.position);
+    this.station.rotationQuaternion = this.sector.upright();
   }
 
   /**

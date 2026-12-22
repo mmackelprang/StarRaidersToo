@@ -182,6 +182,7 @@ describe('Timers of a sector', () => {
   it.each([
     ['during a warp', 3],
     ['right after the arrival', 6.5],
+    ['while "Standby for repairs" is typed', 9.5],
     ['during a repair', 11],
   ])('a new game %s hears nothing from the old one', async (_, seconds) => {
     const old = await start({ 66: 'starbase' });
@@ -194,6 +195,130 @@ describe('Timers of a sector', () => {
     expect(next.state()).toMatchObject({ sector: 64, target: 68, station: null, warping: false });
     expect(next.sounds()).toEqual([]);
     expect(vi.getTimerCount()).toBeLessThanOrEqual(1); // The next frame
+  });
+});
+
+describe('The repair at a starbase', () => {
+  const MESSAGES = ['Standby for repairs', 'Repairs completed', 'Repairs aborted'];
+  /** What the player notices of it now */
+  const seen = (running: RunningGame) => ({
+    messages: MESSAGES.filter((text) => running.shows(text)),
+    beam: running.state().repairBeam,
+    typing: FakeAudioContext.looping.has('wopr'),
+  });
+  const NOTHING = { messages: [], beam: false, typing: false };
+
+  /** Some seconds after the starbase appeared */
+  async function arrive(seconds: number, others: Parameters<typeof start>[0] = {}): Promise<RunningGame> {
+    const running = await start({ 66: 'starbase', ...others });
+    warpTo(running, 66);
+    await running.play(7 + seconds);
+    expect(running.state().station).not.toBeNull();
+    running.uat.setShip({ energyStore: 500 });
+    return running;
+  }
+
+  it('types its messages with a rattle, and shows the beam', async () => {
+    const running = await arrive(1.8);
+    expect(seen(running)).toEqual(NOTHING);
+    await running.play(0.7);
+    expect(seen(running)).toEqual({ messages: [], beam: false, typing: true });
+    expect(running.shows('Stan')).toBe(true);
+    await running.play(2);
+    expect(seen(running)).toEqual({ messages: ['Standby for repairs'], beam: true, typing: false });
+    await running.play(3.8);
+    expect(running.sounds()).toEqual(expect.arrayContaining(['refuelComplete', 'wopr']));
+    await running.play(1.7);
+    expect(seen(running)).toEqual({ messages: ['Repairs completed'], beam: true, typing: false });
+    await running.play(2.2);
+    expect(seen(running)).toEqual(NOTHING);
+    expect(vi.getTimerCount()).toBeLessThanOrEqual(1); // The next frame
+  });
+
+  it('stands still during a pause, letters too, and goes on afterwards', async () => {
+    const running = await arrive(2.5);
+    running.press('KeyP');
+    await running.play(20);
+    expect(running.shows('Stan')).toBe(true);
+    expect(seen(running)).toEqual({ messages: [], beam: false, typing: true });
+    expect(running.state().energy).toBe(500);
+    running.press('KeyP');
+    await running.play(2);
+    expect(seen(running)).toEqual({ messages: ['Standby for repairs'], beam: true, typing: false });
+  });
+
+  it.each([2.5, 5, 8.5, 10])('is gone at once with a warp after %d seconds, and stays away', async (seconds) => {
+    const running = await arrive(seconds);
+    running.sounds();
+    warpTo(running, 67);
+    expect(seen(running)).toEqual(NOTHING);
+    for (let i = 0; i < 28; i++) {
+      await running.play(0.5);
+      expect(seen(running)).toEqual(NOTHING);
+    }
+    expect(running.sounds()).not.toContain('wopr');
+  });
+
+  it.each([2.5, 5])('is gone at once when the ship dies after %d seconds', async (seconds) => {
+    const running = await arrive(seconds);
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.1);
+    expect(running.end()).not.toBeNull();
+    expect(seen(running)).toEqual(NOTHING);
+    running.sounds();
+    await running.play(15);
+    expect(seen(running)).toEqual(NOTHING);
+    expect(running.sounds()).toEqual([]);
+  });
+
+  it('goes on when the ship turns away', async () => {
+    const running = await arrive(4);
+    window.dispatchEvent(fakeEvent('keydown', { code: 'ArrowRight' }));
+    await running.play(3);
+    window.dispatchEvent(fakeEvent('keyup', { code: 'ArrowRight' }));
+    expect(running.state().station![2]).toBeGreaterThan(-45);
+    expect(seen(running).beam).toBe(true);
+    await running.play(1.5);
+    expect(running.state().energy).toBeGreaterThan(9990);
+  });
+
+  const shoot = async (running: RunningGame) => {
+    running.sounds();
+    running.press('Space');
+    await running.play(0.7);
+    expect(running.state().station).toBeNull();
+  };
+
+  it('is aborted when the player shoots the starbase', async () => {
+    const running = await arrive(4);
+    await shoot(running);
+    expect(running.sounds()).toEqual(expect.arrayContaining(['alert', 'wopr']));
+    expect(seen(running)).toEqual({ messages: [], beam: false, typing: true });
+    await running.play(2);
+    expect(seen(running)).toEqual({ messages: ['Repairs aborted'], beam: false, typing: false });
+    await running.play(3);
+    expect(seen(running)).toEqual(NOTHING);
+    await running.play(10);
+    expect(running.state().energy).toBeLessThan(600);
+    expect(running.sounds()).not.toContain('refuelComplete');
+  });
+
+  it('is not aborted after it is done', async () => {
+    const running = await arrive(9);
+    await shoot(running);
+    expect(running.sounds()).not.toContain('alert');
+    await running.play(3);
+    expect(seen(running)).toEqual(NOTHING);
+  });
+
+  it('says nothing more when the last starbase is shot, because that ends the game', async () => {
+    const running = await arrive(4, { 0: 'empty', 40: 'empty', 90: 'empty', 127: 'empty' });
+    running.press('Space');
+    await running.play(1);
+    expect(running.end()).not.toBeNull();
+    expect(seen(running)).toEqual(NOTHING);
+    await running.play(5);
+    expect(seen(running)).toEqual(NOTHING);
   });
 });
 

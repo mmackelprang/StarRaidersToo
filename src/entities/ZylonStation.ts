@@ -2,9 +2,8 @@
  * Zylon space station — provides repair services.
  * Ported from ZylonGameViewController starbase logic.
  *
- * The station rotates slowly (360 degrees per 90 seconds)
- * and initiates a repair beam after 3.25 seconds, completing
- * full repair at 8 seconds.
+ * The station rotates slowly (360 degrees per 90 seconds).
+ * EntitySpawner runs the repair.
  */
 
 import { Scene } from '@babylonjs/core/scene';
@@ -25,8 +24,8 @@ export class ZylonStation extends SectorObject {
     this.position = new Vector3(0, 0, -50);
   }
 
-  /** Per-frame update — rotate the station slowly */
+  /** Per-frame update — rotate the station slowly around its own axis */
   update(deltaSeconds: number): void {
-    this.rotation.y += ZylonStation.ROTATION_SPEED * deltaSeconds;
+    this.rotate(Vector3.UpReadOnly, ZylonStation.ROTATION_SPEED * deltaSeconds);
   }
 }

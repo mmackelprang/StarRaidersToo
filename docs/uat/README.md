@@ -111,9 +111,10 @@ goes on behind the map: shields still work there, but not fire, speed, view and 
 **Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Then the voice names the sector as the HUD does:
 "entering sector, gamma, zero, two" (`enterSector()`).
 
-**Starbase.** Straight ahead, speed 0. "Standby for repairs" after 2 seconds, a beam after 3.25, and after 8 "Repairs completed" with
-full energy and shields (`populateSector()`). Leaving early or shooting the station means no repair. Shooting it also loses
-it for good, and the voice calls it a bad idea.
+**Starbase.** Straight ahead and upright, speed 0. "Standby for repairs" after 2 seconds, typed with a rattle, a beam in red and blue after
+3.25, and after 8 "Repairs completed" with full energy and shields. After 12 message and beam are gone (`populateSector()`).
+Turning away changes nothing. Warping away ends it without a repair. So does shooting the station: "Repairs aborted" with an
+`alert`. That also loses the station for good, and the voice calls it a bad idea.
 
 **Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
 on the screen, yellow if not (`Scanner.swift`).

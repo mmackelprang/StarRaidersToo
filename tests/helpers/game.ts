@@ -49,6 +49,7 @@ export function stubPage(): EventTarget {
   const window = stubBrowser();
   FakeAudioContext.all = [];
   FakeAudioContext.started = [];
+  FakeAudioContext.looping.clear();
   vi.stubGlobal('AudioContext', FakeAudioContext);
   vi.stubGlobal('navigator', { getGamepads: () => [] });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });

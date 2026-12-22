@@ -10,9 +10,11 @@ export async function run(game) {
   await game.sounds();
   await game.press('Space');
   let state = await game.until(s => !s.station, 60);
+  game.expect('the repair is aborted with a sound', (await game.sounds()).includes('alert'), 'no alert');
   game.expect('shooting the starbase destroys it', state && state.galaxy[65].type === 'empty', await game.state());
   game.expect('the game goes on while another is left', state && !state.gameOver, state?.gameOver);
-  await game.wait(2);
+  state = await game.wait(2);
+  game.expect('and the message says so', await game.shows('Repairs aborted') && !state.repairBeam, await game.text());
   game.expect('the computer calls it a bad idea', (await game.sounds()).includes('badIdea'), 'no badIdea');
   state = await game.wait(8);
   game.expect('a destroyed starbase repairs nothing', state.energy < 600, state.energy);

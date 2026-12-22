@@ -38,6 +38,9 @@ export class StarfieldManager {
     bgMaterial.disableLighting = true;
     bgMaterial.alpha = 0.6;
     this.backgroundSphere.material = bgMaterial;
+    // Drawn before everything else that is transparent. By its centre, which is the player, it would come last and
+    // darken the light of beams behind it
+    this.backgroundSphere.alphaIndex = 0;
     this.backgroundSphere.parent = sector.node;
 
     // Create 100 individual star sprites

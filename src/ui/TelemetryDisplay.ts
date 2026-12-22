@@ -12,7 +12,24 @@ export const GAME_OVER_CHAR_SPEED = 0.05;
 export const DEFAULT_CHAR_SPEED = 0.097;
 export const CURSOR_BLINK_SPEED = 0.12;
 
+/** Where the text appears: in the middle of the screen, or as a line of the ship's computer below the view */
+type Place = 'middle' | 'lowerThird';
+
+const PLACES: Record<Place, { container: string; text: string }> = {
+  middle: {
+    container: 'top:0;left:0;width:100%;height:100%;align-items:center;justify-content:center;z-index:80;',
+    text: 'font-size:1.2vw;max-width:80%;',
+  },
+  // Left-aligned, so that the text does not move while it is typed, and beside the joystick. Under the map and the help
+  lowerThird: {
+    container: 'top:67%;left:max(190px,20%);right:5%;align-items:flex-start;justify-content:flex-start;z-index:21;',
+    text: 'font-size:16px;margin:0;',
+  },
+};
+
 export class TelemetryDisplay {
+  /** Letters and cursor stand still */
+  paused = false;
   private container: HTMLElement;
   private textElement: HTMLPreElement;
   private charTimer: ReturnType<typeof setInterval> | null = null;
@@ -23,44 +40,26 @@ export class TelemetryDisplay {
   private _isWriting = false;
   private onComplete: (() => void) | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, place: Place = 'middle') {
     this.container = document.createElement('div');
     this.container.style.cssText =
-      'position:absolute;top:0;left:0;width:100%;height:100%;' +
-      'display:flex;align-items:center;justify-content:center;' +
-      'pointer-events:none;z-index:80;';
+      `position:absolute;display:flex;pointer-events:none;${PLACES[place].container}`;
 
     this.textElement = document.createElement('pre');
     this.textElement.style.cssText =
-      'color:#0f0;font-family:"Courier New",monospace;font-size:1.2vw;' +
-      'white-space:pre-wrap;max-width:80%;text-align:left;line-height:1.5;' +
-      'text-shadow:0 0 4px #0f0;';
+      'color:#0f0;font-family:"Courier New",monospace;' +
+      'white-space:pre-wrap;text-align:left;line-height:1.5;' +
+      `text-shadow:0 0 4px #0f0;${PLACES[place].text}`;
 
     this.container.appendChild(this.textElement);
     parent.appendChild(this.container);
     this.container.style.display = 'none';
   }
 
-  /** Write a message character by character */
-  writeMessage(
-    message: string,
-    speed = DEFAULT_CHAR_SPEED,
-    onComplete?: () => void,
-  ): void {
-    this.stopTimers();
-    this.currentMessage = message;
-    this.currentIndex = 0;
-    this._isWriting = true;
-    this.onComplete = onComplete ?? null;
-
-    this.charTimer = setInterval(() => {
-      if (this.currentIndex < this.currentMessage.length) {
-        this.textElement.textContent += this.currentMessage[this.currentIndex];
-        this.currentIndex++;
-      } else {
-        this.finishWriting();
-      }
-    }, speed * 1000);
+  /** Write a message character by character, in place of what is there */
+  writeMessage(message: string, speed?: number, onComplete?: () => void): void {
+    this.clear();
+    this.appendMessage(message, speed, onComplete);
   }
 
   /** Append text to existing content, then write character by character */
@@ -76,6 +75,7 @@ export class TelemetryDisplay {
     this.onComplete = onComplete ?? null;
 
     this.charTimer = setInterval(() => {
+      if (this.paused) return;
       if (this.currentIndex < this.currentMessage.length) {
         this.textElement.textContent += this.currentMessage[this.currentIndex];
         this.currentIndex++;
@@ -94,6 +94,7 @@ export class TelemetryDisplay {
 
     // Start cursor blink
     this.blinkTimer = setInterval(() => {
+      if (this.paused) return;
       if (this.cursorVisible) {
         const text = this.textElement.textContent ?? '';
         if (text.endsWith('_')) {

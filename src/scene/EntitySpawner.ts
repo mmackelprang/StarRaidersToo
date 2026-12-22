@@ -13,10 +13,27 @@ import { ZylonShip } from '@/entities/ZylonShip';
 import { SectorGridType } from '@/core/types';
 import { GameClock } from '@/core/GameClock';
 
+/** What the player sees and hears of a repair */
+interface RepairEvents {
+  /** Type this in the lower third, or show nothing if it is empty */
+  onMessage(text: string): void;
+  onBeam(on: boolean): void;
+  onRepaired(): void;
+}
+
+/** Seconds after the starbase appears. iOS: populateSector() */
+const STANDBY = 2;
+const BEAM = 3.25;
+const REPAIRED = 8;
+/** The last message stays so long */
+const READING = 4;
+
 export class EntitySpawner {
   private combatManager: CombatManager;
+  /** From the arrival at a starbase until the ship is repaired */
+  private repairing = false;
 
-  constructor(combatManager: CombatManager, private readonly clock: GameClock) {
+  constructor(combatManager: CombatManager, private readonly clock: GameClock, private readonly events: RepairEvents) {
     this.combatManager = combatManager;
   }
 
@@ -24,11 +41,7 @@ export class EntitySpawner {
    * Populate the current sector based on galaxy model data.
    * Sets ship speed and spawns appropriate entities.
    */
-  populateSector(
-    ship: ZylonShip,
-    galaxy: GalaxyMapModel,
-    onRepairComplete?: () => void,
-  ): void {
+  populateSector(ship: ZylonShip, galaxy: GalaxyMapModel): void {
     const sectorIndex = ship.currentSectorNumber;
     if (sectorIndex < 0 || sectorIndex >= galaxy.map.length) return;
 
@@ -39,7 +52,7 @@ export class EntitySpawner {
 
     switch (sector.sectorType) {
       case SectorGridType.Starbase:
-        this.spawnStarbaseSector(ship, onRepairComplete);
+        this.spawnStarbaseSector(ship);
         break;
       case SectorGridType.Enemy:
       case SectorGridType.Enemy2:
@@ -53,15 +66,45 @@ export class EntitySpawner {
     }
   }
 
-  private spawnStarbaseSector(ship: ZylonShip, onRepairComplete?: () => void): void {
+  /** The ship warps away, or the game ends: nothing that was planned here happens any more */
+  leaveSector(): void {
+    this.clock.cancelSector();
+    this.repairing = false;
+    this.events.onMessage('');
+    this.events.onBeam(false);
+  }
+
+  /**
+   * The starbase is gone. Returns whether that aborted a repair. iOS says so only when the repair
+   * should have ended, and repairs the ship all the same.
+   */
+  loseStation(): boolean {
+    const aborted = this.repairing;
+    this.leaveSector();
+    if (aborted) this.showLast('Repairs aborted');
+    return aborted;
+  }
+
+  private spawnStarbaseSector(ship: ZylonShip): void {
     ship.currentSpeed = 0;
     this.combatManager.spawnStation();
 
-    // Repair sequence: 2s message, 3.25s beam start, 8s repair complete.
-    // Whoever leaves or shoots the starbase calls cancelSector(), so nothing is repaired from a distance
-    this.clock.after(8, () => {
+    this.repairing = true;
+    this.clock.after(STANDBY, () => this.events.onMessage('Standby for repairs'), 'sector');
+    this.clock.after(BEAM, () => this.events.onBeam(true), 'sector');
+    this.clock.after(REPAIRED, () => {
+      this.repairing = false;
       ship.repair();
-      onRepairComplete?.();
+      this.events.onRepaired();
+      this.showLast('Repairs completed');
+    }, 'sector');
+  }
+
+  private showLast(message: string): void {
+    this.events.onMessage(message);
+    this.clock.after(READING, () => {
+      this.events.onMessage('');
+      this.events.onBeam(false);
     }, 'sector');
   }
 

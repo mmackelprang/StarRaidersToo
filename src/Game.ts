@@ -23,6 +23,7 @@ import { AlertSystem } from '@/ui/AlertSystem';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { CombatManager } from '@/combat/CombatManager';
 import { EntitySpawner } from '@/scene/EntitySpawner';
+import { RepairBeam } from '@/scene/RepairBeam';
 import { Difficulty, difficultyScalar, ViewMode } from '@/core/types';
 import { GameStateManager } from '@/core/GameStateManager';
 import { END_GAME_CAUSES } from '@/core/RankCalculator';
@@ -43,6 +44,7 @@ import { SectorGridType } from '@/core/types';
 import { radiansToDegrees, randIntRange } from '@/utils/MathUtils';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { PauseOverlay } from '@/ui/PauseOverlay';
+import { MessageDisplay } from '@/ui/MessageDisplay';
 import { GameClock } from '@/core/GameClock';
 
 /** iOS: gridWarp(). The sector fills some time after the arrival */
@@ -68,6 +70,7 @@ export class Game {
   private galaxyModel!: GalaxyMapModel;
   private combatManager!: CombatManager;
   private entitySpawner!: EntitySpawner;
+  private repairBeam: RepairBeam | null = null;
   private stateManager: GameStateManager;
   private audioManager!: AudioManager;
   private engineSound!: EngineSound;
@@ -81,6 +84,7 @@ export class Game {
   private troopMovement!: TroopMovementManager;
   private objectViewer!: ObjectViewer;
   private pauseOverlay!: PauseOverlay;
+  private messages!: MessageDisplay;
   private perfMonitor: PerformanceMonitor;
   private clock = new GameClock();
 
@@ -178,8 +182,9 @@ export class Game {
       onStationDestroyed: () => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
-        this.clock.cancelSector(); // No repair
-        if (!this.gameOver) this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
+        if (this.gameOver) return;
+        if (this.entitySpawner.loseStation()) this.soundEffects.alert();
+        this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
       onPlayerShieldHit: () => {
         this.hud.shieldFlash();
@@ -194,7 +199,18 @@ export class Game {
       },
     });
 
-    this.entitySpawner = new EntitySpawner(this.combatManager, this.clock);
+    this.entitySpawner = new EntitySpawner(this.combatManager, this.clock, {
+      onMessage: (text) => this.messages.show(text),
+      onBeam: (on) => {
+        this.repairBeam?.dispose();
+        const station = on && this.combatManager.activeStation;
+        this.repairBeam = station ? new RepairBeam(scene, station) : null;
+      },
+      onRepaired: () => {
+        this.alertSystem.deactivateAlert();
+        this.soundEffects.refuelComplete();
+      },
+    });
 
     // Troop movement manager
     this.troopMovement = new TroopMovementManager(difficultyScalar(this.difficulty));
@@ -259,6 +275,7 @@ export class Game {
     this.alertSystem = new AlertSystem(parent, this.audioManager);
     this.helpOverlay = new HelpOverlay(parent);
     this.pauseOverlay = new PauseOverlay(parent);
+    this.messages = new MessageDisplay(parent, this.audioManager);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
       onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
@@ -326,6 +343,7 @@ export class Game {
   private applyPause(): void {
     this.clock.paused = this.paused;
     this.audioManager.paused = this.paused;
+    this.messages.paused = this.paused;
     this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
   }
 
@@ -356,7 +374,7 @@ export class Game {
    * Ported from ZylonGameViewController.gridWarp() lines 482-522.
    */
   private startWarp(): void {
-    this.clock.cancelSector();
+    this.entitySpawner.leaveSector();
     const speedBeforeWarp = this.ship.currentSpeed;
     const targetAtWarp = this.ship.targetSectorNumber;
 
@@ -409,10 +427,7 @@ export class Game {
     this.voiceAnnouncer.announceSector(sector);
 
     this.clock.after(SECONDS_UNTIL_POPULATED, () => {
-      this.entitySpawner.populateSector(this.ship, this.galaxyModel, () => {
-        this.alertSystem.deactivateAlert();
-        this.soundEffects.refuelComplete();
-      });
+      this.entitySpawner.populateSector(this.ship, this.galaxyModel);
     }, 'sector');
   }
 
@@ -458,6 +473,7 @@ export class Game {
 
       // Phase 4: Combat update
       this.combatManager.update(this.ship, difficultyScalar(this.difficulty), GameClock.STEP);
+      this.repairBeam?.update(GameClock.STEP);
     }
     this.ship.updateShipSystems(difficultyScalar(this.difficulty));
     this.alertSystem.update();
@@ -530,7 +546,7 @@ export class Game {
   private endGame(cause: string): void {
     if (this.gameOver) return;
     this.gameOver = true;
-    this.clock.cancelSector();
+    this.entitySpawner.leaveSector();
     this.alertSystem.deactivateAlert();
     this.soundEffects.deathExplosion();
     this.engineSound.stop();
@@ -567,6 +583,8 @@ export class Game {
     this.alertSystem.dispose();
     this.helpOverlay.dispose();
     this.pauseOverlay.dispose();
+    this.messages.dispose();
+    this.repairBeam?.dispose();
     this.galacticMapOverlay.dispose();
     this.galacticMap3D.dispose();
     this.postProcessing.dispose();

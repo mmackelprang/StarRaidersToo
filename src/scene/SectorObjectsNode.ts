@@ -46,6 +46,11 @@ export class SectorObjectsNode {
     return Vector3.TransformCoordinates(world, Matrix.Invert(this.node.computeWorldMatrix(true)));
   }
 
+  /** The rotation in the sector of something that the player sees upright */
+  upright(): Quaternion {
+    return Quaternion.Inverse(this.node.rotationQuaternion ?? Quaternion.Identity());
+  }
+
   /**
    * Rotate around an axis by a given angle (radians).
    * This matches the SceneKit rotate() pattern:

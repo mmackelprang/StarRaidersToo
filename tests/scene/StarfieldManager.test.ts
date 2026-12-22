@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Constants } from '@/core/Constants';
 import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { StarfieldManager } from '@/scene/StarfieldManager';
@@ -53,4 +54,11 @@ describe.each([
       expect(z).toBeLessThanOrEqual(-399.99);
     }
   });
+});
+
+it('the background is drawn before everything transparent in front of it', () => {
+  const scene = createTestScene();
+  new StarfieldManager(scene, new SectorObjectsNode(scene));
+  const { alphaIndex } = scene.getMeshByName('BGStars')!;
+  expect(alphaIndex).toBeLessThan(new Mesh('beam', scene).alphaIndex);
 });

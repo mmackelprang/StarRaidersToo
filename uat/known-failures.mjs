@@ -20,11 +20,6 @@ export const KNOWN_FAILURES = {
   torpedoes: {
     'it leaves a glowing trail': 'Task 8: trails exist, but nothing uses them',
   },
-  starbase: {
-    '"Standby for repairs" is shown': 'Task 7: no messages at the starbase',
-    'the repair beam is seen': 'Task 7: no repair beam',
-    '"Repairs completed" is shown': 'Task 7: no messages at the starbase',
-  },
   tactical: {
     'the scanner shows the enemy': 'Task 9: updateTargets() is never called',
     'phi follows a turn': 'Task 9: reads a rotation that is not in use',

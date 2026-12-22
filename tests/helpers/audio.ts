@@ -8,6 +8,8 @@ interface FakeGain { gain: { value: number } }
 export class FakeAudioContext {
   static all: FakeAudioContext[] = [];
   static started: string[] = [];
+  /** Sounds that go round until somebody stops them */
+  static looping = new Set<string>();
   private static gains = new Map<string, FakeGain>();
 
   state = 'running';
@@ -35,13 +37,15 @@ export class FakeAudioContext {
     return {
       buffer: null as FakeBuffer | null,
       gain: null as FakeGain | null,
+      loop: false,
       connect(gain: FakeGain) { this.gain = gain; },
       disconnect() {},
       start() {
         FakeAudioContext.started.push(this.buffer!.name);
+        if (this.loop) FakeAudioContext.looping.add(this.buffer!.name);
         if (this.gain) FakeAudioContext.gains.set(this.buffer!.name, this.gain);
       },
-      stop() {},
+      stop() { FakeAudioContext.looping.delete(this.buffer!.name); },
     };
   }
   createOscillator() {
