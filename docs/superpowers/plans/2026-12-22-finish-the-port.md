@@ -45,7 +45,7 @@ Defaults this plan uses unless the owner says otherwise.
 
 - iOS values, exactly: torpedo speed 95/60 per frame, lifespan 140 frames, hit cost `5 * difficulty`, energy 10000, warp 6 s, enemies 1 s later, station at `(0, 0, -50)`, repair at 8 s.
 - Player's view: x right, y up, **-z ahead**. Never compare a local position with a world position.
-- Game logic uses `GameClock` (Task 6), never `setTimeout`, `Date.now()` or `performance.now()`.
+- Game logic uses `GameClock` (from Task 6 on), never `setTimeout`, `Date.now()` or `performance.now()`. Pure decoration (flashes, typed letters, menu fades) may use browser timers, cleared in `dispose()`.
 - The game loads nothing from other servers.
 - No new runtime dependencies.
 - A fix removes its entries from `uat/known-failures.mjs` in the same commit. Nothing else may be added there without a reason that names a task.
@@ -161,7 +161,7 @@ Turning on `scene.useRightHandedSystem` was tried on this branch: all four steer
 - Test: `tests/input/GamepadController.test.ts`, `tests/input/Commands.test.ts`
 
 **Interfaces:**
-- Produces: `class Commands` with `fire()`, `toggleShields()`, `toggleView()`, `toggleMap()`, `toggleTactical()`, `setSpeed(n: number)`, `changeSpeed(delta: 1 | -1)`, `engageWarp()`, and `get allowed(): { fly: boolean; map: boolean }`. It alone decides what is possible now: `fly` is false during a warp, with the map open, paused or after the end. Keys, gamepad and touch (Task 12) only call it.
+- Produces: `class Commands` with `fire()`, `toggleShields()`, `toggleView()`, `toggleMap()`, `toggleTactical()`, `setSpeed(n: number)`, `changeSpeed(delta: 1 | -1)`, `engageWarp()`, and `get allowed(): { fly: boolean; map: boolean }`. It alone decides what is possible now: `fly` (fire, speed, steering, view) is false during a warp, with the map open, paused or after the end. Shields follow the same rule but **do work with the map open**: the fight goes on behind it, and iOS keeps its command buttons there. Keys, gamepad and touch (Task 12) only call it.
 - `GamepadController.poll()` returns `{ xThrust, yThrust }` with xThrust = pitch and yThrust = yaw, like `InputManager`.
 
 - [ ] **Step 1: Failing tests**
@@ -170,7 +170,7 @@ Turning on `scene.useRightHandedSystem` was tried on this branch: all four steer
   - with the map open `fire()` does nothing, and `toggleMap()` closes it
 - [ ] **Step 2:** Implement `Commands` and use it everywhere. Poll the gamepad in every frame, also with the map open.
 - [ ] **Step 3:** Register every window listener with an `AbortController` signal and abort it in `dispose()`: `Game`, `InputManager`, `createScene` (return a `dispose`), joystick.
-- [ ] **Step 4:** Small ones: Invert Axis also turns keys and gamepad around (D4); the map slider ignores arrow keys, because the game handles them; a warp to the own sector plays `torpedo_fail`; quadrant buttons choose sector 16 of the quadrant (index 15, 47, 79, 111), which is what the player sees as the middle on iOS; F10 closes the viewer; help says "W / ↑ Look up", "S / ↓ Look down" and lists P.
+- [ ] **Step 4:** Small ones: Invert Axis also turns keys and gamepad around (D4); the map slider ignores arrow keys, because the game handles them; a warp to the own sector plays `torpedo_fail`; quadrant buttons choose index 16, 48, 80 and 112, as `alpha()` to `delta()` on iOS; F10 closes the viewer; help says "W / ↑ Look up", "S / ↓ Look down" and lists P.
 - [ ] **Step 5:** Remove the `Task 5` entries, run everything, commit `fix: one set of commands for all input devices`.
 
 ### Task 6: Time
@@ -204,7 +204,8 @@ class GameClock {
 - [ ] **Step 2:** Run them, expect FAIL, implement. All per-frame game logic moves into `onStep`; drawing stays once per frame.
 - [ ] **Step 3:** Replace `setTimeout` in warp, arrival, repair and "bad idea" by the clock. Call `cancelSector()` when a warp starts, when the station dies and at the end of the game.
 - [ ] **Step 4:** P pauses and shows PAUSED; only P and H work then. `visibilitychange` to hidden pauses. Suspend the sound context while paused. Add to the `pause` journey: "a hidden tab pauses the game", by dispatching the event with `document.hidden` overridden.
-- [ ] **Step 5:** Remove the `Task 6` entries, run everything, commit `fix: same speed on every screen, and a pause`.
+- [ ] **Step 5:** The suite's frames last 16 ms and a game step 16.67 ms, so `step(n)` would play too few steps. Count steps in the game, expose the count through `uatHook`, and let `Game.step(n)` in `uat/driver.mjs` run until n steps were played. Do not loosen any check for it.
+- [ ] **Step 6:** Remove the `Task 6` entries, run everything, commit `fix: same speed on every screen, and a pause`.
 
 ### Task 7: Starbase
 
@@ -252,7 +253,7 @@ class GameClock {
   - a turn of 0.24 gives phi 13.75 or 346.25 and theta 0; a pitch the reverse. iOS computes phi from the wrong variable (`roty = abs(rotx…)`); do not copy that
   - enemy at view `(20, 0, -45)`: target `worldX` 20, `worldZ` -45, visible; at `(0, 0, 45)`: not visible
 - [ ] **Step 2:** Implement. **Ahead is up on the scanner**: a target at z -45 is drawn above the centre.
-- [ ] **Step 3:** Remove the `Task 9` entries, run everything, commit `feat: a scanner that shows the enemy`.
+- [ ] **Step 3:** The `tactical` journey must accept 346.25 as well as 13.75, since headings run from 0 to 360. Remove the `Task 9` entries, run everything, commit `feat: a scanner that shows the enemy`.
 
 ### Task 10: Sound
 
@@ -317,9 +318,9 @@ The files are right since `tools/port_audio.py`; this task plays them as iOS doe
 
 - [ ] **Step 1:** Run `npm run uat`, `-- --seed 42` and `-- --seed 99`. Expected: exit 0, no known failures.
 - [ ] **Step 2:** Have a tester agent play missions 1 to 9 of `docs/uat/README.md` section 5 against `npx vite preview` for what needs no `__uat`, else the dev server. Each confirmed bug becomes a failing check, then a fix.
-- [ ] **Step 3:** Try it on a real phone and with a real gamepad. The suite only simulates both.
+- [ ] **Step 3 (owner):** Try it on a real phone and with a real gamepad. The suite only simulates both.
 - [ ] **Step 4:** Update the README's controls and difficulty order, and move D8 and D9 to `archive/FUTURE_WORK.md` with their open questions.
-- [ ] **Step 5:** `gate full`, push, pull request, `gate publish`.
+- [ ] **Step 5:** `gate full`. Pushing and the pull request wait for the owner's approval, because the repository is public.
 
 ## Order
 
