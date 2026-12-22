@@ -6,6 +6,7 @@
  * or the suite would test the hook instead of the game.
  */
 
+import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Game } from '@/Game';
@@ -121,6 +122,11 @@ export function installUatHook(sources: UatSources) {
           type: s.sectorType, ships: s.numberOfSectorObjects, enemyTypes: s.enemyTypes && [...s.enemyTypes],
         })),
       };
+    },
+
+    /** Engines of Babylon.js that have not ended. One for each game */
+    engines(): number {
+      return EngineStore.Instances.length;
     },
 
     /** Steps of 1/60 s played so far, or null while none are played: without a game, or paused */

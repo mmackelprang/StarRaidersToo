@@ -4,6 +4,8 @@ import { SCOUT, FIGHTER, DESTROYER, QUIET_GALAXY } from '../driver.mjs';
 export const name = 'models';
 
 const SHIPS = ['scout', 'fighter', 'destroyer'];
+/** Width divided by height, seen from ahead. The Fighter lies between two wide wings, and the Destroyer stands */
+const PROPORTIONS = { scout: r => r > 0.8 && r < 1.2, fighter: r => r > 1.4, destroyer: r => r < 0.7 };
 const GALAXY = { ...QUIET_GALAXY, 65: [SCOUT, FIGHTER, DESTROYER], 66: 'starbase' };
 const MIDDLE = { x: 480, y: 270 };
 /** Where a ship at this distance ahead can be: around the crosshairs, without HUD and texts */
@@ -45,6 +47,8 @@ export async function run(game) {
     const far = await silhouette(game);
     await game.screenshot(ship);
     game.expect(`the ${ship} is in the middle of the crosshairs`, far.pixels > 200 && far.offCentre.every(d => Math.abs(d) < 8), far);
+    const [width, height] = far.size;
+    game.expect(`the ${ship} has its own outline`, PROPORTIONS[ship](width / height), far.size);
     await show(i, NEAR);
     await game.screenshot(`${ship}-near`);
     const near = await silhouette(game);
@@ -62,12 +66,6 @@ export async function run(game) {
   state = await game.warpTo(66);
   await game.screenshot('station');
   game.expect('the station has the shape of iOS', state.stationDetailed, state.stationDetailed);
-  await game.press('F10');
-  for (const object of [...SHIPS, 'station']) {
-    await game.screenshot(`viewer-${object}`);
-    await game.press('n');
-  }
-  await game.press('Escape');
 
   // Without the files, on the next visit
   let refused = 0;

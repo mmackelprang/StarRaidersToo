@@ -35,6 +35,8 @@ export class Game {
   pageErrors = [];
   /** Addresses outside the test server that the page asked for */
   outsideRequests = [];
+  /** Taps that the browser lost, see tap() */
+  repeatedTaps = 0;
   /** Milliseconds played since the journey began. The runner uses it to notice a hang */
   played = 0;
 
@@ -171,7 +173,10 @@ export class Game {
   async tap(what) {
     const element = what instanceof RegExp ? this.page.getByRole('button', { name: what }) : what;
     await element.waitFor({ timeout: 10_000 });
-    if (!await this.#tapOnce(element)) await this.#tapOnce(element);
+    if (!await this.#tapOnce(element)) {
+      this.repeatedTaps += 1; // For the report. Many of them would mean that the game loses taps, not the browser
+      await this.#tapOnce(element);
+    }
     return this.state();
   }
 

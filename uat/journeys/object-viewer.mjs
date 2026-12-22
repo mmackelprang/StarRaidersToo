@@ -1,25 +1,41 @@
 /** The F10 viewer, which iOS does not have */
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
+import { SIZES, useScreen } from '../lib/layout.mjs';
 
 export const name = 'object-viewer';
+export const slow = 1;
 
 const isDome = (r, g, b) => b > 120 && b > 1.5 * r;
 /** What tells the pixels of each object from the black of space and the green of texts and crosshairs */
 const OBJECTS = [
   { name: 'Humon Scout', look: 'steel', is: (r, g, b) => r > 60 && b > 1.05 * r && b < 1.5 * r },
   { name: 'Humon Fighter', look: 'bronze', is: (r, g, b) => r > 60 && r > 1.1 * g && g > 1.1 * b },
-  { name: 'Humon Destroyer', look: 'bronze', is: (r, g, b) => r > 60 && r > 1.1 * g && g > 1.1 * b },
+  { name: 'Humon Destroyer', look: 'bronze and upright', is: (r, g, b) => r > 60 && r > 1.1 * g && g > 1.1 * b },
   { name: 'Zylon Station', look: 'blue on its domes', is: isDome },
   { name: 'Zylon Torpedo', look: 'cyan', is: (r, g, b) => r < 100 && g > 150 && b > 200 },
   { name: 'Humon Torpedo', look: 'orange-red', is: (r, g, b) => r > 200 && g < 130 && b < 80 },
 ];
+/** Width divided by height from the side. The Fighter lies, and the Destroyer stands */
+const PROPORTIONS = { 'Humon Fighter': r => r > 1.2, 'Humon Destroyer': r => r < 0.8 };
 /** Around the middle, without the title */
 const MIDDLE = { x: 300, y: 160, width: 360, height: 260 };
 /** Where the torpedo in flight was to be seen, away from every object */
 const ASIDE = { x: 720, y: 160, width: 240, height: 340 };
 const ENOUGH = 2000;
 /** Where the dome of the station that is nearest to the camera is, in front of the big one */
-const NEAR_DOME = { x: 180, y: 300, width: 600, height: 200 };
+const NEAR_DOME = { x: 180, y: 410, width: 600, height: 125 };
+
+/** All that is not black below the title, in a window of this size: { x, y, width, height } */
+async function outline(game, { width, height }) {
+  const title = await titleBox(game);
+  const y = Math.ceil(title.bottom);
+  const lit = (await game.colours({ x: 0, y, width, height: height - y })).flatMap((p, i) => (Math.max(...channels(p)) > 40 ? [i] : []));
+  const [xs, ys] = [lit.map(i => i % width), lit.map(i => Math.floor(i / width))];
+  const [left, top] = [xs, ys].map(all => all.reduce((a, b) => Math.min(a, b), Infinity));
+  const [right, bottom] = [xs, ys].map(all => all.reduce((a, b) => Math.max(a, b), 0));
+  return { x: left, y: y + top, width: right - left, height: bottom - top, room: [width, height - y], titleEnds: y };
+}
+const titleBox = game => game.page.locator('.object-viewer-overlay').evaluate(e => e.getBoundingClientRect().toJSON());
 
 const channels = pixel => [pixel >> 16, (pixel >> 8) & 255, pixel & 255];
 
@@ -42,6 +58,11 @@ export async function run(game) {
     inside.push((await game.colours(ASIDE)).reduce((most, p) => Math.max(most, ...channels(p)), 0));
     colours.push(await game.colour(MIDDLE));
     await game.screenshot(`object-${i + 1}`);
+    if (object.name in PROPORTIONS) {
+      for (let turns = 0; turns < 8; turns++) await game.press('ArrowDown'); // Until the camera is hardly above it
+      const { width, height } = await outline(game, { width: 960, height: 540 });
+      game.expect(`the ${object.name} has its own outline`, PROPORTIONS[object.name](width / height), { width, height });
+    }
     await game.press('n');
   }
   game.expect('N comes back to the first', await game.shows('Humon Scout (1/6)'), await game.text());
@@ -103,4 +124,25 @@ export async function run(game) {
   await game.wait(7.2);
   state = await game.press('F10');
   game.expect('and after the arrival it works again', state.paused && await game.shows('OBJECT VIEWER'), state.paused);
+
+  // On every screen. Without the game's own readouts, which are hidden, so all that is lit is the object
+  const outlines = {};
+  for (const size of SIZES) {
+    await useScreen(game, size);
+    const label = `${size.width}x${size.height}${size.notch ? ' notch' : ''}`;
+    outlines[label] = [];
+    for (let i = 0; i < 4; i++) {
+      await game.press('r');
+      outlines[label].push(await outline(game, size));
+      if (i === 3) await game.screenshot(`station-${label}`);
+      await game.press('n');
+    }
+    await game.press('n');
+    await game.press('n');
+  }
+  const all = Object.values(outlines).flat();
+  game.expect('on every screen each object is below the title, and nothing of it is cut off',
+    all.every(o => o.y > o.titleEnds + 1 && o.x > 0 && o.x + o.width < o.room[0] - 1 && o.y + o.height < o.titleEnds + o.room[1] - 1), outlines);
+  game.expect('and fills more than half of the room there, in one direction',
+    all.every(o => o.width > 0.5 * o.room[0] || o.height > 0.5 * o.room[1]), outlines);
 }

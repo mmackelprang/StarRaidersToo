@@ -1,7 +1,7 @@
 /** What the journeys 'touch-layout' and 'touch-screens' ask of every screen, on a phone and on a tablet */
 
 const NONE = { top: 0, left: 0, right: 0, bottom: 0 };
-const SIZES = [
+export const SIZES = [
   { width: 667, height: 375 },
   { width: 844, height: 390 },
   { width: 1024, height: 768 },
@@ -37,6 +37,12 @@ const measure = (page, parts, exceptions) => page.evaluate(([selectors, ignored]
   }).filter(({ x, y, right, bottom }) => right > x && bottom > y);
 }, [parts, exceptions]);
 
+/** What fades in does so on the clock of the browser, which the stepped clock may have left behind. At first it cannot be seen at all */
+const fadesAreOver = page => page.evaluate(async () => {
+  const fades = document.getAnimations().filter(a => a instanceof CSSTransition && a.transitionProperty === 'opacity');
+  await Promise.all(fades.map(fade => fade.finished.catch(() => {}))); // One that is cancelled is over too
+});
+
 const inHud = name => name.startsWith('HUD');
 const overlap = (a, b) => !(inHud(a.name) && inHud(b.name) && (a.name === 'HUD line' || b.name === 'HUD line'))
   && Math.min(a.right, b.right) - Math.max(a.x, b.x) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.y, b.y) > 0.5;
@@ -69,6 +75,7 @@ export async function useScreen(game, { width, height, notch = NONE }) {
 export async function look(game, what, { parts, expected, smallestFont, fonts = {}, ignored = [], also }) {
   for (const size of SIZES) {
     await useScreen(game, size);
+    await fadesAreOver(game.page);
     const found = await measure(game.page, parts, ignored);
     const missing = expected.filter(part => !found.some(({ name }) => name === part)).map(part => `no ${part}`);
     const label = `${what} at ${size.width} x ${size.height}${size.notch ? ' with a notch' : ''}`;

@@ -8,6 +8,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createEnvironment } from '@/scene/Environment';
+import { createReflectionTable } from '@/scene/ReflectionTable';
 
 export interface SceneContext {
   engine: Engine;
@@ -17,8 +18,20 @@ export interface SceneContext {
   dispose(): void;
 }
 
+/**
+ * Babylon.js gets some shaders a moment after a material asks for them, and compiles them even if the engine has ended
+ * meanwhile. All games draw on the same canvas and so in the same WebGL context, where such a program would stay for good
+ */
+class TidyEngine extends Engine {
+  override createShaderProgram(...args: Parameters<Engine['createShaderProgram']>): WebGLProgram {
+    // Later, because Babylon.js still looks at it
+    if (this.isDisposed) setTimeout(() => this._deletePipelineContext(args[0]));
+    return super.createShaderProgram(...args);
+  }
+}
+
 export function createScene(canvas: HTMLCanvasElement): SceneContext {
-  const engine = new Engine(canvas, true, {
+  const engine = new TidyEngine(canvas, true, {
     preserveDrawingBuffer: true,
     stencil: true,
   });
@@ -37,6 +50,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneContext {
   light.groundColor = new Color3(0.05, 0.05, 0.15);
 
   scene.environmentTexture = createEnvironment(scene);
+  scene.environmentBRDFTexture = createReflectionTable(scene); // Before any PBR material, or Babylon.js makes its own
 
   // Handle window resize
   const listeners = new AbortController();

@@ -26,7 +26,8 @@ async function start(sectors: Parameters<typeof startGame>[0], server?: ReturnTy
 }
 /** Reading files takes real time, which the clock of the test does not know */
 async function until(isDone: () => boolean): Promise<void> {
-  for (let i = 0; i < 2000 && !isDone(); i++) await vi.advanceTimersByTimeAsync(1);
+  const end = vi.getRealSystemTime() + 4000;
+  while (!isDone() && vi.getRealSystemTime() < end) await vi.advanceTimersByTimeAsync(1);
   expect(isDone()).toBe(true);
 }
 const allLoaded = () => until(() => running.state().modelsLoaded.length === MODEL_KINDS.length);
@@ -99,8 +100,8 @@ describe('The models of the iOS game', () => {
   it('are named when they fail, but not when the game was closed meanwhile', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await start({}, modelServer({ others: soundServer(), missing: ['scout', 'station'] }));
-    await until(() => warn.mock.calls.length > 0);
-    expect(warn.mock.calls).toEqual([['Models that could not be loaded: scout, station']]);
+    await until(() => warn.mock.calls.length > 1);
+    expect(warn.mock.calls.map(([what]) => what).sort()).toEqual(['scout', 'station'].map((kind) => `The model ${kind} could not be loaded:`));
     running.game.dispose();
     warn.mockClear();
     await start({}, all());

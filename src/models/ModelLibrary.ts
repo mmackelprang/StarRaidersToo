@@ -5,7 +5,6 @@
  * textures with the others. They stay until the scene ends, whatever a ship disposes of.
  */
 
-import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -39,43 +38,51 @@ class SharedMesh extends Mesh {
   }
 }
 
+/** Not forceCompilationAsync() of Babylon.js: that goes on in a scene that has ended, and compiles for nobody */
+async function shaderOf(mesh: Mesh, signal: AbortSignal): Promise<void> {
+  while (!mesh.isReady(true)) {
+    const error = mesh.subMeshes[0].effect?.getCompilationError();
+    if (error) throw new Error(error);
+    await new Promise((resolve) => { setTimeout(resolve, 16); });
+    signal.throwIfAborted();
+  }
+}
+
 async function loadModel(scene: Scene, kind: ModelKind, signal: AbortSignal): Promise<void> {
   const response = await fetch(`${MODEL_BASE}${kind}.glb`, { signal });
   if (!response.ok) throw new Error(`${response.status} for the model ${kind}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const { readGlb } = await import('./readGlb');
+  const read = await readGlb(bytes, scene, kind, signal);
   signal.throwIfAborted();
-  const container = await readGlb(bytes, scene, kind);
-  signal.throwIfAborted();
-  const meshes = hide(container);
+  const meshes = read.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);
   // The first ship would make the game stutter if it had to wait for its shader
-  await Promise.all(meshes.map((mesh) => mesh.material!.forceCompilationAsync(mesh)));
-  signal.throwIfAborted();
+  await Promise.all(meshes.map((mesh) => shaderOf(mesh, signal)));
   originals.get(scene)!.set(kind, meshes);
-}
-
-/** Puts it into the scene, where nobody sees it, and returns the meshes that have a shape */
-function hide(container: AssetContainer): Mesh[] {
-  for (const mesh of container.meshes) if (!mesh.parent) mesh.setEnabled(false);
-  container.addAllToScene();
-  return container.meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);
 }
 
 export const ModelLibrary = {
   /**
-   * Load all models, however long it takes, and return the names of those that failed. It never rejects. Each model
+   * Load all models, however long it takes, and return the names of those that are not there. It never rejects, and the
+   * console tells why a model failed. When the scene ends, it stops at once. Each model
    * can be used as soon as it is there. Nobody should wait for this: without a model, there is a simple shape
    */
   async load(scene: Scene, onProgress: Progress = () => {}): Promise<string[]> {
     const models = new Map<ModelKind, Mesh[]>();
     originals.set(scene, models);
     const closing = new AbortController();
-    scene.onDisposeObservable.addOnce(() => closing.abort());
+    /** The loader of Babylon.js may stay silent for good when the scene ends */
+    const closed = new Promise<void>((resolve) => {
+      scene.onDisposeObservable.addOnce(() => { closing.abort(); resolve(); });
+    });
 
     let done = 0;
     onProgress(done, MODEL_KINDS.length);
     await Promise.all(MODEL_KINDS.map(async (kind) => {
-      await loadModel(scene, kind, closing.signal).catch(() => {});
+      const loading = loadModel(scene, kind, closing.signal).catch((error: unknown) => {
+        if (!closing.signal.aborted) console.warn(`The model ${kind} could not be loaded:`, error);
+      });
+      await Promise.race([loading, closed]);
       onProgress(++done, MODEL_KINDS.length);
     }));
     return MODEL_KINDS.filter((kind) => !models.has(kind));

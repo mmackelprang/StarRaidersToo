@@ -139,7 +139,8 @@ export class Game {
     this.setupPostProcessing();
     this.startGameLoop();
     this.pauseIfHidden(); // Hidden while the sounds were loading
-    void this.loadModels();
+    // In the background, and only now, so that the start does not wait for them. Without them ships have simple shapes
+    void ModelLibrary.load(this.ctx.scene);
   }
 
   private get parentElement(): HTMLElement {
@@ -159,13 +160,6 @@ export class Game {
     this.audioManager.getContext(); // Allowed, because it took a click to get here
     void loadAudio(this.audioManager, MUSIC).then(warnOfMissing);
     warnOfMissing(await preloadAudio(this.audioManager, EFFECTS, (done, total) => this.loadingScreen.update(done, total)));
-  }
-
-  /** In the background, and only now, so that the start does not wait for them. Without them ships have simple shapes */
-  private async loadModels(): Promise<void> {
-    const missing = await ModelLibrary.load(this.ctx.scene);
-    if (this.listeners.signal.aborted) return; // Closed meanwhile
-    if (missing.length > 0) console.warn(`Models that could not be loaded: ${missing.join(', ')}`);
   }
 
   private setupAudio(): void {

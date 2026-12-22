@@ -23,8 +23,10 @@ export function markdown({ date, filters, seconds, journeys }) {
   ];
   if (active.length) lines.push(`Partial run: ${active.join(' ')}`, '');
 
-  lines.push('| Journey | Seed | Result | Time |', '|---|---|---|---|');
-  for (const j of journeys) lines.push(`| ${j.name} | ${j.seed} | ${j.status} | ${j.seconds} s |`);
+  lines.push('| Journey | Seed | Result | Time | Repeated taps |', '|---|---|---|---|---|');
+  for (const j of journeys) lines.push(`| ${j.name} | ${j.seed} | ${j.status} | ${j.seconds} s | ${j.repeatedTaps} |`);
+  const repeated = journeys.reduce((sum, j) => sum + j.repeatedTaps, 0);
+  if (repeated > 0) lines.push('', `${repeated} taps were repeated, because the browser made no click of the first. On a busy computer that happens; on an idle one look into it.`);
 
   const all = journeys.flatMap(j => j.checks.map(c => ({ ...c, journey: j.name })));
   const section = (title, rows) => { if (rows.length) lines.push('', `## ${title}`, '', ...rows); };

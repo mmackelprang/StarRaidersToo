@@ -88,6 +88,7 @@ async function runJourney(browser, url, journey, seed) {
     pageNotLoaded,
     error: error && (error.stack ?? String(error)),
     screenshots: game.screenshots,
+    repeatedTaps: game.repeatedTaps,
   };
 }
 

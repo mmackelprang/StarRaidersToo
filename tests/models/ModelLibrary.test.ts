@@ -22,8 +22,16 @@ const node = () => new TransformNode('ship', scene);
 const meshesOf = (parent: TransformNode) => parent.getChildMeshes() as Mesh[];
 const count = () => [scene.meshes, scene.materials, scene.textures, scene.geometries, scene.transformNodes].map((all) => all.length);
 
-beforeEach(() => { scene = createTestScene(); });
+let warn: ReturnType<typeof vi.spyOn>;
+/** Everything written to the console, as one text */
+const warnings = () => warn.mock.calls.flat().map(String).join('\n');
+
+beforeEach(() => {
+  scene = createTestScene();
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
 afterEach(() => {
+  warn.mockRestore();
   scene.getEngine().dispose();
   vi.unstubAllGlobals();
 });
@@ -53,19 +61,22 @@ describe('The library of models', () => {
   });
 
   it.each([
-    ['is missing', new Response('', { status: 404 })],
-    ['is a page that says so, as from the dev server', new Response('<!DOCTYPE html><html></html>')],
-    ['is cut off', new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 99, 0, 0, 0, 9, 0, 0, 0]))],
-  ])('names a file that %s, and has the others', async (_, answer) => {
+    ['is missing', '404', new Response('', { status: 404 })],
+    ['is a page that says so, as from the dev server', 'Error', new Response('<!DOCTYPE html><html></html>')],
+    ['is cut off', 'Error', new Response(new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0, 99, 0, 0, 0, 9, 0, 0, 0]))],
+  ])('names a file that %s, says why, and has the others', async (_, why, answer) => {
     const { fetch } = modelServer();
     vi.stubGlobal('fetch', (url: string) => (url.endsWith('fighter.glb') ? Promise.resolve(answer) : fetch(url)));
     expect(await ModelLibrary.load(scene)).toEqual(['fighter']);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warnings()).toMatch(new RegExp(`The model fighter could not be loaded:[^]*${why}`));
     expect(MODEL_KINDS.map((kind) => ModelLibrary.attach(kind, node()))).toEqual(MODEL_KINDS.map((kind) => kind !== 'fighter'));
   });
 
   it('never fails, not even without a connection', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
     expect(await ModelLibrary.load(scene)).toEqual([...MODEL_KINDS]);
+    expect(warnings()).toContain('Failed to fetch');
   });
 
   it('gives up quietly when the game closes meanwhile', async () => {
@@ -79,6 +90,28 @@ describe('The library of models', () => {
     scene.getEngine().dispose();
     expect(signal!.aborted).toBe(true);
     expect(await loading).toEqual([...MODEL_KINDS]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  // What Chrome does then is a matter for the UAT journey 'closing'. NullEngine compiles and decodes nothing
+  it('makes nothing more in a scene that ends while it reads, whenever that is', async () => {
+    serve();
+    const newScene = () => { scene = createTestScene(); return scene; };
+    scene.getEngine().dispose();
+    await ModelLibrary.load(newScene()); // The files and modules are there from now on, so that few turns are enough
+    for (let turns = 0; turns < 40; turns += 8) {
+      scene.getEngine().dispose();
+      const loading = ModelLibrary.load(newScene());
+      const old = scene;
+      for (let i = 0; i < turns; i++) await new Promise((resolve) => { setTimeout(resolve); });
+      const isComplete = ModelLibrary.loaded(old).length === MODEL_KINDS.length;
+      old.getEngine().dispose();
+      const next = newScene();
+      expect(await loading).toHaveLength(isComplete ? 0 : MODEL_KINDS.length - ModelLibrary.loaded(old).length);
+      for (let i = 0; i < 5; i++) await new Promise((resolve) => { setTimeout(resolve); });
+      for (const each of [old, next]) expect([each.meshes, each.materials, each.textures, each.geometries].map((all) => all.length)).toEqual([0, 0, 0, 0]);
+    }
+    expect(warn).not.toHaveBeenCalled();
   });
 
   // Those of the files, after the sizes of iOS: the Scout and the Destroyer as they are, the station halved.

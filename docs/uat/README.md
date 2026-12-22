@@ -19,7 +19,7 @@ npm run uat -- --jobs 2               # fewer pages at once, for a small compute
 ```
 
 The suite starts its own server on a free port. Do not pipe it: read the exit code, then
-`uat/results/report.md` and the screenshots next to it. Do not run it twice at once in one folder, because
+`uat/results/report.md` and the screenshots next to it. Its first table also counts taps that the driver had to repeat, because the browser lost them. Do not run it twice at once in one folder, because
 both runs write to `uat/results/`. Every run first deletes the old results.
 
 | Exit code | Meaning |

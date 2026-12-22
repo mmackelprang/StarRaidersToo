@@ -7,12 +7,16 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Light } from '@babylonjs/core/Lights/light';
 import { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createModel } from '@/models/createModel';
 import { createTorpedoMaterial } from '@/models/ShipMaterials';
 
@@ -66,12 +70,27 @@ function createTorpedoModel(scene: Scene, parent: TransformNode, isHumon: boolea
 /** At first the camera looks at the nose of a ship, from its left and above */
 const DEFAULT_ALPHA = -Math.PI / 3;
 const DEFAULT_BETA = Math.PI / 4;
-/** How many times its own radius the camera is away from an object, so that it fills the view but is not behind the title */
-const DISTANCE = 4;
+/** How much of the room below the title an object may fill at first */
+const FILLED = 0.92;
 const NEAREST = 4;
 
 /** The game and the viewer share the scene, but the cameras of one do not see the things of the other */
 const VIEWER_LAYER = 0x10000000;
+
+/** Towards the camera when it is in its first place, and what is up and right for it then */
+const BACK = new Vector3(Math.cos(DEFAULT_ALPHA) * Math.sin(DEFAULT_BETA), Math.cos(DEFAULT_BETA), Math.sin(DEFAULT_ALPHA) * Math.sin(DEFAULT_BETA));
+const RIGHT = Vector3.Cross(Vector3.Up(), BACK).normalize();
+const UP = Vector3.Cross(BACK, RIGHT);
+
+/** All corners of a mesh as the camera sees them first, from this point: x right, y up, z towards the camera */
+function cornersOf(mesh: AbstractMesh, from: Vector3): Vector3[] {
+  const points = mesh.getVerticesData(VertexBuffer.PositionKind) ?? [];
+  const world = mesh.computeWorldMatrix(true);
+  return Array.from({ length: points.length / 3 }, (_, i) => {
+    const corner = Vector3.TransformCoordinates(Vector3.FromArray(points, 3 * i), world).subtractInPlace(from);
+    return new Vector3(Vector3.Dot(corner, RIGHT), Vector3.Dot(corner, UP), Vector3.Dot(corner, BACK));
+  });
+}
 
 export class ObjectViewer {
   private scene: Scene;
@@ -80,8 +99,11 @@ export class ObjectViewer {
   private container: TransformNode | null = null;
   private overlay: HTMLDivElement;
   private currentIndex = 0;
-  private objectRadius = 1;
+  private corners: Vector3[] = [];
+  /** The distance at which the object just fits below the title */
+  private fittingRadius = 1;
   private active = false;
+  private resizing: Observer<AbstractEngine> | null = null;
   private savedCamera: import('@babylonjs/core/Cameras/camera').Camera | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
   onExit: (() => void) | null = null;
@@ -136,15 +158,16 @@ export class ObjectViewer {
     );
     this.camera.inputs.clear();
     this.camera.lowerRadiusLimit = 2;
-    this.camera.upperRadiusLimit = 160;
+    this.camera.upperRadiusLimit = 400;
     this.camera.minZ = 0.1;
     this.camera.layerMask = VIEWER_LAYER;
     this.scene.activeCamera = this.camera;
 
     this.lights = this.createLights(this.camera);
 
+    this.overlay.style.display = 'block'; // First, because the camera makes room for it
     this.showObject(0);
-    this.overlay.style.display = 'block';
+    this.resizing = this.scene.getEngine().onResizeObservable.add(() => this.fitAgain());
 
     // Keyboard listener
     this.keyHandler = (e: KeyboardEvent) => {
@@ -168,12 +191,14 @@ export class ObjectViewer {
             this.camera.lowerRadiusLimit!,
             this.camera.radius - 2,
           );
+          this.aim();
           break;
         case 'Minus': case 'NumpadSubtract':
           this.camera.radius = Math.min(
             this.camera.upperRadiusLimit!,
             this.camera.radius + 2,
           );
+          this.aim();
           break;
         case 'KeyN': case 'PageDown':
           this.showObject(this.currentIndex + 1);
@@ -206,6 +231,8 @@ export class ObjectViewer {
       this.keyHandler = null;
     }
 
+    this.resizing?.remove();
+    this.resizing = null;
     this.removeModel();
 
     for (const light of this.lights) light.dispose();
@@ -255,7 +282,46 @@ export class ObjectViewer {
     if (!this.camera) return;
     this.camera.alpha = DEFAULT_ALPHA;
     this.camera.beta = DEFAULT_BETA;
-    this.camera.radius = Math.max(NEAREST, this.objectRadius * DISTANCE);
+    this.fittingRadius = this.fit();
+    this.camera.radius = this.fittingRadius;
+    this.aim();
+  }
+
+  /** After the window has changed its size. A player who zoomed or turned the camera keeps that */
+  private fitAgain(): void {
+    if (!this.camera) return;
+    const zoom = this.camera.radius / this.fittingRadius;
+    this.fittingRadius = this.fit();
+    this.camera.radius = this.fittingRadius * zoom;
+    this.aim();
+  }
+
+  /** How much of the height of the screen the title takes, with the edge above it: 0 to 1 */
+  private get titleShare(): number {
+    const { bottom } = this.overlay.getBoundingClientRect();
+    const screen = this.parentElement.getBoundingClientRect();
+    return Math.min(0.7, (bottom - screen.top) / screen.height || 0);
+  }
+
+  /** The distance from which every corner is below the title and within the screen */
+  private fit(): number {
+    const engine = this.scene.getEngine();
+    const slope = Math.tan(this.camera!.fov / 2);
+    const wide = slope * engine.getRenderWidth() / engine.getRenderHeight();
+    const title = this.titleShare;
+    let distance = 0;
+    for (const { x, y, z } of this.corners) {
+      const above = (y + (1 - 2 * title) * slope * z) / (slope * (1 - title));
+      const below = (-y + slope * z) / (slope * (1 - title));
+      distance = Math.max(distance, above, below, Math.abs(x) / wide + z);
+    }
+    return Math.max(NEAREST, distance / FILLED);
+  }
+
+  /** The object is in the middle of the room below the title, at any distance */
+  private aim(): void {
+    const camera = this.camera!;
+    camera.targetScreenOffset = new Vector2(0, -this.titleShare * Math.tan(camera.fov / 2) * camera.radius);
   }
 
   private spawnCurrentModel(): void {
@@ -264,7 +330,9 @@ export class ObjectViewer {
     OBJECT_REGISTRY[this.currentIndex].create(this.scene, this.container);
     for (const mesh of this.container.getChildMeshes()) mesh.layerMask = VIEWER_LAYER;
     const { min, max } = this.container.getHierarchyBoundingVectors();
-    this.objectRadius = Vector3.Distance(min, max) / 2;
+    const middle = Vector3.Center(min, max);
+    this.camera!.target = middle;
+    this.corners = this.container.getChildMeshes().flatMap((mesh) => cornersOf(mesh, middle));
   }
 
   /** With its materials and textures. Those that ModelLibrary shares survive it */

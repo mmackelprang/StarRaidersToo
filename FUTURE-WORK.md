@@ -127,15 +127,14 @@ and `meteor_NM_7366.scn`, which iOS does not use.
 | Scanner beam glow | `ScannerDisplay.ts` | Apply CSS `filter: blur(2px)` on the beam canvas layer, or draw a wider semi-transparent beam behind the main line. |
 | Crosshair texture | `HudOverlay.ts` | Replace DOM lines with an `<img>` or SVG reticle for a more detailed look. |
 
-### Phase 4: 3D Model Import (Requires Mac Access)
-**Effort**: Large — requires hardware and pipeline setup.
+### Phase 4: 3D Model Import (DONE)
+Needs neither a Mac nor Xcode: see Section 1.
 
 | Task | Description |
 |------|-------------|
-| Export .scn → .dae via Xcode | Done, see Section 1 |
-| Convert .dae → .glb with PBR textures | Done, see Section 1 |
-| Integrate .glb into Babylon.js | Done, see Section 1 |
-| Optimize for web (Draco compression) | Target <500KB per ship, <1MB for station |
+| Convert .scn → .glb with PBR textures | Done by `tools/scn2glb.py` |
+| Integrate .glb into Babylon.js | Done in `src/models/ModelLibrary.ts` |
+| Optimize for web | Done: equal vertices merged, textures as WebP, 9 MB for all four. No Draco compression: most of each file is textures, and Babylon.js gets its decoder from another server |
 | Convert galacticmap.dae → .glb | Not needed: the map is drawn in code |
 | Fallback: keep procedural models | If .glb unavailable, current PBR procedurals serve as fallback |
 

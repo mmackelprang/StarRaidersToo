@@ -79,3 +79,36 @@ export function countListeners() {
   };
   window.__listeners = () => Object.fromEntries([...active].map(([type, set]) => [type, set.size]));
 }
+
+/**
+ * Count what the page has made for drawing and not deleted: window.__drawing() tells the number of WebGL contexts, and
+ * of textures, buffers and so on by name. All games share the canvas, and what one leaves behind stays in its context
+ */
+export function countDrawing() {
+  const contexts = new Set();
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    const context = getContext.call(this, type, ...rest);
+    if (context && type.startsWith('webgl')) contexts.add(context);
+    return context;
+  };
+  const alive = {};
+  const gl = WebGL2RenderingContext.prototype;
+  for (const kind of ['Texture', 'Buffer', 'Program', 'Shader', 'Framebuffer', 'Renderbuffer', 'VertexArray']) {
+    const [make, remove] = [gl[`create${kind}`], gl[`delete${kind}`]];
+    alive[kind] = new Set();
+    gl[`create${kind}`] = function (...args) {
+      const thing = make.apply(this, args);
+      alive[kind].add(thing);
+      return thing;
+    };
+    gl[`delete${kind}`] = function (thing) {
+      alive[kind].delete(thing);
+      return remove.call(this, thing);
+    };
+  }
+  window.__drawing = () => ({
+    contexts: contexts.size,
+    things: Object.fromEntries(Object.entries(alive).filter(([, set]) => set.size > 0).map(([kind, set]) => [kind, set.size])),
+  });
+}

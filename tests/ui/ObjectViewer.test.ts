@@ -16,6 +16,7 @@ const OBJECTS = 6;
 
 let scene: Scene;
 let viewer: ObjectViewer;
+let page: FakeElement;
 const press = (code: string) => window.dispatchEvent(fakeEvent('keydown', { code }));
 /** Where a thing of the scene is on the screen, from -1 to 1, right and up */
 const onScreen = (point: Vector3) => {
@@ -33,7 +34,8 @@ beforeEach(() => {
   scene = createTestScene();
   scene.activeCamera = new FreeCamera('player', Vector3.Zero(), scene);
   (scene.activeCamera as FreeCamera).setTarget(new Vector3(0, 0, -1));
-  viewer = new ObjectViewer(new FakeElement().asHtml(), scene);
+  page = new FakeElement();
+  viewer = new ObjectViewer(page.asHtml(), scene);
 });
 afterEach(() => {
   viewer.dispose();
@@ -89,7 +91,7 @@ describe('The object viewer', () => {
     const camera = scene.activeCamera as ArcRotateCamera;
     for (const [code, axis, sign] of [['ArrowLeft', 'x', -1], ['ArrowRight', 'x', 1], ['ArrowUp', 'y', 1], ['ArrowDown', 'y', -1]] as const) {
       press('KeyR');
-      const inFront = Vector3.Lerp(Vector3.Zero(), camera.getWorldMatrix().getTranslation(), 0.1);
+      const inFront = Vector3.Lerp(camera.target, camera.getWorldMatrix().getTranslation(), 0.1);
       expect(onScreen(inFront)[axis]).toBeCloseTo(0);
       press(code);
       camera.computeWorldMatrix();
@@ -97,7 +99,12 @@ describe('The object viewer', () => {
     }
   });
 
-  it.each(['simple', 'detailed'])('shows all of every object, as large as fits, with the %s models', async (models) => {
+  it.each(['simple', 'detailed'])('shows all of every object below the title, as large as fits, with the %s models', async (models) => {
+    const [screen] = [page, page.children[0]].map((element, i) => Object.assign(element, {
+      getBoundingClientRect: () => (i === 0 ? { top: 0, height: 500 } : { bottom: 200 }),
+    }));
+    expect(screen.children).toHaveLength(1);
+    const titleEnds = 1 - 2 * (200 / 500);
     if (models === 'detailed') {
       vi.stubGlobal('fetch', modelServer().fetch);
       expect(await ModelLibrary.load(scene)).toEqual([]);
@@ -107,12 +114,20 @@ describe('The object viewer', () => {
       const container = scene.transformNodes.find((node) => node.name === 'objectViewerContainer')!;
       expect(ModelLibrary.isShownBy(container)).toBe(models === 'detailed' && i < 4);
       scene.activeCamera!.computeWorldMatrix();
-      const reach = Math.max(...container.getChildMeshes().flatMap((mesh) => {
-        mesh.computeWorldMatrix(true);
-        return mesh.getBoundingInfo().boundingBox.vectorsWorld.map((corner) => Math.abs(onScreen(corner).y));
-      }));
-      expect(reach).toBeGreaterThan(0.2);
-      expect(reach).toBeLessThan(0.95);
+      scene.updateTransformMatrix(true);
+      const toScreen = scene.getTransformMatrix();
+      let [lowest, highest] = [1, -1];
+      for (const mesh of container.getChildMeshes()) {
+        const [points, world] = [mesh.getVerticesData('position')!, mesh.computeWorldMatrix(true).multiply(toScreen)];
+        for (let p = 0; p < points.length; p += 3) {
+          const { y } = Vector3.TransformCoordinates(Vector3.FromArray(points, p), world);
+          [lowest, highest] = [Math.min(lowest, y), Math.max(highest, y)];
+        }
+      }
+      expect(highest).toBeLessThan(titleEnds);
+      expect(lowest).toBeGreaterThan(-1);
+      // A torpedo is so small that the camera would have to be inside its trail
+      expect(highest - lowest).toBeGreaterThan(i < 4 ? 0.45 * (titleEnds + 1) : 0.1);
       press('KeyN');
     }
   });
