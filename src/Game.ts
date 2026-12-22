@@ -350,7 +350,8 @@ export class Game {
   /** The viewer closes itself: while it is open, it keeps all keys from the game */
   private openObjectViewer(): void {
     if (this.gameOver || this.paused) return;
-    if (this.ship.isCurrentlyInWarp) { // Its blur would lie over the viewer
+    // The blur of a warp, the map and the help would lie over the viewer
+    if (!this.commands.allowed.fly || this.helpOverlay.visible) {
       this.soundEffects.torpedoFail();
       return;
     }
@@ -368,6 +369,8 @@ export class Game {
     this.clock.paused = this.paused;
     this.audioManager.paused = this.paused;
     this.messages.paused = this.paused;
+    this.hud.covered = this.objectViewer.isActive;
+    this.messages.covered = this.objectViewer.isActive;
     this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
   }
 
@@ -527,10 +530,10 @@ export class Game {
     this.updateTactical(playedSeconds);
   }
 
-  /** iOS: updateTactical() and updateScanner(). The display stays switched on behind the map and during a warp */
+  /** iOS: updateTactical() and updateScanner(). The display stays switched on behind the map and the object viewer, and during a warp */
   private updateTactical(playedSeconds: number): void {
     const shown = this.ship.tacticalDisplayEngaged && !this.ship.isCurrentlyInWarp
-      && this.viewModeManager.currentMode !== ViewMode.GalacticMap;
+      && this.viewModeManager.currentMode !== ViewMode.GalacticMap && !this.objectViewer.isActive;
     this.showTactical(shown);
     if (!shown) return;
 

@@ -58,10 +58,10 @@ describe('The target on the galactic map', () => {
     expect(running.state().target).toBe(80);
   });
 
-  it('stays while the object viewer stops the game', async () => {
+  it('stays while a pause stops the game', async () => {
     const running = await start();
     running.press('KeyG');
-    running.press('F10');
+    running.press('KeyP');
     running.sounds();
     const { target } = running.state();
     clickSector(running, 100);
@@ -429,6 +429,42 @@ describe('Pause', () => {
     expect(contexts()).toEqual(['running']);
   });
 
+  it('the object viewer hides the HUD, the tint and the messages, and brings back what was there', async () => {
+    const running = await start({ 66: 'starbase' });
+    const tint = () => running.page.all().find(({ className }) => className === 'shield-tint')!.style.display !== 'none';
+    const texts = ['SPD:', 'SECTOR CLEARED', 'Standby for repairs'];
+    const shown = () => ({ tint: tint(), texts: texts.filter((text) => running.shows(text)) });
+    warpTo(running, 66);
+    await running.play(6.1);
+    running.press('KeyF');
+    await running.play(5);
+    const before = shown();
+    expect(before).toEqual({ tint: true, texts });
+    running.press('F10');
+    await running.play(1);
+    expect(shown()).toEqual({ tint: false, texts: [] });
+    running.press('Escape');
+    expect(shown()).toEqual(before);
+    running.press('KeyF');
+    await running.play(0.1);
+    running.press('F10');
+    running.press('Escape');
+    expect(shown()).toEqual({ ...before, tint: false });
+  });
+
+  it.each(['KeyG', 'KeyH'])('with %s open, F10 is refused, and the key still closes it', async (key) => {
+    const running = await start();
+    running.press(key);
+    running.sounds();
+    running.press('F10');
+    expect(running.shows('OBJECT VIEWER')).toBe(false);
+    expect(running.state().paused).toBe(false);
+    expect(running.sounds()).toEqual(['torpedo_fail']);
+    running.press(key);
+    running.press('F10');
+    expect(running.shows('OBJECT VIEWER')).toBe(true);
+  });
+
   it('a tab hidden while the viewer is open leaves the game paused after it', async () => {
     const running = await start();
     running.press('F10');
@@ -547,18 +583,21 @@ describe('The tactical display and the scanner', () => {
     expect(targets(running)).toEqual([]);
   });
 
-  it('stand still during a pause, also behind the object viewer with its own camera', async () => {
+  it('stand still during a pause, and are hidden while the object viewer is open', async () => {
     const running = await scan();
     const beam = () => (running.game as unknown as { scannerDisplay: { beamAngle: number } }).scannerDisplay.beamAngle;
     for (const [on, off] of [['KeyP', 'KeyP'], ['F10', 'Escape']]) {
       running.press(on);
       const before = { angle: beam(), targets: [...targets(running)] };
       await running.play(2);
-      expect({ angle: beam(), targets: targets(running) }).toEqual(before);
-      expect(isShown(running)).toBe(true);
+      const isPause = on === 'KeyP';
+      expect({ angle: beam(), targets: targets(running) }).toEqual({ ...before, targets: isPause ? before.targets : [] });
+      expect(isShown(running)).toBe(isPause);
       running.press(off);
       await running.play(0.1);
       expect(beam()).not.toBe(before.angle);
+      expect(isShown(running)).toBe(true);
+      expect(targets(running)).toHaveLength(2);
     }
   });
 });
@@ -891,6 +930,40 @@ describe('Loading', () => {
     await seconds(0);
     expect(second.uat.snapshot().playing).toBe(true);
     expect(server).not.toHaveBeenCalled();
+    second.game.dispose();
+  });
+
+  it('starts the hum as soon as a late file is there', async () => {
+    let answer!: () => void;
+    serve('ship_hum', async () => {
+      await new Promise<void>((resolve) => { answer = resolve; });
+      return soundServer()('audio/ship_hum.mp3');
+    });
+    const { game } = openGame(new AudioManager());
+    await seconds(PATIENCE + 1);
+    expect(FakeAudioContext.running()).toEqual([]);
+    answer();
+    await seconds(0);
+    expect(FakeAudioContext.running()).toEqual(['ship_hum']);
+    expect(FakeAudioContext.gainOf('ship_hum')).toBe(1);
+    game.dispose();
+  });
+
+  it('gives the second game the hum that failed in the first', async () => {
+    serve('ship_hum', async () => { throw new TypeError('Failed to fetch'); });
+    const audio = new AudioManager();
+    const first = openGame(audio);
+    await seconds(1);
+    expect(first.uat.snapshot().playing).toBe(true);
+    first.game.dispose();
+    // This time it comes, but after the game has started
+    serve('ship_hum', async () => { await new Promise((resolve) => setTimeout(resolve, 2000)); return soundServer()('audio/ship_hum.mp3'); });
+    const second = openGame(audio);
+    await seconds(1);
+    expect(second.uat.snapshot().playing).toBe(true);
+    expect(FakeAudioContext.running()).toEqual([]);
+    await seconds(2);
+    expect(FakeAudioContext.running()).toEqual(['ship_hum']);
     second.game.dispose();
   });
 

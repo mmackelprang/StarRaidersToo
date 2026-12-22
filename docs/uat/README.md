@@ -132,7 +132,8 @@ Hiding the tab pauses as well, and the game stays paused when the tab is shown a
 which then goes on by itself. The game never pauses after its end. (`pauseGame()`)
 
 **Object viewer (F10).** Both ships, the station and both torpedoes, one at a time, on black. The game stands still and nothing of it
-is in the picture. The arrows move the camera, + and - the distance. F10 or Escape goes back. A warp refuses it. (Not on iOS)
+is in the picture, neither HUD nor shield tint. The arrows move the camera, + and - the distance. F10 or Escape goes back. During a
+warp, or with the map or the help open, F10 gives only the failure sound. (Not on iOS)
 
 **Speed.** All times and frame counts above are game time: 60 steps a second on every display. Below 12 frames a second the game slows
 down instead of jumping ahead.

@@ -31,6 +31,7 @@ export class HudOverlay {
   private shieldsUp = false;
   /** False while the galactic map is open */
   private visible = true;
+  private _covered = false;
   private flashTimer: ReturnType<typeof setTimeout> | undefined;
   /** The tint is at the peak of a flash */
   private flashIsLit = false;
@@ -190,7 +191,7 @@ export class HudOverlay {
   }
 
   private get tintIsShown(): boolean {
-    return this.shieldsUp && this.visible;
+    return this.shieldsUp && this.visible && !this._covered;
   }
 
   private updateShieldTint(): void {
@@ -250,16 +251,26 @@ export class HudOverlay {
   }
 
   show(): void {
-    this.container.style.display = 'flex';
-    this.crosshairs.style.display = 'block';
     this.visible = true;
-    this.updateShieldTint();
+    this.updateVisibility();
   }
 
   hide(): void {
-    this.container.style.display = 'none';
-    this.crosshairs.style.display = 'none';
     this.visible = false;
+    this.updateVisibility();
+  }
+
+  /** The object viewer is open: nothing of the HUD is shown. Afterwards it is as before */
+  set covered(covered: boolean) {
+    this._covered = covered;
+    this.updateVisibility();
+  }
+
+  private updateVisibility(): void {
+    const shown = this.visible && !this._covered;
+    this.container.style.display = shown ? 'flex' : 'none';
+    this.crosshairs.style.display = shown ? 'block' : 'none';
+    this.enemyIndicator.style.display = this._covered ? 'none' : 'block'; // Also there behind the map
     this.updateShieldTint();
   }
 

@@ -29,6 +29,11 @@ export class MessageDisplay {
     this.telemetry.paused = paused;
   }
 
+  /** The object viewer is open */
+  set covered(covered: boolean) {
+    this.telemetry.covered = covered;
+  }
+
   dispose(): void {
     this.telemetry.dispose();
   }

@@ -139,6 +139,11 @@ export class TelemetryDisplay {
     this.container.style.display = 'none';
   }
 
+  /** Out of sight for a while, whatever show() and hide() do */
+  set covered(covered: boolean) {
+    this.container.style.visibility = covered ? 'hidden' : '';
+  }
+
   get isWriting(): boolean {
     return this._isWriting;
   }

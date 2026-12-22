@@ -24,6 +24,7 @@ function setUp() {
   const alpha = () => Number(/^rgba\(.*, ([\d.]+)\)$/.exec(tint.style.background)![1]);
   return {
     hud,
+    parent,
     alpha,
     visible: () => tint.style.display !== 'none',
     /** The alpha at every change, with the time since the previous one */
@@ -76,6 +77,24 @@ describe('Shield tint', () => {
     hud.show();
     expect(visible()).toBe(up);
   });
+});
+
+describe('Behind the object viewer', () => {
+  /** For each part of the HUD, whether it can be seen */
+  const seen = (parent: FakeElement) => parent.children.map(({ style }) => (style.display ?? '') !== 'none');
+
+  it.each([[true, true], [true, false], [false, true], [false, false]])(
+    'it is gone, and then as before: shields up %s, map open %s', (up, mapIsOpen) => {
+      const { hud, parent } = setUp();
+      hud.setShields(up);
+      if (mapIsOpen) hud.hide();
+      const before = seen(parent);
+      hud.covered = true;
+      hud.setShields(up); // The game loop goes on
+      expect(seen(parent)).not.toContain(true);
+      hud.covered = false;
+      expect(seen(parent)).toEqual(before);
+    });
 });
 
 describe('Shield flash', () => {

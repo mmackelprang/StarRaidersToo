@@ -28,6 +28,8 @@ export async function run(game) {
   const before = await game.press('F10');
   game.expect('F10 opens it and stops the game', before.paused && await game.shows('OBJECT VIEWER'), before.paused);
 
+  /** The mean colour of each object, as [red, green, blue] */
+  const colours = [];
   const inside = [];
   for (const [i, object] of OBJECTS.entries()) {
     const isNamed = await game.shows(`${object.name} (${i + 1}/${OBJECTS.length})`);
@@ -35,6 +37,7 @@ export async function run(game) {
     const count = (await game.colours(MIDDLE)).filter(p => object.is(...channels(p))).length;
     game.expect(`it shows the ${object.name}, ${object.look}`, isNamed && count > ENOUGH, { isNamed, count });
     inside.push((await game.colours(ASIDE)).reduce((most, p) => Math.max(most, ...channels(p)), 0));
+    colours.push(await game.colour(MIDDLE));
     await game.screenshot(`object-${i + 1}`);
     await game.press('n');
   }
@@ -61,6 +64,35 @@ export async function run(game) {
   await game.press('F10');
   state = await game.press('F10');
   game.expect('F10 goes back too', !state.paused && !await game.shows('OBJECT VIEWER'), state.paused);
+
+  // With everything on that the game can lay over its picture
+  await game.press('f');
+  await game.press('t');
+  await game.press('F10');
+  const withShields = [];
+  for (let i = 0; i < OBJECTS.length; i++) {
+    await game.step(60);
+    withShields.push(await game.colour(MIDDLE));
+    if (i === 0) await game.screenshot('shields-up');
+    await game.press('n');
+  }
+  game.expect('with the shields up the objects have the same colours',
+    withShields.flat().every((value, i) => Math.abs(value - colours.flat()[i]) < 1), { colours, withShields });
+  const readouts = ['SPD:', 'Enemies In Sector', 'SECTOR CLEARED'];
+  const shown = async () => Promise.all(readouts.map(text => game.shows(text)));
+  game.expect('HUD and tactical display are hidden', !(await shown()).some(Boolean), await shown());
+  state = await game.press('Escape');
+  const [red, , blue] = await game.colour();
+  game.expect('and come back with the tint of the shields', state.shieldsUp && blue > red + 20 && (await shown()).every(Boolean),
+    [state.shieldsUp, red, blue, await shown()]);
+
+  for (const [key, what, text] of [['g', 'the map', 'ENGAGE WARP'], ['h', 'the help', 'CONTROLS']]) {
+    await game.press(key);
+    state = await game.press('F10');
+    const isRefused = !state.paused && !await game.shows('ESC/F10 Exit') && await game.shows(text); // The help names the viewer too
+    await game.press(key);
+    game.expect(`with ${what} open F10 is refused, and the key still closes it`, isRefused && !await game.shows(text), [isRefused, state.paused]);
+  }
 
   await game.engageWarp(75);
   state = await game.press('F10');
