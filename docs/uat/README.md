@@ -82,7 +82,8 @@ Sectors count from 0 to 127 in the code. Players see Alpha, Beta, Gamma and Delt
 first click, credits change. Settings survive a reload. (`MainMenuViewController.swift`)
 
 **Prologue.** Eleven messages typed with a rattle (`wopr`) over music (`zylonHope`). SKIP appears after about 3 seconds.
-(`PrologueViewController.swift`)
+(`PrologueViewController.swift`) Unlike on iOS, no letter moves once it is there, because the space of the whole text is kept from the
+start, and each letter fades in within 0.1 seconds, unless the player wants less motion.
 
 **Loading.** LOADING 12 / 75 on black until the effects and voices are there, so usually only for a moment and only for the first
 game. Not for the music. A file that is missing, or that does not come for 10 seconds, is named in the console, and the game starts
@@ -161,6 +162,11 @@ down instead of jumping ahead.
 **The end.** No enemies left is a victory; no starbases, no energy or a hit without shields is a defeat, with a last
 explosion. The screen flashes white four times (`finalFlash()`), or fades once with reduced motion. After 2 seconds the
 result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
+
+**Going on.** A click or a tap anywhere, or Enter, goes one screen on: from the prologue to the game, from the 2 seconds after the end
+to the result, and from the result to the menu. Not in the first half second after the end and of the result, because the player may
+still be firing, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
+what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
 
 **Unfinished on iOS too, so not bugs:** enemy fleets moving through the galaxy, sieges, and damage to single systems.
 

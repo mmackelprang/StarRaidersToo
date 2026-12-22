@@ -183,7 +183,7 @@ it('the prologue has the lines of iOS on a wide screen, and lets a narrow one br
     const prologue = new PrologueScreen(page.asHtml(), () => {}, audio);
     prologue.show();
     await play(40);
-    const text = page.all().find((e) => e.className === 'telemetry-text')!.textContent;
+    const text = page.all().find((e) => e.className === 'telemetry-text')!.visibleText();
     prologue.dispose();
     return text;
   };

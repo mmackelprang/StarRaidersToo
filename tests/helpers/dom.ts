@@ -50,10 +50,21 @@ export class FakeElement extends EventTarget {
   getBoundingClientRect() {
     return { left: 0, top: 0, width: this.offsetWidth, height: this.offsetWidth };
   }
+  /** One for each line of a text */
+  getClientRects() {
+    return [{ ...this.getBoundingClientRect(), bottom: this.offsetWidth }];
+  }
 
   /** A canvas on which nothing can be seen */
   getContext(): object {
     return new Proxy({}, { get: () => () => {}, set: () => true });
+  }
+
+  /** The text of this element and of everything in it, apart from what is hidden. Only inline parts stand on one line */
+  visibleText(): string {
+    if (this.style.display === 'none' || this.style.visibility === 'hidden') return '';
+    return this.children.reduce((text, child) =>
+      `${text}${['#text', 'span'].includes(child.tag) ? '' : '\n'}${child.visibleText()}`, this.textContent);
   }
 
   /** This element and everything in it */
@@ -93,6 +104,7 @@ export function stubBrowser(): EventTarget {
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', Object.assign(new EventTarget(), {
     createElement: (tag: string) => new FakeElement(tag),
+    createTextNode: (text: string) => Object.assign(new FakeElement('#text'), { textContent: text }),
     body: new FakeElement('body'),
     hidden: false,
   }));

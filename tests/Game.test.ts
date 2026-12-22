@@ -1003,6 +1003,21 @@ describe('The last flash', () => {
     expect(flash(running)!.style.opacity).toBe('0.25');
     expect(running.sounds()).toContain('death');
   });
+
+  it('ends with the voice when the player does not wait for the result', async () => {
+    const running = await start({ 66: 'starbase' });
+    warpTo(running, 66);
+    await running.play(6.1); // The voice names the sector
+    expect(FakeAudioContext.running()).toContain('entering_sector');
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.6);
+    running.game.skipEnding();
+    expect(FakeAudioContext.running()).not.toEqual(expect.arrayContaining([expect.stringMatching(/entering|gamma|zero|three/)]));
+    for (let i = 0; i < 30; i++) {
+      expect(flash(running)!.style.opacity).toBe('0');
+      await running.play(0.05);
+    }
+  });
 });
 
 describe('Joystick and touch buttons', () => {

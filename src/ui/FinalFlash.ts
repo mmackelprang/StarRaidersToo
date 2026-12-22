@@ -59,8 +59,14 @@ export class FinalFlash {
     }, whiteMs);
   }
 
-  dispose(): void {
+  /** Dark at once, and no more flashes */
+  stop(): void {
     clearTimeout(this.timer);
+    this.light.style.opacity = '0';
+  }
+
+  dispose(): void {
+    this.stop();
     this.light.remove();
   }
 }

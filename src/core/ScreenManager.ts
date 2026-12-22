@@ -20,6 +20,9 @@ export class ScreenManager {
   private overlay: HTMLDivElement;
   private screens = new Map<ScreenName, Screen>();
   private currentScreen: ScreenName | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** The old screen fades out. The new one is not there yet */
+  private isLeaving = false;
 
   constructor(private parent: HTMLElement) {
     // Full-screen fade overlay
@@ -35,34 +38,26 @@ export class ScreenManager {
     this.screens.set(name, screen);
   }
 
-  /** Transition to a new screen with a fade-to-black effect */
-  transitionTo(name: ScreenName, fadeDuration = FADE_DURATION): Promise<void> {
-    return new Promise((resolve) => {
-      this.overlay.style.transition = `opacity ${fadeDuration}s ease`;
-      this.overlay.style.opacity = '1';
-      this.overlay.style.pointerEvents = 'all';
+  /**
+   * Transition to a new screen with a fade-to-black effect. It may begin while the last one still fades in,
+   * but one that is on its way is not replaced: a held Enter key presses START GAME many times
+   */
+  transitionTo(name: ScreenName, fadeDuration = FADE_DURATION): void {
+    if (this.isLeaving) return;
+    this.isLeaving = true;
+    clearTimeout(this.timer);
+    this.overlay.style.transition = `opacity ${fadeDuration}s ease`;
+    this.overlay.style.opacity = '1';
+    this.overlay.style.pointerEvents = 'all';
 
-      setTimeout(() => {
-        // Hide current screen
-        if (this.currentScreen) {
-          const current = this.screens.get(this.currentScreen);
-          current?.hide();
-        }
+    this.timer = setTimeout(() => {
+      this.isLeaving = false;
+      this.showImmediate(name);
 
-        // Show new screen
-        const next = this.screens.get(name);
-        next?.show();
-        this.currentScreen = name;
-
-        // Fade back in
-        this.overlay.style.opacity = '0';
-
-        setTimeout(() => {
-          this.overlay.style.pointerEvents = 'none';
-          resolve();
-        }, fadeDuration * 1000);
-      }, fadeDuration * 1000);
-    });
+      // Fade back in
+      this.overlay.style.opacity = '0';
+      this.timer = setTimeout(() => { this.overlay.style.pointerEvents = 'none'; }, fadeDuration * 1000);
+    }, fadeDuration * 1000);
   }
 
   /** Immediately show a screen without fade */
@@ -81,6 +76,7 @@ export class ScreenManager {
   }
 
   dispose(): void {
+    clearTimeout(this.timer);
     this.screens.forEach((screen) => screen.dispose());
     this.screens.clear();
     this.overlay.remove();

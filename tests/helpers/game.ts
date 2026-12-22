@@ -49,18 +49,14 @@ export function stubPage(): EventTarget {
   vi.stubGlobal('navigator', { getGamepads: () => [] });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
   vi.stubGlobal('fetch', soundServer());
+  vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => setTimeout(() => draw(performance.now()), 16));
+  vi.stubGlobal('cancelAnimationFrame', clearTimeout);
   return window;
 }
 
 /** What the player can read on the page now, apart from what is hidden */
 export function pageShows(page: FakeElement, text: string): boolean {
-  return page.all().some((e) => {
-    if (!e.textContent.includes(text)) return false;
-    for (let at: FakeElement | null = e; at; at = at.parentElement) {
-      if (at.style.display === 'none' || at.style.visibility === 'hidden') return false;
-    }
-    return true;
-  });
+  return page.visibleText().includes(text);
 }
 
 /** A game that has only begun to load its sounds */

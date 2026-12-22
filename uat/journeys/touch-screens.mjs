@@ -7,7 +7,7 @@ export const slow = 1;
 export const context = { hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 } };
 
 const PARTS = {
-  title: '.menu-title', subtitle: '.menu-subtitle', credit: '.credits', text: '.telemetry-text',
+  title: '.menu-title', subtitle: '.menu-subtitle', credit: '.credits', text: '.telemetry-text', hint: '.continue-hint',
   LOADING: '.loading-screen', help: '.help-overlay', viewer: '.object-viewer-overlay',
 };
 const READABLE = 14;
@@ -49,10 +49,15 @@ export async function run(game) {
   const sees = words => game.page.evaluate(w => {
     const element = [...document.querySelectorAll('.telemetry-text')].find(e => e.textContent.includes(w));
     if (!element) return false;
-    const node = element.firstChild;
+    // The newest letters stand in elements of their own, because they fade in
+    const places = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) for (let i = 0; i < walker.currentNode.length; i++) places.push([walker.currentNode, i]);
+    const start = element.textContent.indexOf(w);
     const range = document.createRange();
-    range.setStart(node, node.textContent.indexOf(w));
-    range.setEnd(node, node.textContent.indexOf(w) + w.length);
+    range.setStart(...places[start]);
+    const [node, i] = places[start + w.length - 1];
+    range.setEnd(node, i + 1);
     const { top, bottom } = range.getBoundingClientRect();
     const window = element.parentElement.getBoundingClientRect();
     return top >= window.top - 1 && bottom <= window.bottom + 1;
@@ -62,8 +67,10 @@ export async function run(game) {
     await game.fingers({});
     await game.page.waitForTimeout(300);
   };
-  for (let i = 0; i < 60 && !(await game.text()).includes('drive them back'); i++) await game.wait(0.5);
-  game.expect('the text moves up while it is typed, so that the last line can be seen', await sees('drive them back'), await game.text());
+  // Before that there is nothing to scroll
+  for (let i = 0; i < 60 && !(await game.text()).includes('You will pilot'); i++) await game.wait(0.5);
+  game.expect('the text moves up while it is typed, so that the last line can be seen',
+    await sees('You will pilot') && !await sees('Forty centons ago'), await game.text());
   await drag(300, 100, 280);
   await drag(300, 100, 280);
   await drag(300, 100, 280);
@@ -72,10 +79,12 @@ export async function run(game) {
   await drag(300, 280, 60);
   await drag(300, 280, 60);
   await drag(300, 280, 60);
+  state = await game.wait(1.1);
+  game.expect('and it does not skip the story', state.screen === 'prologue', state.screen);
   for (let i = 0; i < 60 && !(await game.text()).includes('40AFFE]'); i++) await game.wait(0.5);
   await check('prologue', ['text', 'SKIP >>'], {
     also: async label => {
-      await game.wait(0.2); // Until the cursor blinks, which moves the text up on a phone that was turned
+      await game.wait(0.2); // Until the cursor blinks. With it the text moves up on a phone that was turned
       game.expect(`${label}: the last line can be seen`, await sees('40AFFE]'), 'not seen');
     },
   });
@@ -120,7 +129,7 @@ export async function run(game) {
   await game.setShip({ energyStore: 0 });
   await game.wait(14);
   game.expect('the end is told', /core containment failure Posthumous Rank: [A-Z]{4}/.test(await text()), await text());
-  await check('defeat', ['text', 'RETURN TO BASE']);
+  await check('defeat', ['text', 'hint', 'RETURN TO BASE']);
   await game.tap(/^RETURN TO BASE$/);
   state = await game.wait(4.1);
   game.expect('RETURN TO BASE by touch leads to the menu', state.screen === 'mainMenu' && await game.shows('START GAME'), state.screen);
@@ -135,7 +144,7 @@ export async function run(game) {
   await game.tap(/^fire/i);
   if (!await game.until(s => s.gameOver, 60)) throw new Error('The last enemy was not hit');
   await game.wait(12);
-  await check('victory', ['text', 'RETURN TO BASE']);
+  await check('victory', ['text', 'hint', 'RETURN TO BASE']);
   await game.tap(/^RETURN TO BASE$/);
   state = await game.wait(4.1);
   game.expect('and back to the menu again', state.screen === 'mainMenu', state.screen);

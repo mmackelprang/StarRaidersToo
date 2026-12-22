@@ -104,7 +104,7 @@ export class VoiceAnnouncer {
   }
 
   /** Fall silent, also with the clips that are still to come */
-  private stop(): void {
+  stop(): void {
     this.message += 1;
     for (const source of this.sources) source.stop();
     this.sources = [];

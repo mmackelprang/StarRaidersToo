@@ -11,6 +11,7 @@ import { ScreenManager } from '@/core/ScreenManager';
 import { MainMenu } from '@/screens/MainMenu';
 import { PrologueScreen } from '@/screens/PrologueScreen';
 import { GameOverScreen } from '@/screens/GameOverScreen';
+import { waitForResult } from '@/screens/ResultWait';
 
 const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 if (!canvas) {
@@ -20,9 +21,6 @@ if (!canvas) {
 const parent = canvas.parentElement!;
 const stateManager = new GameStateManager();
 const screenManager = new ScreenManager(parent);
-
-/** iOS lets the last explosion and the flash be seen before the result: boomAndLose(), justWin() */
-const SECONDS_UNTIL_RESULT = 2;
 
 // One for the whole page. The files come while the player is in the menu
 const audioManager = new AudioManager();
@@ -40,10 +38,10 @@ document.addEventListener('visibilitychange', followTab);
 followTab();
 
 let currentGame: Game | null = null;
-let resultTimer: ReturnType<typeof setTimeout> | undefined;
+let stopWaiting: (() => void) | undefined;
 
 function endCurrentGame(): void {
-  clearTimeout(resultTimer);
+  stopWaiting?.();
   currentGame?.dispose();
   currentGame = null;
 }
@@ -84,10 +82,10 @@ const gameScreen = {
       audioManager,
       stateManager,
       onGameEnd: (cause, ratio, scalar) => {
-        resultTimer = setTimeout(() => {
+        stopWaiting = waitForResult(() => {
           gameOverScreen.showWithResults(cause, ratio, scalar);
           screenManager.transitionTo('gameOver');
-        }, SECONDS_UNTIL_RESULT * 1000);
+        }, () => currentGame?.skipEnding());
       },
     });
   },

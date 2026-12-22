@@ -53,6 +53,17 @@ describe('The final flash', () => {
     expect(style.opacity).toBe('0');
   });
 
+  it('can be cut short, and is dark then', () => {
+    const { flash, style, watch } = setUp();
+    flash.play();
+    vi.advanceTimersByTime(450);
+    expect(style.opacity).toBe('0.25');
+    flash.stop();
+    expect(style.opacity).toBe('0');
+    expect(watch()).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('ends with dispose()', () => {
     const { flash } = setUp();
     flash.play();

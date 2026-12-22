@@ -9,7 +9,8 @@ const CREDIT_MESSAGES = [
   'based on STAR RAIDERS by Doug Neubauer',
   'Music by Neon Insect',
   'Special thanks to Lorenz Wiest',
-  'Programmed and designed by Jeff Glasse',
+  'iOS Version Programmed and designed by Jeff Glasse',
+  'Typescript port by Mark Mackelprang',
   'With many thanks to Aimee for her infinite patience',
   'Copyright 2023 Nine Industries. All Rights Reserved.',
 ] as const;

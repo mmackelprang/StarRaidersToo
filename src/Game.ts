@@ -631,6 +631,12 @@ export class Game {
     }
   }
 
+  /** The player does not wait for the result: no more flashes and words */
+  skipEnding(): void {
+    this.finalFlash.stop();
+    this.voiceAnnouncer.stop();
+  }
+
   /**
    * Apply joystick, keys and gamepad to rotate the sectorObjectsNode.
    * Ported from ZylonGameViewController.turnShip() lines 1219-1239.

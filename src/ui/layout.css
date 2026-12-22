@@ -30,6 +30,7 @@
   --story-width: 80%;
   --skip-edge: 40px;
   --return-bottom: 60px;
+  --return-height: calc(1.7vw + 2vh); /* Of RETURN TO BASE, for the hint above it */
 }
 
 /* Where they would become too small to read or to touch */
@@ -48,7 +49,15 @@
     --story-width: min(100%, 90ch);
     --skip-edge: 12px;
     --return-bottom: 12px;
+    --return-height: 44px;
   }
+}
+
+/* What is still to be typed takes its place from the start, so that nothing moves. Only this way it is no text of
+   the page yet: nobody can select it, and no screen reader says it */
+.text-ahead::after {
+  content: attr(data-text);
+  visibility: hidden;
 }
 
 .menu-settings {
