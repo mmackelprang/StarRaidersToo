@@ -52,7 +52,7 @@ export class SectorObjectsNode {
   }
 
   /**
-   * Rotate around an axis by a given angle (radians).
+   * Rotate around an axis of the player's view by a given angle (radians), however the sector is turned.
    * This matches the SceneKit rotate() pattern:
    *   SCNMatrix4Mult(node.worldTransform, SCNMatrix4MakeRotation(angle, axis))
    *
@@ -66,9 +66,9 @@ export class SectorObjectsNode {
     const incrementalRotation = Quaternion.RotationAxis(axis, angle);
     const currentRotation = this.node.rotationQuaternion ?? Quaternion.Identity();
 
-    // Multiply: current * incremental (world-space accumulation)
-    // This matches SCNMatrix4Mult(worldTransform, rotationMatrix)
-    this.node.rotationQuaternion = currentRotation.multiply(incrementalRotation);
+    // The right one applies first, unlike in SCNMatrix4Mult(worldTransform, rotationMatrix). The other way
+    // round this would be an axis of the sector: after half a turn, up would be down
+    this.node.rotationQuaternion = incrementalRotation.multiply(currentRotation);
   }
 
   /**

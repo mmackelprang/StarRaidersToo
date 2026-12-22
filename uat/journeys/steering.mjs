@@ -32,6 +32,10 @@ export async function run(game) {
     }
   }
 
+  await game.hold('d', 200); // A quarter of a turn: 0.008 in each step
+  const up = await after('w');
+  game.expect('w: up moves the view straight up after a turn too', up.y < -10 && Math.abs(up.x) < 3, up);
+
   await game.press('9');
   const before = await game.hold('d', 100);
   const later = await game.step(5);

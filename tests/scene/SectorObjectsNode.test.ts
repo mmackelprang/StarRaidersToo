@@ -18,6 +18,18 @@ describe('SectorObjectsNode', () => {
     expect(back.z).toBeCloseTo(-30, 4);
   });
 
+  it.each([0, 0.5, Math.PI / 2, Math.PI, -2])('a push up moves the view up and rolls nothing, also after a turn by %d', (yaw) => {
+    const sector = new SectorObjectsNode(createTestScene());
+    sector.applyJoystickInput(0, yaw);
+    const ahead = sector.toLocal(new Vector3(0, 0, -30));
+    const right = sector.toLocal(new Vector3(30, 0, 0));
+    sector.applyJoystickInput(0.3, 0);
+    const seen = sector.toWorld(ahead);
+    expect(seen.x).toBeCloseTo(0, 4);
+    expect(seen.y).toBeCloseTo(30 * Math.sin(0.3), 4);
+    expect(sector.toWorld(right).y).toBeCloseTo(0, 4);
+  });
+
   it('a push to the right turns what is ahead to the left', () => {
     const sector = new SectorObjectsNode(createTestScene());
     sector.applyJoystickInput(0, Math.PI / 2);
