@@ -38,7 +38,7 @@ Defaults this plan uses unless the owner says otherwise.
 | D5 | Shield strength by voice (iOS has the files, never plays them) | Play it after each hit. `VoiceAnnouncer.announceShields()` exists for it |
 | D6 | Pause | P, as `pauseGame()` on iOS. Hiding the tab pauses too |
 | D7 | Start the galactic map in 2D or 3D? | 2D, with a button for 3D. iOS starts in 3D, but 2D works for keyboard and touch today |
-| D8 | Detailed iOS models (`public/models/*.glb`, 17 MB, only on one computer) | Not in this plan. They need a decision on size and on the missing licence of the iOS repository |
+| D8 | Detailed iOS models | Task 14. The owner approved publishing the four restored models on 2026-12-22, knowing that the iOS repository has no licence. Fighters use their own model, where iOS shows the Scout |
 | D9 | System damage, fleets that move, sieges, companion controller | Not in this plan. iOS has only stubs, so each needs a design first |
 
 ## Global Constraints
@@ -47,7 +47,7 @@ Defaults this plan uses unless the owner says otherwise.
 - Player's view: x right, y up, **-z ahead**. Never compare a local position with a world position.
 - Game logic uses `GameClock` (from Task 6 on), never `setTimeout`, `Date.now()` or `performance.now()`. Pure decoration (flashes, typed letters, menu fades) may use browser timers, cleared in `dispose()`.
 - The game loads nothing from other servers.
-- No new runtime dependencies.
+- No new runtime dependencies, except `@babylonjs/loaders` in Task 14.
 - A fix removes its entries from `uat/known-failures.mjs` in the same commit. Nothing else may be added there without a reason that names a task.
 - Tests run the real classes. No unit test over 5 seconds, no fixed ports, no shared files.
 - Player text uses the iOS wording.
@@ -310,6 +310,33 @@ The files are right since `tools/port_audio.py`; this task plays them as iOS doe
 - [ ] **Step 3:** Map: a button `3D` / `2D` that beeps and swaps `ClassicMapRenderer` and `GalacticMap3D` with the same target. Dragging turns it, pinching zooms from 0.75 to 1.2.
 - [ ] **Step 4:** Remove the `Task 12` entries. `KNOWN_FAILURES` is now empty. Run everything, look at the screenshots, commit `feat: touch controls and the 3D map`.
 
+### Task 14: The real iOS models
+
+Runs after Task 12 and before Task 13. The owner approved on 2026-12-22 that the four restored models are published in this repository.
+
+**Files:**
+- Modify: `tools/scn2glb.py`, `src/entities/HumonShip.ts`, `src/entities/ZylonStation.ts`, `src/ui/ObjectViewer.ts`, `src/Game.ts`, `src/scene/SceneSetup.ts`, `.gitignore`, `package.json`, `docs/uat/README.md`
+- Create: `src/models/ModelLibrary.ts`, `public/models/{scout,fighter,destroyer,station}.glb`, `tools/test_scn2glb.py`, `tests/models/ModelLibrary.test.ts`, `uat/journeys/models.mjs`
+
+**Interfaces:**
+- Produces: `ModelLibrary.load(scene, onProgress?): Promise<string[]>` (names that failed, never rejects); `ModelLibrary.attach(kind: 'scout' | 'fighter' | 'destroyer' | 'station', parent: TransformNode): boolean`, false when that model is not loaded, and the caller builds today's simple shape instead.
+
+**What the old converter got wrong** (each needs a failing test on a small archive built in the test, not on the iOS files):
+1. Dictionaries also come as `NS.key.0` / `NS.object.0`. Missed, so station and Fighter lost every texture.
+2. Polygon elements (`primitiveType` 4) hold the vertex count of every polygon first, then the indices. Read as indices, so the Scout was scrambled.
+3. Only the smallest mesh and one material were kept. Keep every visible mesh that has a material, one primitive per element, element i with material i.
+4. Node transforms and skins were ignored. Bake the rest pose: weight * bone world * inverse bind * base bind.
+5. Metal, roughness and occlusion were ignored, and every material got metal 0.8.
+
+- [ ] **Step 1:** Converter: tests, then fix. Command line: input, output, `--max-texture` (default 2048). WebP textures (`EXT_texture_webp`). The station uses the PNG originals of its JPG textures. The source folder is an argument; no paths of this computer in the code.
+- [ ] **Step 2:** Convert the four models. Expected parts: Scout 126288 + 12522 vertices, Fighter 3 meshes, Destroyer 7702 vertices, station 63792 vertices without its `Cube`. Merge equal vertices of the Scout and use 1024 textures there if no difference is visible: at most 3 MB for it, 13 MB for all four. Look at renders of old and new side by side.
+- [ ] **Step 3:** `ModelLibrary`: `@babylonjs/loaders` at the version of `@babylonjs/core` (only the glTF part) is the one allowed new runtime dependency. Load each file once, then attach instances or clones that share geometry, materials and textures; disposing a ship must not dispose the shared ones. Loads in the background and never holds up the start: a ship that appears before its model is ready keeps the simple shape.
+- [ ] **Step 4:** Use them. Scout and Destroyer at the size of the iOS scene; station at scale 0.5 as on iOS; Fighter with its own model (iOS shows the Scout), scaled to 10 wide. The nose is at -z, towards the player. Hit boxes do not change. The fly-in still scales from 0.1 to 1. Bound textures and shaders are compiled before the first ship appears, so the first fight does not stutter.
+- [ ] **Step 5:** Metal needs something to reflect: a small environment made in code or stored in the repository, never from another server. It must not change the look of the stars, HUD or tunnel.
+- [ ] **Step 6:** Journey `models`: all three ship types and the station show the real model (state from the `__uat` hook) with a screenshot of each in front and close up; with the model files blocked, the game starts and shows the simple shapes, without a page error. The object viewer shows the same models.
+- [ ] **Step 7:** Measure and report: total download, frame time with 3 ships and with the station before and after, on the software renderer of the suite. Report it, do not guess at phones.
+- [ ] **Step 8:** `.gitignore` lets exactly the four new files through; the old names stay ignored. README credits ZylonDefenders by jglasse as the source of models and sounds and says that it has no licence. Run everything, commit `feat: the detailed ships and station of the iOS game`.
+
 ### Task 13: Finish
 
 **Files:**
@@ -319,10 +346,10 @@ The files are right since `tools/port_audio.py`; this task plays them as iOS doe
 - [ ] **Step 1:** Run `npm run uat`, `-- --seed 42` and `-- --seed 99`. Expected: exit 0, no known failures.
 - [ ] **Step 2:** Have a tester agent play missions 1 to 9 of `docs/uat/README.md` section 5 against `npx vite preview` for what needs no `__uat`, else the dev server. Each confirmed bug becomes a failing check, then a fix.
 - [ ] **Step 3 (owner):** Try it on a real phone and with a real gamepad. The suite only simulates both.
-- [ ] **Step 4:** Update the README's controls and difficulty order, and move D8 and D9 to `archive/FUTURE_WORK.md` with their open questions.
+- [ ] **Step 4:** Update the README's controls and difficulty order, and move D9 to `archive/FUTURE_WORK.md` with its open questions.
 - [ ] **Step 5:** `gate full`, push, pull request, `gate publish`, and merge when everything is green (approved by the owner on 2026-12-22).
 
 ## Order
 
-1 and 2 come first. 3, 4 and 5 follow in any order. 6 needs 5; 7 needs 6; 8 and 9 need 2; 10 needs 7; 11 needs 10; 12 needs 5; 13 is last. After Task 6 the game is
+1 and 2 come first. 3, 4 and 5 follow in any order. 6 needs 5; 7 needs 6; 8 and 9 need 2; 10 needs 7; 11 needs 10; 12 needs 5; 14 needs 8, 11 and 12; 13 is last. After Task 6 the game is
 correct to play; after Task 12 it is complete.
