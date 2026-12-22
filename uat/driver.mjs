@@ -14,6 +14,8 @@ import { countListeners, installEar, seedRandom } from './lib/page-setup.mjs';
 export const FRAME_MS = 16;
 /** The game counts in steps of this length, a little longer than a frame */
 const STEP_MS = 1000 / 60;
+/** Fractions of a step add up to almost, but not exactly, a whole one */
+const ROUNDING = 1e-6;
 const SETTINGS_KEY = 'starRaidersToo_settings';
 
 export const SCOUT = 0;
@@ -136,24 +138,34 @@ export class Game {
   async step(steps = 1) {
     let left = steps;
     let last = await this.#stepsPlayed();
-    let hidden = false;
-    while (left > 0) {
-      if (left > 2 && !hidden) {
-        await this.page.evaluate(() => window.__uat.draw(false));
-        hidden = true;
-      } else if (left <= 2 && hidden) {
-        await this.page.evaluate(() => window.__uat.draw(true));
-        hidden = false;
-      }
-      // Never more frames than steps are left. In pieces, as in wait()
-      const frames = Math.min(60, left > 2 ? Math.floor(((left - 2) * STEP_MS) / FRAME_MS) : 1);
+    const playFrames = async frames => {
       await this.#play(frames * FRAME_MS);
       const now = await this.#stepsPlayed();
-      if (now === null || last === null) left -= frames;
+      if (now === null || last === null) left -= (frames * FRAME_MS) / STEP_MS;
       else left -= now < last ? now : now - last; // Fewer than before: this is another game
       last = now;
+    };
+    if (left > 2) {
+      await this.#withoutDrawing(async () => {
+        // Never more frames than leave 2 steps. In pieces, as in wait()
+        while (left > 2) await playFrames(Math.max(1, Math.min(60, Math.floor(((left - 2) * STEP_MS) / FRAME_MS))));
+      });
     }
+    do await playFrames(1); while (left > ROUNDING);
     return this.state();
+  }
+
+  /** Drawing is on again afterwards, whatever happens */
+  async #withoutDrawing(work) {
+    const draw = on => this.page.evaluate(o => window.__uat.draw(o), on);
+    try {
+      await draw(false);
+      await work();
+    } catch (error) {
+      await draw(true).catch(() => {}); // The first error says more
+      throw error;
+    }
+    await draw(true);
   }
 
   async #stepsPlayed() {
@@ -163,10 +175,10 @@ export class Game {
   /** Let the game go on for some seconds of its own time. Every frame is played, only the last one is drawn */
   async wait(seconds) {
     const total = Math.round(seconds * 1000);
-    await this.page.evaluate(() => window.__uat.draw(false));
-    // In pieces, so that the runner sees progress on a slow computer
-    for (let left = total - FRAME_MS; left > 0; left -= 1000) await this.#play(Math.min(left, 1000));
-    await this.page.evaluate(() => window.__uat.draw(true));
+    await this.#withoutDrawing(async () => {
+      // In pieces, so that the runner sees progress on a slow computer
+      for (let left = total - FRAME_MS; left > 0; left -= 1000) await this.#play(Math.min(left, 1000));
+    });
     await this.#play(Math.min(total, FRAME_MS));
     return this.state();
   }
