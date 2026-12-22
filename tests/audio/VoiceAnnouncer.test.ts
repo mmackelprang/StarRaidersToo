@@ -39,6 +39,12 @@ describe('Shield announcements', () => {
     expect(started).toEqual(['Shields70']);
   });
 
+  it.each([[95, 90], [100, 100], [7, 10]])('says no more than there is: at %i it says %i, the lowest clip being 10', (strength, said) => {
+    const { voice, started } = setUp();
+    voice.announceShields(strength);
+    expect(started).toEqual([`Shields${said}`]);
+  });
+
   it('waits for the end of another message, then says only the latest strength', () => {
     const { voice, started } = setUp();
     voice.announceSector(0); // 3 clips

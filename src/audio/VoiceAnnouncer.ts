@@ -57,8 +57,8 @@ export class VoiceAnnouncer {
     } else if (this.playing) {
       this.waitingStrength = percentage;
     } else {
-      // Round to nearest 10
-      const rounded = Math.round(percentage / 10) * 10;
+      // Tens only, rounded down so that the voice never says more than the HUD shows
+      const rounded = Math.floor(percentage / 10) * 10;
       const clamped = Math.max(10, Math.min(100, rounded));
       this.playSequence([`Shields${clamped}`]);
     }
