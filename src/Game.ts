@@ -44,6 +44,7 @@ import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
 import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
 import { randIntRange } from '@/utils/MathUtils';
+import { ModelLibrary } from '@/models/ModelLibrary';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { PauseOverlay } from '@/ui/PauseOverlay';
 import { FinalFlash } from '@/ui/FinalFlash';
@@ -138,6 +139,7 @@ export class Game {
     this.setupPostProcessing();
     this.startGameLoop();
     this.pauseIfHidden(); // Hidden while the sounds were loading
+    void this.loadModels();
   }
 
   private get parentElement(): HTMLElement {
@@ -157,6 +159,13 @@ export class Game {
     this.audioManager.getContext(); // Allowed, because it took a click to get here
     void loadAudio(this.audioManager, MUSIC).then(warnOfMissing);
     warnOfMissing(await preloadAudio(this.audioManager, EFFECTS, (done, total) => this.loadingScreen.update(done, total)));
+  }
+
+  /** In the background, and only now, so that the start does not wait for them. Without them ships have simple shapes */
+  private async loadModels(): Promise<void> {
+    const missing = await ModelLibrary.load(this.ctx.scene);
+    if (this.listeners.signal.aborted) return; // Closed meanwhile
+    if (missing.length > 0) console.warn(`Models that could not be loaded: ${missing.join(', ')}`);
   }
 
   private setupAudio(): void {

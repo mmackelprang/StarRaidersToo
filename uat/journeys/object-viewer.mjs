@@ -3,11 +3,13 @@ import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'object-viewer';
 
+const isDome = (r, g, b) => b > 120 && b > 1.5 * r;
 /** What tells the pixels of each object from the black of space and the green of texts and crosshairs */
 const OBJECTS = [
-  { name: 'Humon Scout', look: 'red', is: (r, g, b) => r > 60 && r > 1.4 * g && r > 1.4 * b },
-  { name: 'Humon Destroyer', look: 'crimson', is: (r, g, b) => r > 60 && r > 1.4 * g && b > 1.2 * g },
-  { name: 'Zylon Station', look: 'blue-grey', is: (r, g, b) => r > 40 && b > r && b < 2 * r },
+  { name: 'Humon Scout', look: 'steel', is: (r, g, b) => r > 60 && b > 1.05 * r && b < 1.5 * r },
+  { name: 'Humon Fighter', look: 'bronze', is: (r, g, b) => r > 60 && r > 1.1 * g && g > 1.1 * b },
+  { name: 'Humon Destroyer', look: 'bronze', is: (r, g, b) => r > 60 && r > 1.1 * g && g > 1.1 * b },
+  { name: 'Zylon Station', look: 'blue on its domes', is: isDome },
   { name: 'Zylon Torpedo', look: 'cyan', is: (r, g, b) => r < 100 && g > 150 && b > 200 },
   { name: 'Humon Torpedo', look: 'orange-red', is: (r, g, b) => r > 200 && g < 130 && b < 80 },
 ];
@@ -16,13 +18,14 @@ const MIDDLE = { x: 300, y: 160, width: 360, height: 260 };
 /** Where the torpedo in flight was to be seen, away from every object */
 const ASIDE = { x: 720, y: 160, width: 240, height: 340 };
 const ENOUGH = 2000;
-/** The end of the arm of the station that points at the camera, at the bottom of the view */
-const NEAR_ARM = { x: 180, y: 430, width: 600, height: 70 };
+/** Where the dome of the station that is nearest to the camera is, in front of the big one */
+const NEAR_DOME = { x: 180, y: 300, width: 600, height: 200 };
 
 const channels = pixel => [pixel >> 16, (pixel >> 8) & 255, pixel & 255];
 
 export async function run(game) {
   await game.start({ galaxy: { ...QUIET_GALAXY, 75: [SCOUT] } });
+  await game.modelsLoaded();
   await game.press('Space');
   const fired = await game.step(12);
   const before = await game.press('F10');
@@ -41,25 +44,25 @@ export async function run(game) {
     await game.screenshot(`object-${i + 1}`);
     await game.press('n');
   }
-  game.expect('N comes back to the first', await game.shows('Humon Scout (1/5)'), await game.text());
+  game.expect('N comes back to the first', await game.shows('Humon Scout (1/6)'), await game.text());
   game.expect('nothing of the game is in the picture, such as a torpedo in flight',
     fired.torpedoes.length === 1 && inside.every(brightest => brightest < 10), inside);
 
-  await game.press('n');
-  await game.press('n');
-  /** How far the near arm is right of the middle, in pixels */
-  const armAfter = async key => {
+  for (let i = 0; i < 3; i++) await game.press('n');
+  /** How far the nearest dome of the station goes to the right when the camera moves, in pixels */
+  const domeAt = async (...keys) => {
     await game.press('r');
-    for (let i = 0; i < 3; i++) await game.press(key);
-    const places = (await game.colours(NEAR_ARM)).flatMap((p, i) => (OBJECTS[2].is(...channels(p)) ? [i % NEAR_ARM.width] : []));
-    return Math.round(places.reduce((sum, x) => sum + x, 0) / places.length - NEAR_ARM.width / 2);
+    for (const key of keys) await game.press(key);
+    const places = (await game.colours(NEAR_DOME)).flatMap((p, i) => (isDome(...channels(p)) ? [i % NEAR_DOME.width] : []));
+    return Math.round(places.reduce((sum, x) => sum + x, 0) / places.length);
   };
-  const arm = { left: await armAfter('ArrowLeft'), right: await armAfter('ArrowRight') };
-  game.expect('the camera goes where the arrow points, so the near side goes the other way', arm.left > 30 && arm.right < -30, arm);
+  const start = await domeAt();
+  const dome = { left: await domeAt('ArrowLeft', 'ArrowLeft', 'ArrowLeft') - start, right: await domeAt('ArrowRight', 'ArrowRight', 'ArrowRight') - start };
+  game.expect('the camera goes where the arrow points, so the near side goes the other way', dome.left > 20 && dome.right < -20, dome);
 
   let state = await game.press('Escape');
   game.expect('Escape goes back to the game', !state.paused && !await game.shows('OBJECT VIEWER'), state.paused);
-  const cyan = (await game.colours({ x: 480, y: 270, width: 400, height: 200 })).filter(p => OBJECTS[3].is(...channels(p))).length;
+  const cyan = (await game.colours({ x: 480, y: 270, width: 400, height: 200 })).filter(p => OBJECTS[4].is(...channels(p))).length;
   game.expect('and the torpedo flies on where it can be seen', state.torpedoes.length === 1 && cyan > 0, [state.torpedoes, cyan]);
   await game.press('F10');
   state = await game.press('F10');

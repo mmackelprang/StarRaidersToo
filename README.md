@@ -68,7 +68,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 | `src/audio/` | AudioManager, PhotonSoundPool, EngineSound, VoiceAnnouncer, SoundEffects |
 | `src/ui/` | HudOverlay, ScannerDisplay, TacticalDisplay, AlertSystem, GalacticMap3D |
 | `src/screens/` | MainMenu, PrologueScreen, GameOverScreen |
-| `src/models/` | Procedural 3D ship models (HumonScout, HumonDestroyer, ZylonStation) |
+| `src/models/` | ModelLibrary (the detailed ships and station), and simple shapes for as long as those are not there |
 | `src/particles/` | ExplosionEffect, TorpedoTrail, GameParticles |
 | `src/network/` | CompanionProtocol, WebSocketServer (stub), CommandRouter |
 | `src/core/` | Constants, types, GameStateManager, RankCalculator, ScreenManager |
@@ -76,7 +76,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 ### Key Design Decisions
 
 - **Ship at origin**: The player ship sits at the world origin. `SectorObjectsNode` rotates around it via quaternion multiplication to simulate steering — matching the iOS SceneKit paradigm.
-- **Programmatic models**: All 3D models are built from Babylon.js primitives (no imported mesh files) for zero external asset dependencies.
+- **Original models**: `public/models` holds the three Humon ships and the station of the iOS game as glTF files, 9 MB in all. They load in the background after the start. A ship that appears before that has a simple shape made of Babylon.js primitives, and keeps it. `python tools/scn2glb.py <file>.scn public/models/<name>.glb` makes them from the SceneKit files of ZylonDefenders (`HumonScout` with `--max-texture 1024`, `HumonFighter`, `HumonHunter` as `destroyer`, `zylonStation`). It needs Python 3 with numpy and Pillow, and so do its tests, which do not need the iOS files: `python -m unittest discover -s tools -p "test_scn2glb.py"`.
 - **Integer division porting**: Swift integer division is ported as `Math.trunc(a / b)` applied per operand, not to the whole expression.
 - **No other servers**: The game asks only the server it came from for files. It waits for the effects and voices under `LOADING 12 / 75`, never longer than 10 seconds without news; the music comes in the background.
 - **Original sounds**: `public/audio` holds the sounds of the iOS game as MP3s. `python tools/port_audio.py check --source <ZylonDefenders/zylons>` compares them with the originals, and `convert` ports them again.
@@ -94,6 +94,8 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 
 Based on *Star Raiders* by Doug Neubauer. iOS version (*Zylon Defenders*) by Jeff Glasse / Nine Industries. Music by Neon Insect. Special thanks to Lorenz Wiest for the [Star Raiders 6502 disassembly](https://github.com/lwiest/StarRaiders).
 
+The models in `public/models` and the sounds in `public/audio` come from [ZylonDefenders](https://github.com/jglasse/ZylonDefenders) by jglasse, which has no licence. They belong to their authors.
+
 ## License
 
-MIT
+MIT, for the code. It does not cover the models and sounds of ZylonDefenders.

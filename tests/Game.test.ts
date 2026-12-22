@@ -921,7 +921,7 @@ describe('Loading', () => {
     expect(warn.mock.calls.flat().join()).toContain('zylonHope');
   });
 
-  it('happens once: a second game shows nothing and asks for nothing', async () => {
+  it('happens once: a second game shows nothing and asks for no sound', async () => {
     const server = serve('death', never);
     const audio = new AudioManager();
     const first = openGame(audio);
@@ -932,7 +932,7 @@ describe('Loading', () => {
     expect(pageShows(second.page, 'LOADING')).toBe(false);
     await seconds(0);
     expect(second.uat.snapshot().playing).toBe(true);
-    expect(server).not.toHaveBeenCalled();
+    expect(server.mock.calls.filter(([url]) => url.endsWith('.mp3'))).toEqual([]);
     second.game.dispose();
   });
 

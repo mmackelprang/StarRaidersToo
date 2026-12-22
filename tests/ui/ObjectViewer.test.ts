@@ -6,11 +6,13 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { TorpType } from '@/core/types';
 import { Torpedo } from '@/entities/Torpedo';
+import { ModelLibrary } from '@/models/ModelLibrary';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { FakeElement, fakeEvent, stubBrowser } from '../helpers/dom';
+import { modelServer } from '../helpers/models';
 import { createTestScene } from '../helpers/scene';
 
-const OBJECTS = 5;
+const OBJECTS = 6;
 
 let scene: Scene;
 let viewer: ObjectViewer;
@@ -92,6 +94,26 @@ describe('The object viewer', () => {
       press(code);
       camera.computeWorldMatrix();
       expect([code, Math.sign(onScreen(inFront)[axis])]).toEqual([code, -sign]);
+    }
+  });
+
+  it.each(['simple', 'detailed'])('shows all of every object, as large as fits, with the %s models', async (models) => {
+    if (models === 'detailed') {
+      vi.stubGlobal('fetch', modelServer().fetch);
+      expect(await ModelLibrary.load(scene)).toEqual([]);
+    }
+    viewer.enter();
+    for (let i = 0; i < OBJECTS; i++) {
+      const container = scene.transformNodes.find((node) => node.name === 'objectViewerContainer')!;
+      expect(ModelLibrary.isShownBy(container)).toBe(models === 'detailed' && i < 4);
+      scene.activeCamera!.computeWorldMatrix();
+      const reach = Math.max(...container.getChildMeshes().flatMap((mesh) => {
+        mesh.computeWorldMatrix(true);
+        return mesh.getBoundingInfo().boundingBox.vectorsWorld.map((corner) => Math.abs(onScreen(corner).y));
+      }));
+      expect(reach).toBeGreaterThan(0.2);
+      expect(reach).toBeLessThan(0.95);
+      press('KeyN');
     }
   });
 

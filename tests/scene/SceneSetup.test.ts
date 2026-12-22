@@ -2,10 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createScene } from '@/scene/SceneSetup';
 import { fakeEvent, stubBrowser } from '../helpers/dom';
 
-vi.mock('@babylonjs/core/Engines/engine', async () => {
-  const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
-  return { Engine: class extends NullEngine { constructor() { super(); } } };
-});
+vi.mock('@babylonjs/core/Engines/engine', async () => (await import('../helpers/engine')).fakeEngineModule());
 
 afterEach(() => { vi.unstubAllGlobals(); });
 

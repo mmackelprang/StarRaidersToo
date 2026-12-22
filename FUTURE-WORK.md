@@ -6,165 +6,9 @@ This document tracks all known gaps between the original iOS Zylon Defenders gam
 
 ## 1. Converting iOS 3D Models (.scn) to Web-Ready Format
 
-The iOS game uses Apple SceneKit `.scn` files with PBR texture sets. These are binary property list archives (`bplist00`) containing serialized `NSKeyedArchiver` objects — they cannot be loaded directly in a browser. The current TS port uses procedural Babylon.js geometry as a substitute.
-
-### Source Assets
-
-Located at the iOS project path (not checked into this repo):
-
-| File | Size | Description |
-|------|------|-------------|
-| `HumonScout.scn` | 7.1 MB | Primary enemy scout ship |
-| `HumonHunter.scn` | 419 KB | Destroyer / hunter-class ship |
-| `HumonFighter.scn` | 640 KB | Fighter variant (defined but unused in iOS code) |
-| `zylonStation.scn` | 3.1 MB | Zylon starbase / repair station |
-| `galacticmap.scn` | 13 MB | 3D galaxy map visualization |
-| `galacticmap.dae` | 29 MB | Collada mesh for galaxy (already web-convertible) |
-| `Scanner.scn` | 24 KB | Tactical scanner display model |
-| `meteor_NM_7366.scn` | 175 KB | Asteroid with normal maps |
-| 6x `.scnp` files | ~46 KB | Particle system definitions |
-
-PBR texture sets (per model):
-- `HUMON Textures/Atari 1_BaseColor.png`, `_AO.png`, `_Emissive.png`, `_Height.png`, `_Metallic.png`, `_Normal.png`, `_Roughness.png`
-- `BaseStarTextures/Atari 2_BaseColor.png`, `_AO.png`, `_Emissive.png`, `_Height.png`, `_Metallic.png`, `_Normal.png`, `_Roughness.png`
-
-### Option A: Export via Mac + Xcode (Recommended)
-
-Requires a Mac with Xcode installed. This is the most reliable path.
-
-**Step 1 — Open in Xcode Scene Editor**
-```
-1. Open the iOS project in Xcode (zylondefenders.xcodeproj)
-2. Navigate to the zylons/ folder in the project navigator
-3. Double-click any .scn file to open in the SceneKit Editor
-4. Verify the model renders correctly with materials
-```
-
-**Step 2 — Export to Collada (.dae)**
-```
-1. In the SceneKit Editor, select File → Export Scene...
-2. Choose "Collada (.dae)" as the format
-3. Save each model:
-   - HumonScout.scn  → HumonScout.dae
-   - HumonHunter.scn → HumonHunter.dae
-   - zylonStation.scn → ZylonStation.dae
-4. Ensure "Include embedded textures" is checked if available
-```
-
-**Step 3 — Convert Collada to glTF/GLB**
-```bash
-# Install the glTF pipeline tool
-npm install -g gltf-pipeline
-# Or use the Khronos COLLADA2GLTF converter
-npm install -g collada2gltf
-
-# Convert each .dae to .glb (binary glTF, single file)
-collada2gltf -i HumonScout.dae -o HumonScout.glb
-collada2gltf -i HumonHunter.dae -o HumonHunter.glb
-collada2gltf -i ZylonStation.dae -o ZylonStation.glb
-
-# Alternative using gltf-pipeline for optimization
-gltf-pipeline -i HumonScout.gltf -o HumonScout.glb --draco.compressionLevel=7
-```
-
-**Step 4 — Apply PBR Textures (if not embedded)**
-```
-If textures were not embedded during export:
-1. Open each .gltf (text format) in a text editor
-2. Add material references to the PBR texture files:
-   - baseColorTexture → Atari 1_BaseColor.png
-   - metallicRoughnessTexture → combine Metallic + Roughness channels
-   - normalTexture → Atari 1_Normal.png
-   - occlusionTexture → Atari 1_AO.png
-   - emissiveTexture → Atari 1_Emissive.png
-3. Re-pack to .glb: gltf-pipeline -i model.gltf -o model.glb
-```
-
-**Step 5 — Optimize for Web**
-```bash
-# Compress with Draco (reduces file size 60-90%)
-gltf-pipeline -i model.glb -o model-optimized.glb --draco.compressionLevel=7
-
-# Or use gltfpack for aggressive optimization
-gltfpack -i model.glb -o model-optimized.glb -tc -cc
-
-# Target sizes: <500KB per ship model, <1MB for station
-```
-
-**Step 6 — Integrate into Babylon.js**
-```typescript
-// In each model file (e.g., HumonScoutModel.ts):
-import { SceneLoader } from '@babylonjs/core/Loading/sceneLoader';
-import '@babylonjs/loaders/glTF';
-
-export async function loadHumonScoutModel(scene: Scene, parent: TransformNode): Promise<void> {
-  const result = await SceneLoader.ImportMeshAsync('', '/models/', 'HumonScout.glb', scene);
-  result.meshes.forEach(mesh => { mesh.parent = parent; });
-  // Scale to match physics bounding box (10w x 5h x 5d)
-  parent.scaling = new Vector3(0.06, 0.06, 0.06); // adjust per model
-}
-```
-
-**Step 7 — Update Entity Classes**
-```
-1. Change model creation from synchronous to async (await loadHumonScoutModel)
-2. Add loading state / placeholder while model loads
-3. Place .glb files in public/models/
-4. Update vite.config.ts if needed for asset handling
-5. Remove procedural model code once .glb models are verified
-```
-
-### Option B: Export via Blender (Mac or Windows)
-
-Requires Blender with the SceneKit import plugin, which has limited support.
-
-```
-1. Install Blender (blender.org)
-2. Install a .scn importer plugin (community-maintained, reliability varies)
-   - Search: "Blender SceneKit importer" or "blender .scn import"
-   - Alternative: use Apple's scntool CLI (Mac only) to convert .scn → .dae first
-3. Import the .dae or .scn into Blender
-4. Verify mesh integrity and material assignments
-5. Export as glTF 2.0 (.glb):
-   File → Export → glTF 2.0
-   - Format: GLB
-   - Include: Selected Objects
-   - Transform: +Y Up
-   - Geometry: Apply Modifiers, UVs, Normals, Tangents
-   - Material: Export Materials
-6. Follow Steps 5-7 from Option A
-```
-
-### Option C: Collada Direct Conversion (galacticmap.dae only)
-
-The `galacticmap.dae` file is already in Collada format and can be converted without a Mac:
-
-```bash
-npm install -g collada2gltf
-collada2gltf -i galacticmap.dae -o galacticmap.glb
-gltf-pipeline -i galacticmap.glb -o galacticmap-optimized.glb --draco.compressionLevel=7
-```
-
-### Option D: Python Binary Extraction (Experimental)
-
-Attempt to parse the `.scn` binary directly. This is fragile and may not work for all models.
-
-```python
-import plistlib
-
-# .scn files are NSKeyedArchiver binary plists
-with open('HumonScout.scn', 'rb') as f:
-    data = plistlib.load(f)
-
-# Navigate the $objects array looking for mesh geometry data
-# SCNGeometrySource contains vertex positions, normals, UVs
-# SCNGeometryElement contains triangle index data
-# This requires understanding NSKeyedArchiver serialization format
-
-# If successful, write extracted vertices/faces to .obj or .gltf
-```
-
-This approach requires deep knowledge of Apple's `NSKeyedArchiver` format and SceneKit's internal class hierarchy. It is not recommended unless all other options are exhausted.
+Done for the three ships and the station: `tools/scn2glb.py` reads the SceneKit files directly, and `public/models` holds the
+results. See "Original models" in the README. Not converted: `galacticmap.scn` and `Scanner.scn`, which the game draws in code,
+and `meteor_NM_7366.scn`, which iOS does not use.
 
 ---
 
@@ -288,11 +132,11 @@ This approach requires deep knowledge of Apple's `NSKeyedArchiver` format and Sc
 
 | Task | Description |
 |------|-------------|
-| Export .scn → .dae via Xcode | Follow Section 1, Option A, Steps 1-2 |
-| Convert .dae → .glb with PBR textures | Follow Section 1, Option A, Steps 3-5 |
-| Integrate .glb into Babylon.js | Follow Section 1, Option A, Steps 6-7 |
+| Export .scn → .dae via Xcode | Done, see Section 1 |
+| Convert .dae → .glb with PBR textures | Done, see Section 1 |
+| Integrate .glb into Babylon.js | Done, see Section 1 |
 | Optimize for web (Draco compression) | Target <500KB per ship, <1MB for station |
-| Convert galacticmap.dae → .glb | Section 1, Option C — no Mac needed |
+| Convert galacticmap.dae → .glb | Not needed: the map is drawn in code |
 | Fallback: keep procedural models | If .glb unavailable, current PBR procedurals serve as fallback |
 
 ### Phase 5: Companion Controller (Stretch)
@@ -319,5 +163,5 @@ This approach requires deep knowledge of Apple's `NSKeyedArchiver` format and Sc
 | **P2** | Fighter ship variant | Medium | Enemy variety |
 | **P2** | Scanner beam glow | Small | Visual polish |
 | **P2** | WOPR telemetry audio | Small | Atmospheric detail |
-| **P3** | 3D model import (.glb) | Large | Highest visual fidelity |
+| Done | 3D model import (.glb) | Large | Highest visual fidelity |
 | **P3** | Companion controller | Large | Multiplayer novelty |

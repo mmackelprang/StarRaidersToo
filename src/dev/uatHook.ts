@@ -10,6 +10,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Game } from '@/Game';
 import { ManeuverType } from '@/entities/HumonShip';
+import { ModelLibrary } from '@/models/ModelLibrary';
 import type { SectorGrid } from '@/galaxy/SectorGrid';
 import { SectorGridType, ShipType, TorpType } from '@/core/types';
 import type { ScreenName } from '@/core/ScreenManager';
@@ -97,8 +98,13 @@ export function installUatHook(sources: UatSources) {
         target: ship.targetSectorNumber,
         systems: { ...ship.shipSystems },
         rotation: sectorObjects.node.rotationQuaternion!.asArray(),
-        enemies: combatManager.enemies.map((e) => ({ type: e.shipType, position: worldPosition(e) })),
+        enemies: combatManager.enemies.map((e) => ({
+          type: e.shipType, position: worldPosition(e), detailed: ModelLibrary.isShownBy(e),
+        })),
         station: combatManager.station && worldPosition(combatManager.station),
+        /** Do the ships and the station have the detailed shapes of iOS, or the simple ones? */
+        stationDetailed: combatManager.station && ModelLibrary.isShownBy(combatManager.station),
+        modelsLoaded: ModelLibrary.loaded(ctx.scene),
         torpedoes: combatManager.torpedoPool.activeTorpedoes.map((t) => ({
           owner: t.torpType === TorpType.Zylon ? 'player' : 'enemy',
           position: worldPosition(t),

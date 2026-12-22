@@ -20,8 +20,14 @@ import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { ShipType, ObjectType } from '@/core/types';
 import { Constants } from '@/core/Constants';
 import { randRange } from '@/utils/MathUtils';
-import { createHumonScoutModel } from '@/models/HumonScoutModel';
-import { createHumonDestroyerModel } from '@/models/HumonDestroyerModel';
+import { createModel } from '@/models/createModel';
+import type { ModelKind } from '@/models/ModelLibrary';
+
+const MODEL: Record<ShipType, ModelKind> = {
+  [ShipType.Scout]: 'scout',
+  [ShipType.Fighter]: 'fighter', // iOS shows a Scout: "Fighter (but really Scout)"
+  [ShipType.Destroyer]: 'destroyer',
+};
 
 export enum ManeuverType {
   Zig = 'zig',
@@ -60,12 +66,7 @@ export class HumonShip extends SectorObject {
     // Initial fire countdown (shorter than normal interval for quicker first shot)
     this.cyclesUntilFireTorpedo = Math.floor(randRange(30, 340));
 
-    // Create proper model based on ship type
-    if (shipType === ShipType.Destroyer) {
-      createHumonDestroyerModel(scene, this);
-    } else {
-      createHumonScoutModel(scene, this);
-    }
+    createModel(MODEL[shipType], this);
   }
 
   /**

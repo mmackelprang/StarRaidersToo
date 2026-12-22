@@ -10,7 +10,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SectorObject } from '@/entities/SectorObject';
 import { ObjectType } from '@/core/types';
-import { createZylonStationModel } from '@/models/ZylonStationModel';
+import { createModel } from '@/models/createModel';
 
 export class ZylonStation extends SectorObject {
   /** Rotation speed: 360 degrees / 90 seconds = 4 deg/s ≈ 0.0698 rad/s */
@@ -21,7 +21,8 @@ export class ZylonStation extends SectorObject {
   constructor(scene: Scene) {
     super('zylonStation', scene, ObjectType.ZylonStation);
 
-    createZylonStationModel(scene, this);
+    // It keeps this shape for the whole visit, even if the detailed one comes meanwhile: the player looks straight at it
+    createModel('station', this);
 
     this.position = new Vector3(0, 0, -50);
   }

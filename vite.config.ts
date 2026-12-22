@@ -12,9 +12,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Babylon.js in a file of its own: what our code imports from it, and with that everything those modules
-        // need. What it loads only on demand, most of it shaders, stays out of it
+        // need. What it loads only on demand, most of it shaders, stays out of it, and so does what reads model files
         manualChunks: (id, { getModuleInfo }) =>
-          id.includes('@babylonjs') && getModuleInfo(id)?.importers.some((by) => !by.includes('node_modules'))
+          id.includes('@babylonjs') && getModuleInfo(id)?.importers.some((by) => !by.includes('node_modules') && !by.endsWith('readGlb.ts'))
             ? 'babylon' : undefined,
       },
     },

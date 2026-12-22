@@ -171,9 +171,28 @@ export class Game {
   async tap(what) {
     const element = what instanceof RegExp ? this.page.getByRole('button', { name: what }) : what;
     await element.waitFor({ timeout: 10_000 });
+    if (!await this.#tapOnce(element)) await this.#tapOnce(element);
+    return this.state();
+  }
+
+  /**
+   * Returns false if the browser lost the tap. On a busy computer Chrome now and then gives the page the whole touch,
+   * but makes no click of it, nor any other event of a mouse. A person taps again then. If a click came, or if the page
+   * itself took the touch, the tap counts, whatever the game made of it
+   */
+  async #tapOnce(element) {
     const others = this.#fingers;
+    await this.page.evaluate(() => {
+      window.__tapEnded = false;
+      const end = () => { window.__tapEnded = true; };
+      for (const type of ['mousedown', 'click']) window.addEventListener(type, end, { capture: true, once: true });
+      for (const type of ['pointerdown', 'touchstart']) {
+        window.addEventListener(type, event => { if (event.defaultPrevented) end(); }, { once: true });
+      }
+    });
     await this.fingers({ ...others, tap: await this.middleOf(element) });
-    return this.fingers(others);
+    await this.fingers(others);
+    return this.page.waitForFunction(() => window.__tapEnded, null, { timeout: 1000 }).then(() => true, () => false);
   }
 
   /** The middle of an element, for fingers() */
@@ -280,6 +299,18 @@ export class Game {
     });
     await this.#play(Math.min(total, FRAME_MS));
     return this.state();
+  }
+
+  /**
+   * Wait for the detailed models of ships and station. They come in the background, which takes real time and
+   * needs the clock of the page now and then
+   */
+  async modelsLoaded(patience = 60_000) {
+    for (const end = performance.now() + patience; performance.now() < end; await this.page.waitForTimeout(50)) {
+      const state = await this.step(1);
+      if (state.modelsLoaded.length === 4) return state;
+    }
+    throw new Error(`After ${patience / 1000} seconds only these models are there: ${(await this.state()).modelsLoaded}`);
   }
 
   async #play(ms) {

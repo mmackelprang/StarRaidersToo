@@ -13,49 +13,46 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { createHumonScoutModel } from '@/models/HumonScoutModel';
-import { createHumonDestroyerModel } from '@/models/HumonDestroyerModel';
-import { createZylonStationModel } from '@/models/ZylonStationModel';
+import { createModel } from '@/models/createModel';
 import { createTorpedoMaterial } from '@/models/ShipMaterials';
 
 interface ObjectEntry {
   name: string;
   description: string;
-  /** Of the camera, so that the object fills the view but is not behind the title */
-  distance: number;
-  createModel: (scene: Scene, parent: TransformNode) => void;
+  /** Everything it makes must be there when it returns */
+  create: (scene: Scene, parent: TransformNode) => void;
 }
 
 const OBJECT_REGISTRY: ObjectEntry[] = [
   {
     name: 'Humon Scout',
     description: 'Light fighter — fast and agile',
-    distance: 25,
-    createModel: createHumonScoutModel,
+    create: (_, parent) => createModel('scout', parent),
+  },
+  {
+    name: 'Humon Fighter',
+    description: 'Gunship between two wings of solar panels',
+    create: (_, parent) => createModel('fighter', parent),
   },
   {
     name: 'Humon Destroyer',
     description: 'Heavy warship with weapon hardpoints',
-    distance: 31,
-    createModel: createHumonDestroyerModel,
+    create: (_, parent) => createModel('destroyer', parent),
   },
   {
     name: 'Zylon Station',
     description: 'Orbital starbase — dock here to refuel',
-    distance: 40,
-    createModel: createZylonStationModel,
+    create: (_, parent) => createModel('station', parent),
   },
   {
     name: 'Zylon Torpedo',
     description: 'Player photon torpedo (cyan)',
-    distance: 4,
-    createModel: (scene, parent) => createTorpedoModel(scene, parent, false),
+    create: (scene, parent) => createTorpedoModel(scene, parent, false),
   },
   {
     name: 'Humon Torpedo',
     description: 'Enemy torpedo (orange-red)',
-    distance: 4,
-    createModel: (scene, parent) => createTorpedoModel(scene, parent, true),
+    create: (scene, parent) => createTorpedoModel(scene, parent, true),
   },
 ];
 
@@ -66,9 +63,12 @@ function createTorpedoModel(scene: Scene, parent: TransformNode, isHumon: boolea
   mesh.material = createTorpedoMaterial(scene, isHumon);
 }
 
-/** Default camera parameters */
-const DEFAULT_ALPHA = 0;
+/** At first the camera looks at the nose of a ship, from its left and above */
+const DEFAULT_ALPHA = -Math.PI / 3;
 const DEFAULT_BETA = Math.PI / 4;
+/** How many times its own radius the camera is away from an object, so that it fills the view but is not behind the title */
+const DISTANCE = 4;
+const NEAREST = 4;
 
 /** The game and the viewer share the scene, but the cameras of one do not see the things of the other */
 const VIEWER_LAYER = 0x10000000;
@@ -80,6 +80,7 @@ export class ObjectViewer {
   private container: TransformNode | null = null;
   private overlay: HTMLDivElement;
   private currentIndex = 0;
+  private objectRadius = 1;
   private active = false;
   private savedCamera: import('@babylonjs/core/Cameras/camera').Camera | null = null;
   private keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -129,24 +130,20 @@ export class ObjectViewer {
       'objectViewerCam',
       DEFAULT_ALPHA,
       DEFAULT_BETA,
-      OBJECT_REGISTRY[0].distance,
+      1, // Until the first object is there
       Vector3.Zero(),
       this.scene,
     );
     this.camera.inputs.clear();
     this.camera.lowerRadiusLimit = 2;
-    this.camera.upperRadiusLimit = 80;
+    this.camera.upperRadiusLimit = 160;
     this.camera.minZ = 0.1;
     this.camera.layerMask = VIEWER_LAYER;
     this.scene.activeCamera = this.camera;
 
     this.lights = this.createLights(this.camera);
 
-    this.currentIndex = 0;
-    this.spawnCurrentModel();
-
-    // Show overlay
-    this.updateOverlay();
+    this.showObject(0);
     this.overlay.style.display = 'block';
 
     // Keyboard listener
@@ -258,17 +255,19 @@ export class ObjectViewer {
     if (!this.camera) return;
     this.camera.alpha = DEFAULT_ALPHA;
     this.camera.beta = DEFAULT_BETA;
-    this.camera.radius = OBJECT_REGISTRY[this.currentIndex].distance;
+    this.camera.radius = Math.max(NEAREST, this.objectRadius * DISTANCE);
   }
 
   private spawnCurrentModel(): void {
     this.removeModel();
     this.container = new TransformNode('objectViewerContainer', this.scene);
-    OBJECT_REGISTRY[this.currentIndex].createModel(this.scene, this.container);
+    OBJECT_REGISTRY[this.currentIndex].create(this.scene, this.container);
     for (const mesh of this.container.getChildMeshes()) mesh.layerMask = VIEWER_LAYER;
+    const { min, max } = this.container.getHierarchyBoundingVectors();
+    this.objectRadius = Vector3.Distance(min, max) / 2;
   }
 
-  /** With its materials, which every model has for itself */
+  /** With its materials and textures. Those that ModelLibrary shares survive it */
   private removeModel(): void {
     this.container?.dispose(false, true);
     this.container = null;

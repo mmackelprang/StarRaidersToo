@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@babylonjs/core": "^7.41.0",
+    "@babylonjs/loaders": "7.54.3",
     "@babylonjs/materials": "^7.41.0"
   }
 }

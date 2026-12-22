@@ -33,7 +33,7 @@ export function createHumonDestroyerModel(scene: Scene, parent: TransformNode): 
   const spike = MeshBuilder.CreateCylinder('dest_spike', {
     height: 4, diameterTop: 0, diameterBottom: 2.2, tessellation: 12,
   }, scene);
-  spike.rotation.x = Math.PI / 2;
+  spike.rotation.x = -Math.PI / 2; // The tip in front
   spike.position = new Vector3(0, 0, -7);
   spike.material = hull;
   spike.parent = parent;

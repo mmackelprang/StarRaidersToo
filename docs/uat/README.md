@@ -44,7 +44,7 @@ knows that something was drawn, not that it looks right.
 ## 2. Check the sound files
 
 ```bash
-python -m unittest discover -s tools                                   # the tool itself
+python -m unittest discover -s tools                                   # this tool, and the one that makes the models (needs Pillow)
 python tools/port_audio.py check --source ../zylondefenders/zylons     # our MP3s against the originals
 ```
 
@@ -104,6 +104,11 @@ backwards. (`fireTorp()`)
 weave and count down to their first shot. Their torpedoes home in on you.
 A hit destroys one with an explosion, and the galaxy has one ship less. After the last one SECTOR CLEARED appears.
 
+**Shapes.** Scout, Destroyer and station are the models of iOS. The Fighter has the model that iOS has for it but never shows: there it
+looks like a Scout. All show the player their nose; on iOS the Scout lies on its face, because its file has another axis for up. The models
+come in the background (`src/models/ModelLibrary.ts`). A ship or station that appears earlier has a simple shape, red or blue-grey, and
+keeps it until it is gone. Without the files everything has simple shapes, and the console names them. The hit boxes are the same for both.
+
 **Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`),
 and the voice says what is left (iOS has the files, but never plays them). At 0: SHIELD FAILURE!, blinking, with `alert` every 2 seconds, until
 a warp, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
@@ -146,7 +151,7 @@ and behind the map, and come back afterwards.
 Hiding the tab pauses as well, and the game stays paused when the tab is shown again. Outside a game a hidden tab only stops the sound,
 which then goes on by itself. The game never pauses after its end. (`pauseGame()`)
 
-**Object viewer (F10).** Both ships, the station and both torpedoes, one at a time, on black. The game stands still and nothing of it
+**Object viewer (F10).** The three ships, the station and both torpedoes, one at a time, on black. The game stands still and nothing of it
 is in the picture, neither HUD nor shield tint. The arrows move the camera, + and - the distance. F10 or Escape goes back. During a
 warp, or with the map or the help open, F10 gives only the failure sound. (Not on iOS)
 

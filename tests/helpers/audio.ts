@@ -143,6 +143,7 @@ export class FakeAudioContext {
 /** A server with every sound file, except those that are missing. Give it to vi.stubGlobal('fetch', ...) */
 export function soundServer(missing: string[] = []) {
   return async (url: string) => {
+    if (url.endsWith('.glb')) return new Promise<never>(() => {}); // Models may take as long as they like
     const name = url.split('/').pop()!.replace('.mp3', '');
     return { arrayBuffer: async () => (missing.includes(name) ? '' : name) };
   };

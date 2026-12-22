@@ -7,6 +7,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { createEnvironment } from '@/scene/Environment';
 
 export interface SceneContext {
   engine: Engine;
@@ -34,6 +35,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneContext {
   light.intensity = 0.8;
   light.diffuse = new Color3(0.9, 0.9, 1.0);
   light.groundColor = new Color3(0.05, 0.05, 0.15);
+
+  scene.environmentTexture = createEnvironment(scene);
 
   // Handle window resize
   const listeners = new AbortController();
