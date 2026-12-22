@@ -215,7 +215,7 @@ describe('Pause', () => {
     running.press('Space');
     running.press('KeyP');
     const before = rest(running);
-    expect(before.torpedoes).toHaveLength(1);
+    expect(before.torpedoes.filter(({ owner }) => owner === 'player')).toHaveLength(1); // The enemy may have fired too
     expect(running.shows('PAUSED')).toBe(true);
     await running.play(30);
     expect(rest(running)).toEqual(before);
