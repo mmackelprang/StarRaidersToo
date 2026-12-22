@@ -7,19 +7,8 @@
  */
 
 export const KNOWN_FAILURES = {
-  steering: {
-    'd: right turns right: the view moves left': 'Task 2: the scene is mirrored',
-    'ArrowRight: right turns right: the view moves left': 'Task 2: the scene is mirrored',
-    'a: left turns left: the view moves right': 'Task 2: the scene is mirrored',
-    'ArrowLeft: left turns left: the view moves right': 'Task 2: the scene is mirrored',
-    'after turning, stars still stream towards the player': 'Task 2: stars move along the turned axis of the sector',
-  },
-  enemies: {
-    'they appear ahead, whichever way the ship turned before': 'Task 2: placed relative to the turned sector',
-    'flying fast brings the ship closer to them': 'Task 2: speed does not move enemies',
-  },
   kill: {
-    'after turning the ship, an enemy in the crosshairs can still be hit': 'Task 2: collisions mix two coordinate systems',
+    'clearing a sector sounds the all-clear': 'Task 3: enemyAlert() is never called. Could not be checked before Task 2',
     'and an explosion to see': 'Task 8: explosion effects exist, but nothing uses them',
   },
   'aft-view': {
@@ -79,7 +68,6 @@ export const KNOWN_FAILURES = {
     'P stops the game': 'Task 6: there is no pause key',
   },
   starbase: {
-    'it is straight ahead, whichever way the ship turned before': 'Task 2: placed relative to the turned sector',
     '"Standby for repairs" is shown': 'Task 7: no messages at the starbase',
     'the repair beam is seen': 'Task 7: no repair beam',
     '"Repairs completed" is shown': 'Task 7: no messages at the starbase',

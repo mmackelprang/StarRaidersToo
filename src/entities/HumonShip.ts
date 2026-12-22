@@ -4,15 +4,18 @@
  *
  * Behaviour:
  *   - Spawns at random position: X(-10,10), Y(-12,12), Z(-90,-60)
- *   - Zig-zag maneuver: alternates left/right based on current X position
+ *   - Zig-zag maneuver: alternates left/right based on where the player sees it. The target is chosen in
+ *     the player's view, the flight to it is in the sector, so it turns along when the ship turns
  *   - Advances toward the player (Z moves toward 0) when far away
  *   - Fires homing torpedoes at intervals of 185-800 frames
  *   - Always faces the player (look-at constraint simulated per frame)
  */
 
+import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SectorObject } from '@/entities/SectorObject';
+import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { ShipType, ObjectType } from '@/core/types';
 import { Constants } from '@/core/Constants';
 import { randRange } from '@/utils/MathUtils';
@@ -34,7 +37,7 @@ export class HumonShip extends SectorObject {
   /** Whether a maneuver animation is in progress */
   private inCurrentManeuver = false;
 
-  /** Maneuver target position */
+  /** Maneuver target position, in the sector like maneuverStart */
   private maneuverTarget: Vector3 | null = null;
   private maneuverProgress = 0;
   private maneuverDuration = 0;
@@ -70,7 +73,7 @@ export class HumonShip extends SectorObject {
   /**
    * Per-frame AI update. Returns true if this ship wants to fire a torpedo.
    */
-  maneuver(): boolean {
+  maneuver(sector: SectorObjectsNode): boolean {
     let wantsToFire = false;
 
     // Fly-in animation (scale from 0.1 to 1.0)
@@ -88,7 +91,7 @@ export class HumonShip extends SectorObject {
 
     // Zig-zag maneuver logic
     if (this.currentManeuverType === ManeuverType.FullStop) {
-      this.startNewManeuver();
+      this.startNewManeuver(sector);
     } else if (this.inCurrentManeuver && this.maneuverTarget && this.maneuverStart) {
       this.maneuverProgress += 1;
       const t = Math.min(this.maneuverProgress / this.maneuverDuration, 1.0);
@@ -117,7 +120,15 @@ export class HumonShip extends SectorObject {
     return wantsToFire;
   }
 
-  private startNewManeuver(): void {
+  /** Move the ship, and with it a maneuver under way. `local` is a movement in the sector */
+  shift(local: Vector3): void {
+    this.position.addInPlace(local);
+    this.maneuverStart?.addInPlace(local);
+    this.maneuverTarget?.addInPlace(local);
+  }
+
+  private startNewManeuver(sector: SectorObjectsNode): void {
+    const seen = sector.toWorld(this.position);
     const maneuverSeconds = randRange(1, 4);
     this.maneuverDuration = maneuverSeconds * 60; // Convert to frames
     this.maneuverProgress = 0;
@@ -128,14 +139,14 @@ export class HumonShip extends SectorObject {
     let zDelta: number;
 
     // Z movement: advance toward player if far away, retreat if too close
-    if (this.position.z < -20) {
+    if (seen.z < -20) {
       zDelta = randRange(5, 10);
     } else {
       zDelta = randRange(-25, -10);
     }
 
     // Zig-zag: alternate direction based on current X position
-    if (this.position.x < 0) {
+    if (seen.x < 0) {
       this.currentManeuverType = ManeuverType.Zig;
       xDelta = randRange(20, 40);
     } else {
@@ -143,17 +154,18 @@ export class HumonShip extends SectorObject {
       xDelta = randRange(-40, -20);
     }
 
-    this.maneuverTarget = new Vector3(
-      this.position.x + xDelta,
-      this.position.y + yDelta,
-      this.position.z + zDelta,
-    );
+    this.maneuverTarget = sector.toLocal(seen.add(new Vector3(xDelta, yDelta, zDelta)));
 
     this.inCurrentManeuver = true;
   }
 
-  /** Look at origin (player position) — simplified look-at constraint */
+  /**
+   * Turn the nose to the player at the origin, upright in the player's view.
+   * iOS: SCNLookAtConstraint with isGimbalLockEnabled. lookAt() points positive z at its target and
+   * the models have their nose at negative z, so the target is behind the ship.
+   */
   lookAtPlayer(): void {
-    this.lookAt(Vector3.Zero());
+    this.computeWorldMatrix(true);
+    this.lookAt(this.getAbsolutePosition().scale(2), 0, 0, 0, Space.WORLD);
   }
 }

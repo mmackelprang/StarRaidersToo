@@ -13,6 +13,7 @@ const hit = async game => {
 export async function run(game) {
   await game.start({ galaxy: { ...QUIET_GALAXY, 65: [SCOUT] } });
   await game.warpTo(65);
+  await game.press('0'); // Or the enemy comes closer and changes the colours that are compared below
   await game.holdEnemy(0, [0, 0, -80]);
   await game.sounds();
   const down = await game.colour();

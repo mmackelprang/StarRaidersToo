@@ -3,7 +3,7 @@
  */
 
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Logger } from '@babylonjs/core/Misc/logger';
 import { Scene } from '@babylonjs/core/scene';
@@ -14,14 +14,17 @@ import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 // Without this, Babylon.js prints its version for every scene
 Logger.LogLevels = Logger.WarningLogLevel | Logger.ErrorLogLevel;
 
-/** A scene that draws nothing */
+/** A scene that draws nothing, right-handed like the one of the game */
 export function createTestScene(): Scene {
-  return new Scene(new NullEngine());
+  const scene = new Scene(new NullEngine());
+  scene.useRightHandedSystem = true;
+  return scene;
 }
 
 /**
  * Combat as Game sets it up. `log` receives, in order: 'playerDestroyed', 'enemyDestroyed',
  * 'stationDestroyed', 'shieldHit' and 'sectorCleared'.
+ * 'sectorCleared' needs combat.setEnemyCount() after spawnEnemies(), as EntitySpawner does it.
  */
 export function createCombat(scene: Scene): {
   combat: CombatManager;
@@ -32,7 +35,7 @@ export function createCombat(scene: Scene): {
   const log: string[] = [];
   const sector = new SectorObjectsNode(scene);
   const ship = new ZylonShip(scene);
-  const combat = new CombatManager(scene, sector.node, {
+  const combat = new CombatManager(scene, sector, {
     onPlayerDestroyed: () => log.push('playerDestroyed'),
     onEnemyDestroyed: () => log.push('enemyDestroyed'),
     onStationDestroyed: () => log.push('stationDestroyed'),
@@ -43,10 +46,10 @@ export function createCombat(scene: Scene): {
 }
 
 /**
- * Put an object of the sector where the player sees it at `position`, however the sector is turned.
- * x is right, y is up and negative z is ahead.
+ * Put an object where the player sees it at `position`, however the sector is turned.
+ * x is right, y is up and negative z is ahead. Only for objects whose parent is the sector node:
+ * enemies, the station and stars, but not torpedoes.
  */
 export function placeAsSeen(sector: SectorObjectsNode, object: TransformNode, position: Vector3): void {
-  const toLocal = Matrix.Invert(sector.node.computeWorldMatrix(true));
-  object.position = Vector3.TransformCoordinates(position, toLocal);
+  object.position = sector.toLocal(position);
 }

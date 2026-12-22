@@ -179,7 +179,7 @@ export class Game {
     await this.page.evaluate(s => window.__uat.setGalaxy(s), sectors);
   }
 
-  /** Put an enemy at a place as the player sees it ([x, y, z], z negative is ahead) and keep it there */
+  /** Put an enemy at a place as the player sees it ([x, y, z], z negative is ahead). At speed 0 it stays there */
   async holdEnemy(index, position) {
     await this.page.evaluate(([i, p]) => window.__uat.holdEnemy(i, p), [index, position]);
   }

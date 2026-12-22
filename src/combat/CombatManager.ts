@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController combat methods.
  *
  * Each frame:
- *   1. Update enemy AI (maneuver + fire decision)
+ *   1. Move enemies by the ship's speed, update their AI (maneuver + fire decision)
  *   2. Update torpedo positions
  *   3. Check collisions
  *   4. Process hits (damage, explosions, cleanup)
@@ -11,14 +11,13 @@
 
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { HumonShip } from '@/entities/HumonShip';
 import { ZylonShip } from '@/entities/ZylonShip';
 import { ZylonStation } from '@/entities/ZylonStation';
 import { Torpedo } from '@/entities/Torpedo';
 import { TorpedoPool } from '@/combat/TorpedoPool';
 import { CollisionHandler, CollisionEvent } from '@/combat/CollisionHandler';
-import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
+import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { Constants } from '@/core/Constants';
 import { ShipType, DamageAmount, ViewMode } from '@/core/types';
 
@@ -36,7 +35,7 @@ export class CombatManager {
   private collisionHandler: CollisionHandler;
   private enemies: HumonShip[] = [];
   private station: ZylonStation | null = null;
-  private sectorObjectsNode: TransformNode;
+  private sector: SectorObjectsNode;
   private callbacks: CombatCallbacks;
 
   /** Alternating torpedo bay: 1 or 2 */
@@ -44,11 +43,11 @@ export class CombatManager {
 
   constructor(
     scene: Scene,
-    sectorObjectsNode: TransformNode,
+    sector: SectorObjectsNode,
     callbacks: CombatCallbacks,
   ) {
     this.scene = scene;
-    this.sectorObjectsNode = sectorObjectsNode;
+    this.sector = sector;
     this.torpedoPool = new TorpedoPool(scene);
     this.collisionHandler = new CollisionHandler();
     this.callbacks = callbacks;
@@ -99,20 +98,23 @@ export class CombatManager {
 
   /**
    * Spawn enemies in the current sector.
-   * Ported from ZylonGameViewController.spawnEnemies().
+   * Ported from ZylonGameViewController.spawnEnemies(). They appear ahead of the player,
+   * however the sector is turned.
    */
   spawnEnemies(shipTypes: ShipType[]): void {
     for (const type of shipTypes) {
       const enemy = new HumonShip(this.scene, type);
       this.enemies.push(enemy);
-      enemy.parent = this.sectorObjectsNode;
+      enemy.parent = this.sector.node;
+      enemy.position = this.sector.toLocal(enemy.position);
     }
   }
 
-  /** Spawn a starbase in the current sector */
+  /** Spawn a starbase straight ahead of the player */
   spawnStation(): void {
     this.station = new ZylonStation(this.scene);
-    this.station.parent = this.sectorObjectsNode;
+    this.station.parent = this.sector.node;
+    this.station.position = this.sector.toLocal(this.station.position);
   }
 
   /**
@@ -125,13 +127,17 @@ export class CombatManager {
       this.station.update(deltaSeconds);
     }
 
+    // The ship stays at the origin, so its speed brings the enemies closer
+    const approach = this.sector.toLocal(new Vector3(0, 0, ship.currentSpeed / 5));
+
     // Update enemy AI
     for (const enemy of this.enemies) {
-      const wantsToFire = enemy.maneuver();
+      enemy.shift(approach);
+      const wantsToFire = enemy.maneuver(this.sector);
       enemy.lookAtPlayer();
 
       if (wantsToFire) {
-        this.torpedoPool.fireHumon(enemy.position.clone());
+        this.torpedoPool.fireHumon(this.sector.toWorld(enemy.position));
       }
     }
 
@@ -143,6 +149,7 @@ export class CombatManager {
       this.torpedoPool,
       this.enemies,
       this.station,
+      this.sector,
     );
 
     // Process collision events
@@ -255,7 +262,7 @@ export class CombatManager {
     if (this.enemies.length === 0) return null;
     let minDist = Infinity;
     for (const enemy of this.enemies) {
-      const dist = enemy.position.length();
+      const dist = this.sector.toWorld(enemy.position).length();
       if (dist < minDist) minDist = dist;
     }
     return minDist;

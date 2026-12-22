@@ -141,16 +141,15 @@ export function installUatHook(sources: UatSources): void {
     },
 
     /**
-     * Put an enemy where the player would see it at this place, and keep it there without shooting.
+     * Put an enemy where the player would see it at this place. It no longer flies or shoots by itself,
+     * but the speed of the ship still brings it closer.
      * Collisions, drawing and scanner stay the game's own.
      */
     holdEnemy(index: number, position: Xyz): void {
       const { combatManager, sectorObjects } = need();
       const enemy = combatManager.enemies[index];
       if (!enemy) throw new Error(`There is no enemy ${index}`);
-      sectorObjects.node.computeWorldMatrix(true);
-      const toLocal = sectorObjects.node.getWorldMatrix().clone().invert();
-      enemy.position = Vector3.TransformCoordinates(Vector3.FromArray(position), toLocal);
+      enemy.position = sectorObjects.toLocal(Vector3.FromArray(position));
       enemy.scaling = Vector3.One();
       enemy.maneuver = () => false;
     },

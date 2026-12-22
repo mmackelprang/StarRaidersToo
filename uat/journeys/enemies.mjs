@@ -20,4 +20,12 @@ export async function run(game) {
   const start = (await game.state()).enemies[0].position[2];
   state = await game.step(10);
   game.expect('flying fast brings the ship closer to them', state.enemies[0].position[2] > start + 5, [start, state.enemies[0].position[2]]);
+
+  // For whoever looks at the pictures: noses, not engines, point at the player
+  await game.press('0');
+  await game.holdEnemy(0, [-9, 4, -25]);
+  await game.holdEnemy(1, [9, 5, -25]);
+  await game.holdEnemy(2, [0, -5, -25]);
+  await game.step(2);
+  await game.screenshot('facing-the-player');
 }

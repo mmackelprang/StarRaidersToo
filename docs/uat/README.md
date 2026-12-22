@@ -67,7 +67,7 @@ npx vite --port 3417 --strictPort     # then open http://localhost:3417/?uat
 | `__uat.snapshot()` | The game in plain values: view, energy, shields, sector, enemies, torpedoes, galaxy and so on |
 | `__uat.setShip({ energyStore: 50 })` | Set fields of `ZylonShip` |
 | `__uat.setGalaxy({ 65: [0, 2], 70: 'starbase' })` | Lay out the whole galaxy. 0 scout, 1 fighter, 2 destroyer. Sectors left out are empty |
-| `__uat.holdEnemy(0, [0, 0, -40])` | Keep an enemy at a place without shooting, as the player sees it: x right, y up, **negative z is ahead** |
+| `__uat.holdEnemy(0, [0, 0, -40])` | Put an enemy at a place, as the player sees it: x right, y up, **negative z is ahead**. It no longer flies or shoots by itself, but the ship's speed still brings it closer: use speed 0 to keep it there |
 | `__uat.orderEnemyToFire(0)` | That enemy fires in the next frame |
 
 Use these to get somewhere quickly, never to produce the behaviour you are judging. A galaxy without an enemy or

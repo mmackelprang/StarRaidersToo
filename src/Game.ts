@@ -134,7 +134,7 @@ export class Game {
     this.viewModeManager = new ViewModeManager(this.cameraRig);
 
     // Create starfield attached to sectorObjectsNode
-    this.starfieldManager = new StarfieldManager(scene, this.sectorObjects.node);
+    this.starfieldManager = new StarfieldManager(scene, this.sectorObjects);
 
     // Warp tunnel effect
     this.warpEffect = new WarpEffect(scene);
@@ -143,7 +143,7 @@ export class Game {
     this.galaxyModel = new GalaxyMapModel(difficultyScalar(this.difficulty));
 
     // Combat system
-    this.combatManager = new CombatManager(scene, this.sectorObjects.node, {
+    this.combatManager = new CombatManager(scene, this.sectorObjects, {
       onPlayerDestroyed: (cause) => {
         HapticFeedback.oldSchool();
         this.endGame(cause === 'energy'

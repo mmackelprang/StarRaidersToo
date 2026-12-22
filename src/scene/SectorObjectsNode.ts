@@ -1,5 +1,5 @@
 /**
- * The pivoting container node that holds all sector content (stars, enemies, station, torpedoes).
+ * The pivoting container node that holds the sector content (stars, enemies, station). Torpedoes have no parent.
  *
  * KEY PARADIGM: The player ship sits at the origin and does NOT move.
  * Instead, this node rotates around the ship to simulate steering.
@@ -30,6 +30,20 @@ export class SectorObjectsNode {
     this.node = new TransformNode('sectorObjectsNode', scene);
     // Initialize with identity rotation quaternion (required for quaternion-based rotation)
     this.node.rotationQuaternion = Quaternion.Identity();
+  }
+
+  /**
+   * Where the player sees a position of the sector: x is right, y is up, negative z is ahead.
+   * Children of `node` have local positions. Torpedoes, and everything that depends on what is
+   * ahead, use this one.
+   */
+  toWorld(local: Vector3): Vector3 {
+    return Vector3.TransformCoordinates(local, this.node.computeWorldMatrix(true));
+  }
+
+  /** The opposite of toWorld(). The node never leaves the origin, so this converts movements too */
+  toLocal(world: Vector3): Vector3 {
+    return Vector3.TransformCoordinates(world, Matrix.Invert(this.node.computeWorldMatrix(true)));
   }
 
   /**

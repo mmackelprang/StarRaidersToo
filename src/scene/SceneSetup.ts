@@ -23,6 +23,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneContext {
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 1);
   scene.collisionsEnabled = true;
+  // As in SceneKit: with x to the right and y up, negative z is ahead. Set it before creating anything:
+  // meshes and cameras look at it when they are made
+  scene.useRightHandedSystem = true;
 
   // Ambient light for PBR materials — subtle fill from above-right
   const light = new HemisphericLight('ambientLight', new Vector3(0.3, 1, -0.5), scene);
