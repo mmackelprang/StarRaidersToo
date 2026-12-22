@@ -17,6 +17,17 @@ function expectClose(actual: Vector3, expected: Vector3): void {
   expect(actual.z).toBeCloseTo(expected.z, 4);
 }
 
+/** Always the same numbers for a seed (mulberry32) */
+function seededRandom(seed: number): () => number {
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -86,36 +97,65 @@ describe.each([
     expectClose(torpedo.position, new Vector3(12, -24, -60 + Constants.torpedoSpeed));
   });
 
-  it('speed brings an enemy closer', () => {
+  it('speed brings an enemy closer that flies no maneuver', () => {
     const { combat, ship, enemy } = setUpHeldEnemy(new Vector3(1, 2, -80));
     ship.currentSpeed = 5;
     for (let i = 0; i < 30; i++) combat.update(ship, 1, 1 / 60);
     expectClose(seenAt(enemy), new Vector3(1, 2, -50));
   });
 
-  it('a zig-zag does not undo what speed moved', () => {
+  /** One scout seen far ahead on the right. With this randomness it flies 30 to the left and 7.5 closer in 150 frames */
+  function setUpPredictableEnemy() {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const fly = (speed: number) => {
-      const { combat, sector, ship } = setUp();
-      combat.spawnEnemies([ShipType.Scout]);
-      placeAsSeen(sector, combat.activeEnemies[0], new Vector3(5, 0, -75));
-      ship.currentSpeed = speed;
-      for (let i = 0; i < 150; i++) combat.update(ship, 1, 1 / 60);
-      return seenAt(combat.activeEnemies[0]);
-    };
-    // 150 frames, a fifth of the speed in each
-    expectClose(fly(1), fly(0).add(new Vector3(0, 0, 30)));
+    const parts = setUp();
+    parts.combat.spawnEnemies([ShipType.Scout]);
+    const enemy = parts.combat.activeEnemies[0];
+    placeAsSeen(parts.sector, enemy, new Vector3(5, 0, -75));
+    return { ...parts, enemy };
+  }
+
+  it.each([0, 9])('a maneuver ends at the target chosen at its start, at speed %i', (speed) => {
+    const { combat, ship, enemy } = setUpPredictableEnemy();
+    ship.currentSpeed = speed;
+    // The first frame still moves it by speed, then chooses the target
+    combat.update(ship, 1, 1 / 60);
+    const start = seenAt(enemy);
+    expectClose(start, new Vector3(5, 0, -75 + speed / 5));
+    for (let i = 0; i < 150; i++) combat.update(ship, 1, 1 / 60);
+    expectClose(seenAt(enemy), start.add(new Vector3(-30, 0, 7.5)));
   });
 
-  it('a far enemy on the right flies left and closer, as the player sees it', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    const { combat, sector, ship } = setUp();
+  it('an enemy maneuvers and counts down to its first shot while it still grows', () => {
+    const { scene, combat, ship, enemy } = setUpPredictableEnemy();
+    enemy.cyclesUntilFireTorpedo = 60;
+    for (let i = 0; i < 60; i++) combat.update(ship, 1, 1 / 60);
+    expect(enemy.scaling.x).toBeCloseTo(0.7, 4);
+    expect(seenAt(enemy).x).toBeLessThan(0);
+    expect(scene.getTransformNodeByName('Humon torpedo')).toBeNull();
+    combat.update(ship, 1, 1 / 60);
+    expect(scene.getTransformNodeByName('Humon torpedo')).not.toBeNull();
+    for (let i = 0; i < 29; i++) combat.update(ship, 1, 1 / 60);
+    expect(enemy.scaling.x).toBeCloseTo(1, 4);
+  });
+
+  // Height is left out: as on iOS each maneuver changes it by -30 to 30 at random and nothing brings it back,
+  // so within a minute about one enemy in six gets farther than 150 above or below
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('an enemy does not fly past for a minute at speed 2, seed %i', (seed) => {
+    vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed));
+    const { combat, ship } = setUp();
     combat.spawnEnemies([ShipType.Scout]);
-    const enemy = combat.activeEnemies[0];
-    placeAsSeen(sector, enemy, new Vector3(5, 0, -75));
-    // 90 frames to appear, 1 to choose the target, 150 to fly there
-    for (let i = 0; i < 241; i++) combat.update(ship, 1, 1 / 60);
-    expectClose(seenAt(enemy), new Vector3(-25, 0, -67.5));
+    ship.currentSpeed = 2;
+    const frames = 60 * 60;
+    let ahead = 0;
+    let farthest = 0;
+    for (let i = 0; i < frames; i++) {
+      combat.update(ship, 1, 1 / 60);
+      const seen = seenAt(combat.activeEnemies[0]);
+      if (seen.z < 0) ahead += 1;
+      farthest = Math.max(farthest, Math.hypot(seen.x, seen.z));
+    }
+    expect(ahead).toBeGreaterThan(frames / 2);
+    expect(farthest).toBeLessThanOrEqual(150);
   });
 
   it('enemies turn their nose to the player and stay upright', () => {

@@ -9,6 +9,7 @@
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Game } from '@/Game';
+import { ManeuverType } from '@/entities/HumonShip';
 import type { SectorGrid } from '@/galaxy/SectorGrid';
 import { SectorGridType, ShipType, TorpType } from '@/core/types';
 import type { ScreenName } from '@/core/ScreenManager';
@@ -151,6 +152,7 @@ export function installUatHook(sources: UatSources): void {
       if (!enemy) throw new Error(`There is no enemy ${index}`);
       enemy.position = sectorObjects.toLocal(Vector3.FromArray(position));
       enemy.scaling = Vector3.One();
+      enemy.currentManeuverType = ManeuverType.FullStop;
       enemy.maneuver = () => false;
     },
 

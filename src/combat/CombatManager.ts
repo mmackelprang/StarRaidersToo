@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController combat methods.
  *
  * Each frame:
- *   1. Move enemies by the ship's speed, update their AI (maneuver + fire decision)
+ *   1. Move enemies between maneuvers by the ship's speed, update their AI (maneuver + fire decision)
  *   2. Update torpedo positions
  *   3. Check collisions
  *   4. Process hits (damage, explosions, cleanup)
@@ -11,7 +11,7 @@
 
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { HumonShip } from '@/entities/HumonShip';
+import { HumonShip, ManeuverType } from '@/entities/HumonShip';
 import { ZylonShip } from '@/entities/ZylonShip';
 import { ZylonStation } from '@/entities/ZylonStation';
 import { Torpedo } from '@/entities/Torpedo';
@@ -127,12 +127,13 @@ export class CombatManager {
       this.station.update(deltaSeconds);
     }
 
-    // The ship stays at the origin, so its speed brings the enemies closer
+    // The ship stays at the origin, so its speed brings the enemies closer. Not during a
+    // maneuver: that ends at a fixed target, as SCNAction.move(to:) does
     const approach = this.sector.toLocal(new Vector3(0, 0, ship.currentSpeed / 5));
 
     // Update enemy AI
     for (const enemy of this.enemies) {
-      enemy.shift(approach);
+      if (enemy.currentManeuverType === ManeuverType.FullStop) enemy.position.addInPlace(approach);
       const wantsToFire = enemy.maneuver(this.sector);
       enemy.lookAtPlayer();
 

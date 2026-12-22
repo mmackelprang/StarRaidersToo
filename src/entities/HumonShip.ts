@@ -5,7 +5,8 @@
  * Behaviour:
  *   - Spawns at random position: X(-10,10), Y(-12,12), Z(-90,-60)
  *   - Zig-zag maneuver: alternates left/right based on where the player sees it. The target is chosen in
- *     the player's view, the flight to it is in the sector, so it turns along when the ship turns
+ *     the player's view, the flight to it is in the sector, so it turns along when the ship turns.
+ *     Like SCNAction.move(to:) it ends at that target, whatever the speed of the player's ship
  *   - Advances toward the player (Z moves toward 0) when far away
  *   - Fires homing torpedoes at intervals of 185-800 frames
  *   - Always faces the player (look-at constraint simulated per frame)
@@ -33,9 +34,6 @@ export class HumonShip extends SectorObject {
   shieldStrength = 100;
   currentManeuverType = ManeuverType.FullStop;
   cyclesUntilFireTorpedo: number;
-
-  /** Whether a maneuver animation is in progress */
-  private inCurrentManeuver = false;
 
   /** Maneuver target position, in the sector like maneuverStart */
   private maneuverTarget: Vector3 | null = null;
@@ -76,7 +74,7 @@ export class HumonShip extends SectorObject {
   maneuver(sector: SectorObjectsNode): boolean {
     let wantsToFire = false;
 
-    // Fly-in animation (scale from 0.1 to 1.0)
+    // Fly-in animation (scale from 0.1 to 1.0). It flies and counts down meanwhile, as in iOS flyIn()
     if (this.isFlyingIn) {
       this.flyInProgress += 1;
       const t = Math.min(this.flyInProgress / this.flyInDuration, 1.0);
@@ -86,13 +84,12 @@ export class HumonShip extends SectorObject {
         this.isFlyingIn = false;
         this.scaling = Vector3.One();
       }
-      return false; // Don't fire or maneuver during fly-in
     }
 
     // Zig-zag maneuver logic
     if (this.currentManeuverType === ManeuverType.FullStop) {
       this.startNewManeuver(sector);
-    } else if (this.inCurrentManeuver && this.maneuverTarget && this.maneuverStart) {
+    } else if (this.maneuverTarget && this.maneuverStart) {
       this.maneuverProgress += 1;
       const t = Math.min(this.maneuverProgress / this.maneuverDuration, 1.0);
       // Ease-in-ease-out interpolation
@@ -103,7 +100,6 @@ export class HumonShip extends SectorObject {
 
       if (t >= 1.0) {
         this.currentManeuverType = ManeuverType.FullStop;
-        this.inCurrentManeuver = false;
       }
     }
 
@@ -118,13 +114,6 @@ export class HumonShip extends SectorObject {
     }
 
     return wantsToFire;
-  }
-
-  /** Move the ship, and with it a maneuver under way. `local` is a movement in the sector */
-  shift(local: Vector3): void {
-    this.position.addInPlace(local);
-    this.maneuverStart?.addInPlace(local);
-    this.maneuverTarget?.addInPlace(local);
   }
 
   private startNewManeuver(sector: SectorObjectsNode): void {
@@ -155,8 +144,6 @@ export class HumonShip extends SectorObject {
     }
 
     this.maneuverTarget = sector.toLocal(seen.add(new Vector3(xDelta, yDelta, zDelta)));
-
-    this.inCurrentManeuver = true;
   }
 
   /**

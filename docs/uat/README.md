@@ -84,8 +84,9 @@ first click, credits change. Settings survive a reload. (`MainMenuViewController
 (`PrologueViewController.swift`)
 
 **Flying.** Turning right moves everything on the screen to the left. W and up arrow move the view **up**. Speed 0 to 9; stars
-stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Speed also brings
-enemies closer, by a fifth of it per frame.
+stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Speed hardly
+moves enemies: a fifth of it per frame, but only between two maneuvers. A maneuver ends at the place chosen at its start
+(`SCNAction.move(to:)` in `HumonShip.swift`).
 
 **Energy.** 10000 at the start. One point goes every 60 frames as Cadet, every 20 with shields; higher speed and difficulty cost
 more (`ZylonShip.swift`). Below 1 the game is over.
