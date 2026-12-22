@@ -14,6 +14,14 @@ export interface PlayingSound {
   gain: GainNode;
 }
 
+/** A volume on its way from one value to another. Times are those of the context */
+interface Fade {
+  from: number;
+  start: number;
+  to: number;
+  end: number;
+}
+
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
@@ -22,6 +30,8 @@ export class AudioManager {
   private loads = new Map<string, Promise<AudioBuffer | null>>();
   private contextIsMade!: (ctx: AudioContext) => void;
   private readonly context = new Promise<AudioContext>((resolve) => { this.contextIsMade = resolve; });
+  /** The last fade of each volume */
+  private readonly fades = new WeakMap<AudioParam, Fade>();
   private _muted = false;
   private _paused = false;
   private _hidden = false;
@@ -152,10 +162,25 @@ export class AudioManager {
   /** iOS: setVolume(_:fadeDuration:). From wherever an earlier fade has got to */
   fade({ gain }: GainNode, volume: number, seconds: number): void {
     const now = this.getContext().currentTime;
-    const from = gain.value;
-    gain.cancelScheduledValues(now);
-    gain.setValueAtTime(from, now);
+    const last = this.fades.get(gain);
+    const from = this.volumeNow(gain, now);
+    if (last && now < last.end && typeof gain.cancelAndHoldAtTime === 'function') {
+      gain.cancelAndHoldAtTime(now);
+    } else {
+      // A fade begins at the last event, so there must be one now
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(from, now);
+    }
     gain.linearRampToValueAtTime(volume, now + seconds);
+    this.fades.set(gain, { from, start: now, to: volume, end: now + seconds });
+  }
+
+  /** Worked out from the last fade, because not every browser says in gain.value how far that has got */
+  private volumeNow(gain: AudioParam, now: number): number {
+    const last = this.fades.get(gain);
+    if (!last) return gain.value;
+    if (now >= last.end) return last.to;
+    return last.from + ((last.to - last.from) * (now - last.start)) / (last.end - last.start);
   }
 
   /** Get a cached buffer by name (for direct-playback use) */

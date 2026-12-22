@@ -64,6 +64,14 @@ describe('Volumes', () => {
 });
 
 describe('Sound files', () => {
+  it('the effects are asked for first, because the music is most of the bytes', async () => {
+    const asked: string[] = [];
+    const audio = { loadSound: async (name: string) => { asked.push(name); return null; } };
+    await preloadAllAudio(audio as unknown as AudioManager);
+    expect(asked[0]).toBe('beep');
+    expect(asked.slice(-2)).toEqual([...MUSIC]);
+  });
+
   const files = Object.keys(import.meta.glob('/public/audio/*')).map((path) => path.split('/').pop()!.replace('.mp3', '')).sort();
   const preloaded: string[] = [...EFFECTS, ...MUSIC];
 

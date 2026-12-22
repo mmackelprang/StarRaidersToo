@@ -189,17 +189,23 @@ export class HudOverlay {
     this.updateShieldTint();
   }
 
+  private get tintIsShown(): boolean {
+    return this.shieldsUp && this.visible;
+  }
+
   private updateShieldTint(): void {
-    this.shieldOverlay.style.display = this.shieldsUp && this.visible ? 'block' : 'none';
+    this.shieldOverlay.style.display = this.tintIsShown ? 'block' : 'none';
+    // Or the rest of a flash would appear with the tint
+    if (!this.tintIsShown) this.stopShieldFlash();
   }
 
   /**
    * Two rapid flashes, ported from HUD.swift shieldFlash(). They change only the colour, so
    * lowered or destroyed shields stay invisible. A hit during a flash starts it again.
-   * Under fire some flashes are left out, see FlashLimit.
+   * Under fire some flashes are left out, see FlashLimit. One that nobody would see does not count there.
    */
   shieldFlash(): void {
-    if (!this.mayFlash) return;
+    if (!this.mayFlash || !this.tintIsShown) return;
     clearTimeout(this.flashTimer);
     const soft = prefersReducedMotion();
     this.shieldOverlay.style.transition = soft ? `background-color ${SOFT_FLASH_MS / 1000}s ease-in-out` : '';
@@ -226,6 +232,10 @@ export class HudOverlay {
   /** The final flash is next. No shield flashes from now on */
   endShieldFlash(): void {
     this.mayFlash = false;
+    this.stopShieldFlash();
+  }
+
+  private stopShieldFlash(): void {
     clearTimeout(this.flashTimer);
     this.setFlash(null);
   }

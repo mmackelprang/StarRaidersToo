@@ -59,6 +59,39 @@ describe('The menu', () => {
     menu.dispose();
   });
 
+  /** The menu on a slow connection. arrive() lets the beep through */
+  function slowMenu() {
+    let arrive!: () => void;
+    const held = new Promise<void>((resolve) => { arrive = resolve; });
+    vi.stubGlobal('fetch', async () => ({ arrayBuffer: () => held.then(() => 'beep') }));
+    audio = new AudioManager();
+    void audio.loadSound('beep', 'audio/beep.mp3');
+    audio.getContext();
+    return { menu: show(), arrive };
+  }
+
+  it('beeps once for many clicks before the beep is there', async () => {
+    const { menu, arrive } = slowMenu();
+    for (let i = 0; i < 5; i++) click('Difficulty');
+    arrive();
+    await play(0.1);
+    expect(FakeAudioContext.started).toEqual(['beep']);
+    click('Difficulty');
+    await play(0.1);
+    expect(FakeAudioContext.started).toEqual(['beep', 'beep']);
+    menu.dispose();
+  });
+
+  it('does not beep any more on the next screen', async () => {
+    const { menu, arrive } = slowMenu();
+    click('START');
+    menu.hide();
+    arrive();
+    await play(0.1);
+    expect(FakeAudioContext.started).toEqual([]);
+    menu.dispose();
+  });
+
   it('goes through the difficulties as iOS does', () => {
     const menu = show();
     const seen = Array.from({ length: 5 }, () => {

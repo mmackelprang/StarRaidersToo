@@ -10,8 +10,8 @@ import { type FlashLimit, prefersReducedMotion } from '@/ui/FlashLimit';
 const ALPHA = '0.25';
 const FLASHES = 4;
 const WHITE_MS = 100;
-/** From one flash to the next: any second has 3 of them at most */
-const INTERVAL_MS = 400;
+/** From one flash to the next. The fourth begins later than the period of FlashLimit, so it need not wait */
+const INTERVAL_MS = 420;
 /** Each way */
 const SLOW_FADE_MS = 900;
 

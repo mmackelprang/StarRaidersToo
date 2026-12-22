@@ -124,7 +124,8 @@ on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too
 and behind the map, and come back afterwards.
 
 **Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again. Only P and H work meanwhile.
-Hiding the tab pauses as well, and stops the music of the menu, and coming back does not go on by itself. The game never pauses after its end. (`pauseGame()`)
+Hiding the tab pauses as well, and the game stays paused when the tab is shown again. Outside a game a hidden tab only stops the sound,
+which then goes on by itself. The game never pauses after its end. (`pauseGame()`)
 
 **Speed.** All times and frame counts above are game time: 60 steps a second on every display. Below 12 frames a second the game slows
 down instead of jumping ahead.

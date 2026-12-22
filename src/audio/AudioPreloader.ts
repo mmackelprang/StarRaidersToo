@@ -6,10 +6,10 @@ import { AudioManager } from '@/audio/AudioManager';
 
 const AUDIO_BASE = 'audio/';
 
-/** Most of the bytes. The menu and the prologue wait for them, the game would not need to */
+/** Most of the bytes, so they come last. A screen starts its music as soon as it is there */
 export const MUSIC = ['dreadnaught', 'zylonHope'] as const;
 
-/** Effects and voices, each the name of its file. The menu and the prologue need the first two */
+/** Effects and voices, each the name of its file. The menu and the prologue need the first two at once */
 export const EFFECTS = [
   'beep',
   'wopr',
@@ -117,5 +117,5 @@ export const EFFECTS = [
  * main.ts calls it when the page opens, and every game waits for it.
  */
 export async function preloadAllAudio(audioManager: AudioManager): Promise<void> {
-  await Promise.all([...MUSIC, ...EFFECTS].map((name) => audioManager.loadSound(name, `${AUDIO_BASE}${name}.mp3`)));
+  await Promise.all([...EFFECTS, ...MUSIC].map((name) => audioManager.loadSound(name, `${AUDIO_BASE}${name}.mp3`)));
 }

@@ -14,25 +14,35 @@ class FakeParam {
     this.level = value;
   }
 
-  get value(): number {
+  /** What the player hears */
+  get heard(): number {
     if (!this.line) return this.level;
     const { from, start, end, to } = this.line;
     const { currentTime } = this.context;
     if (currentTime >= end) return to;
     return from + ((to - from) * (currentTime - start)) / (end - start);
   }
+  /** What a browser says. Some name the last value that was set, not the one a fade has got to */
+  get value(): number {
+    return FakeAudioContext.hidesFades ? this.level : this.heard;
+  }
   set value(value: number) {
     this.line = null;
     this.level = value;
   }
+  /** Not in every browser. Without a fade under way it does nothing, not even set a new start for the next one */
+  readonly cancelAndHoldAtTime = FakeAudioContext.canHold ? () => {
+    if (this.line && this.context.currentTime < this.line.end) this.value = this.heard;
+  } : undefined;
   cancelScheduledValues(): void {
     this.line = null;
   }
   setValueAtTime(value: number): void {
     this.value = value;
   }
+  /** It begins at the event before it, which may be long ago */
   linearRampToValueAtTime(to: number, end: number): void {
-    this.line = { from: this.value, start: this.context.currentTime, end, to };
+    this.line = { from: this.heard, start: this.line?.end ?? this.context.currentTime, end, to };
   }
 }
 
@@ -43,6 +53,10 @@ interface Running { name: string; context: FakeAudioContext; end: number }
 export class FakeAudioContext {
   static all: FakeAudioContext[] = [];
   static started: string[] = [];
+  /** Behave like a browser whose gain.value does not follow a fade */
+  static hidesFades = false;
+  /** Have cancelAndHoldAtTime() */
+  static canHold = false;
   /** Sounds that go round until somebody stops them */
   static looping = new Set<string>();
   private static gains = new Map<string, FakeGain>();
@@ -64,6 +78,8 @@ export class FakeAudioContext {
   static reset(): void {
     FakeAudioContext.all = [];
     FakeAudioContext.started = [];
+    FakeAudioContext.hidesFades = false;
+    FakeAudioContext.canHold = false;
     FakeAudioContext.looping.clear();
     FakeAudioContext.gains.clear();
     FakeAudioContext.sources.clear();
@@ -76,7 +92,7 @@ export class FakeAudioContext {
 
   /** How loud the last start of a sound is now */
   static gainOf(name: string): number | undefined {
-    return FakeAudioContext.gains.get(name)?.gain.value;
+    return FakeAudioContext.gains.get(name)?.gain.heard;
   }
 
   get currentTime(): number {

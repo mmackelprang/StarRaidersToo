@@ -4,7 +4,11 @@
  */
 
 const MOST = 3;
-const PERIOD_MS = 1000;
+/**
+ * Longer than the second it protects. We know when a style is set, not when it is painted: that may be a frame
+ * later, and frames last up to 83 ms. A late first flash and a fourth one on time would come too close together.
+ */
+const PERIOD_MS = 1200;
 
 /** For players who ask their system for less motion */
 export const prefersReducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;

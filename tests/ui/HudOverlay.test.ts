@@ -115,7 +115,9 @@ describe('Shield flash', () => {
 
   it('stops with the HUD', () => {
     const { hud } = setUp();
+    hud.setShields(true);
     hud.shieldFlash();
+    expect(vi.getTimerCount()).toBe(1);
     hud.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });

@@ -39,8 +39,11 @@ function setUp(reducedMotion = false) {
         look();
       }
     },
-    /** The most flashes that begin within one second */
-    worst: () => Math.max(0, ...starts.map(({ ms: from }) => starts.filter((s) => s.ms >= from && s.ms <= from + 1000).length)),
+    /**
+     * The most flashes that begin within 1.1 s. More than the second that matters, because a flash is seen only
+     * when the browser draws it, and that may be a slow frame later (12 a second: 83 ms)
+     */
+    worst: () => Math.max(0, ...starts.map(({ ms: from }) => starts.filter((s) => s.ms >= from && s.ms <= from + 1100).length)),
   };
 }
 
@@ -61,7 +64,7 @@ describe('Flashes of the whole screen', () => {
     expect(starts).toHaveLength(2);
   });
 
-  it.each([60, 130, 200, 350, 500, 700])('hits every %i ms give three in any second at most, and still some', (every) => {
+  it.each([60, 130, 200, 350, 500, 700])('hits every %i ms give three in any 1.1 s at most, and still some', (every) => {
     const { hit, pass, starts, worst } = setUp();
     for (let i = 0; i < 20; i++) {
       hit();
@@ -72,7 +75,7 @@ describe('Flashes of the whole screen', () => {
     expect(starts.length).toBeGreaterThanOrEqual(2);
   });
 
-  it.each([0, 40, 100, 250, 600, 950])('the end %i ms after two hits: four white flashes, none blue, three in any second at most', (later) => {
+  it.each([0, 40, 100, 250, 600, 950])('the end %i ms after two hits: four white flashes, none blue, three in any 1.1 s at most', (later) => {
     const { hit, end, pass, starts, worst } = setUp();
     hit();
     pass(300);
@@ -85,6 +88,44 @@ describe('Flashes of the whole screen', () => {
     pass(4000);
     expect(starts.slice(before).map(({ what }) => what)).toEqual(Array(4).fill('final'));
     expect(worst()).toBeLessThanOrEqual(3);
+  });
+
+  it('the final flash alone keeps the same distance, and never has to wait', () => {
+    const { end, pass, starts, worst } = setUp();
+    end();
+    pass(3000);
+    expect(starts).toHaveLength(4);
+    expect(worst()).toBeLessThanOrEqual(3);
+    const gaps = starts.slice(1).map(({ ms }, i) => ms - starts[i].ms);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(5);
+  });
+
+  it('hits behind the open map or without shields use nothing up', () => {
+    const { hud, hit, pass, starts } = setUp();
+    hud.hide();
+    for (let i = 0; i < 3; i++) {
+      hit();
+      pass(300);
+    }
+    hud.show();
+    hud.setShields(false);
+    hit();
+    hud.setShields(true);
+    expect(starts).toEqual([]);
+    hit();
+    pass(400);
+    expect(starts).toHaveLength(2);
+  });
+
+  it('a flash that the map covers is over when the map closes', () => {
+    const { hud, hit, pass, starts, shieldIsLit } = setUp();
+    hit();
+    hud.hide();
+    expect(shieldIsLit()).toBe(false);
+    pass(20);
+    hud.show();
+    pass(1000);
+    expect(starts).toHaveLength(1);
   });
 
   it('the end takes a shield flash away at once', () => {
@@ -106,6 +147,7 @@ describe('Flashes of the whole screen', () => {
   it('leaves no timers behind', () => {
     const { hit, end, hud, final } = setUp();
     hit();
+    expect(vi.getTimerCount()).toBe(1);
     hud.dispose();
     end();
     final.dispose();

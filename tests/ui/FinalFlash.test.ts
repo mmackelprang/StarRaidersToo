@@ -33,13 +33,13 @@ describe('The final flash', () => {
     return { flash, style, watch };
   }
 
-  it('is white four times, and never more than three times in one second', () => {
+  it('is white four times, and never more than three times in 1.1 s', () => {
     const { flash, style, watch } = setUp();
     expect(style.opacity).toBe('0');
     flash.play();
     const whites = watch();
     expect(whites).toHaveLength(4);
-    expect(whites[3] - whites[0]).toBeGreaterThan(1000);
+    expect(whites[3] - whites[0]).toBeGreaterThan(1100); // See FlashLimit
     expect(whites[3]).toBeLessThan(1900); // Over before the screen changes
     expect(style.opacity).toBe('0');
     expect(vi.getTimerCount()).toBe(0);

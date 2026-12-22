@@ -13,8 +13,10 @@ export async function run(game) {
   game.expect('a victory does not sound like a death', !(await game.sounds()).includes('death'), 'the death explosion plays');
   const flash = await game.colour();
   game.expect('the screen flashes white', Math.min(...flash) > 50, flash);
-  await game.wait(1);
-  game.expect('and shows the game for 2 more seconds', (await game.state()).screen === 'game' && !await game.shows('RETURN TO BASE'), await game.text());
+  await game.wait(1.9);
+  const early = await game.shows('RETURN TO BASE');
+  await game.wait(0.2);
+  game.expect('and the result covers the game 2 seconds after the end', !early && await game.shows('RETURN TO BASE'), { early });
   await game.wait(12);
   const text = (await game.text()).replace(/\s+/g, ' ');
   game.expect('as a victory', text.includes('Victory is ours. The Humons have been vanquished'), text);

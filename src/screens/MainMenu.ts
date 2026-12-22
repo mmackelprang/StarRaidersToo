@@ -38,6 +38,8 @@ export class MainMenu implements Screen {
   private difficultyButton!: HTMLButtonElement;
   private prologueButton!: HTMLButtonElement;
   private invertedButton!: HTMLButtonElement;
+  /** A click waits for its beep. More clicks do not make it more beeps */
+  private beepIsDue = false;
 
   constructor(
     parent: HTMLElement,
@@ -128,10 +130,17 @@ export class MainMenu implements Screen {
     });
     btn.addEventListener('click', () => {
       // The first click of all allows sound, and the beep is ready a moment later
-      void this.audioManager.whenLoaded('beep').then(() => this.audioManager.playOneShot('beep'));
+      this.beepIsDue = true;
+      void this.audioManager.whenLoaded('beep').then(() => this.beepIfDue());
       onClick();
     });
     return btn;
+  }
+
+  private beepIfDue(): void {
+    if (!this.beepIsDue) return;
+    this.beepIsDue = false;
+    this.audioManager.playOneShot('beep');
   }
 
   private difficultyLabel(): string {
@@ -181,11 +190,13 @@ export class MainMenu implements Screen {
 
   /** The music may still be fading */
   hide(): void {
+    this.beepIsDue = false;
     this.container.style.display = 'none';
     this.creditsDisplay.stop();
   }
 
   dispose(): void {
+    this.beepIsDue = false;
     this.music.dispose();
     this.creditsDisplay.dispose();
     this.container.remove();
