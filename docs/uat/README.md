@@ -95,7 +95,8 @@ more (`ZylonShip.swift`). Below 1 the game is over.
 difficulty are in flight, and 2 fewer in the aft view, but always one. Another one gives only the failure sound. In the aft view they fly
 backwards. (`fireTorp()`)
 
-**Enemies.** They appear ahead one second after arrival, grow for 1.5 seconds, then weave and shoot. Their torpedoes home in on you.
+**Enemies.** They appear ahead one second after arrival and grow for 1.5 seconds. From the first frame, while still growing, they
+weave and count down to their first shot. Their torpedoes home in on you.
 A hit destroys one with an explosion, and the galaxy has one ship less. After the last one SECTOR CLEARED appears.
 
 **Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`). At 0:

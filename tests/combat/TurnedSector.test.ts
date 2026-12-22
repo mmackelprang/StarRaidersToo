@@ -154,7 +154,7 @@ describe.each([
       if (seen.z < 0) ahead += 1;
       farthest = Math.max(farthest, Math.hypot(seen.x, seen.z));
     }
-    expect(ahead).toBeGreaterThan(frames / 2);
+    expect(ahead).toBeGreaterThanOrEqual(frames * 0.95);
     expect(farthest).toBeLessThanOrEqual(150);
   });
 
