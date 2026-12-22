@@ -221,6 +221,10 @@ export class ObjectViewer {
           this.camera.beta = DEFAULT_BETA;
           this.camera.radius = DEFAULT_RADIUS;
           break;
+        case 'F10':
+          e.preventDefault();
+          if (!e.repeat) this.exit();
+          break;
         case 'Escape':
           this.exit();
           break;
@@ -305,7 +309,7 @@ export class ObjectViewer {
       `${entry.name} (${num}/${total})\n` +
       `${entry.description}\n\n` +
       `\u2190\u2192\u2191\u2193 Rotate   +/- Zoom\n` +
-      `N/P Next/Prev   R Reset   ESC Exit`;
+      `N/P Next/Prev   R Reset   ESC/F10 Exit`;
   }
 
   dispose(): void {

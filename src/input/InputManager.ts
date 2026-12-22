@@ -1,10 +1,8 @@
 /**
- * Unified input facade — combines joystick, keyboard (dev), and future gamepad.
+ * Steering: combines joystick, keys and gamepad stick.
  * Feeds xThrust/yThrust to the SectorObjectsNode for ship rotation.
  *
- * Keyboard controls (for development, not in original game):
- *   WASD / Arrow keys = ship steering
- *   Space = placeholder for fire
+ * WASD and the arrow keys steer (not in the original game). KeyBindings has the other keys.
  *
  * Uses e.code (physical key position) instead of e.key so that an active IME
  * on Windows (where e.key becomes "Process" for character keys) cannot break WASD.
@@ -12,15 +10,17 @@
 
 import { JoystickController } from '@/input/JoystickController';
 
-export interface InputState {
+/** xThrust is pitch, up positive. yThrust is yaw, right positive */
+export interface Thrust {
   xThrust: number;
   yThrust: number;
-  invertedAxis: boolean;
 }
 
 export class InputManager {
   private joystick: JoystickController;
   private codesDown = new Set<string>();
+  private listeners = new AbortController();
+  /** Turns the pitch around, whatever device it comes from */
   invertedAxis = false;
 
   /** Keyboard thrust magnitude (matches joystick feel) */
@@ -29,23 +29,22 @@ export class InputManager {
   constructor(parentElement: HTMLElement) {
     this.joystick = new JoystickController(parentElement);
 
-    window.addEventListener('keydown', (e) => this.codesDown.add(e.code));
-    window.addEventListener('keyup', (e) => this.codesDown.delete(e.code));
-    window.addEventListener('blur', () => this.codesDown.clear());
+    const { signal } = this.listeners;
+    window.addEventListener('keydown', (e) => this.codesDown.add(e.code), { signal });
+    window.addEventListener('keyup', (e) => this.codesDown.delete(e.code), { signal });
+    window.addEventListener('blur', () => this.codesDown.clear(), { signal });
   }
 
   /**
    * Get current input state. Called every frame.
-   * Combines joystick and keyboard input.
+   * Adds joystick, keys and the stick of the gamepad.
    */
-  getInput(): InputState {
-    let xThrust = 0;
-    let yThrust = 0;
+  getInput(gamepad: Thrust = { xThrust: 0, yThrust: 0 }): Thrust {
+    let { xThrust, yThrust } = gamepad;
 
-    // Joystick input (primary)
     if (this.joystick.displacement > 0) {
-      xThrust = this.invertedAxis ? this.joystick.invertedXThrust : this.joystick.xThrust;
-      yThrust = this.joystick.yThrust;
+      xThrust += this.joystick.xThrust;
+      yThrust += this.joystick.yThrust;
     }
 
     // Keyboard input (additive) — uses e.code for IME resilience
@@ -62,7 +61,7 @@ export class InputManager {
       yThrust += InputManager.KB_THRUST;
     }
 
-    return { xThrust, yThrust, invertedAxis: this.invertedAxis };
+    return { xThrust: this.invertedAxis ? 0 - xThrust : xThrust, yThrust };
   }
 
   get joystickController(): JoystickController {
@@ -80,6 +79,8 @@ export class InputManager {
   }
 
   dispose(): void {
+    this.listeners.abort();
+    this.codesDown.clear();
     this.joystick.dispose();
   }
 }

@@ -1,0 +1,43 @@
+/**
+ * The keys of the game, apart from steering, which InputManager reads.
+ * They go by e.code (the physical key), so that an active IME on Windows cannot break them.
+ */
+
+import type { Commands } from '@/input/Commands';
+
+/** Keys that act once however long they are held. The browser repeats a held key */
+const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'Enter', 'F10']);
+
+export function bindKeys(
+  commands: Omit<Commands, 'allowed'>,
+  screens: { toggleHelp(): void; toggleViewer(): void },
+  signal: AbortSignal,
+): void {
+  window.addEventListener('keydown', (e) => {
+    // Or Enter would also press the button that was clicked last, and F10 open the menu of the browser
+    if (e.code === 'Enter' || e.code === 'F10') e.preventDefault();
+    if (e.repeat && ONCE.has(e.code)) return;
+
+    const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+    if (digit) {
+      commands.setSpeed(Number(digit[1]));
+      return;
+    }
+    switch (e.code) {
+      case 'Space': commands.fire(); break;
+      case 'KeyF': commands.toggleShields(); break;
+      case 'KeyV': commands.toggleView(); break;
+      case 'KeyG': commands.toggleMap(); break;
+      case 'KeyT': commands.toggleTactical(); break;
+      case 'Equal': case 'NumpadAdd': commands.changeSpeed(1); break;
+      case 'Minus': case 'NumpadSubtract': commands.changeSpeed(-1); break;
+      case 'ArrowLeft': commands.moveTarget(-1); break;
+      case 'ArrowRight': commands.moveTarget(1); break;
+      case 'ArrowUp': commands.moveTarget(-16); break;
+      case 'ArrowDown': commands.moveTarget(16); break;
+      case 'Enter': commands.engageWarp(); break;
+      case 'KeyH': screens.toggleHelp(); break;
+      case 'F10': screens.toggleViewer(); break;
+    }
+  }, { signal });
+}

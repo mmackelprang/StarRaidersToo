@@ -29,6 +29,7 @@ export class JoystickController {
   private _displacement = 0;
   private radius = 0;
   private active = false;
+  private listeners = new AbortController();
 
   /** Callback fired when joystick state changes */
   onUpdate: ((state: JoystickState) => void) | null = null;
@@ -110,21 +111,13 @@ export class JoystickController {
     return Math.sin(degreesToRadians(this._angle)) * this._displacement / 100;
   }
 
-  /**
-   * Get inverted xThrust (for invertedAxis setting).
-   * From ZylonGameViewController.swift line 1228:
-   *   cos(angle.degreesToRadians + π) * displacement / 100
-   */
-  get invertedXThrust(): number {
-    return Math.cos(degreesToRadians(this._angle) + Math.PI) * this._displacement / 100;
-  }
-
   private bindEvents(): void {
-    this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e));
-    this.container.addEventListener('pointermove', (e) => this.onPointerMove(e));
-    this.container.addEventListener('pointerup', () => this.onPointerUp());
-    this.container.addEventListener('pointercancel', () => this.onPointerUp());
-    this.container.addEventListener('pointerleave', () => this.onPointerUp());
+    const { signal } = this.listeners;
+    this.container.addEventListener('pointerdown', (e) => this.onPointerDown(e), { signal });
+    this.container.addEventListener('pointermove', (e) => this.onPointerMove(e), { signal });
+    this.container.addEventListener('pointerup', () => this.onPointerUp(), { signal });
+    this.container.addEventListener('pointercancel', () => this.onPointerUp(), { signal });
+    this.container.addEventListener('pointerleave', () => this.onPointerUp(), { signal });
   }
 
   private onPointerDown(e: PointerEvent): void {
@@ -187,17 +180,18 @@ export class JoystickController {
   }
 
   private resetHandlePosition(): void {
-    const containerWidth = this.container.offsetWidth;
-    const handleSize = this.handle.offsetWidth;
-    this.handle.style.left = `${containerWidth / 2 - handleSize / 2}px`;
-    this.handle.style.top = `${containerWidth / 2 - handleSize / 2}px`;
+    // Not in pixels: a hidden joystick has no size. The handle is 40% wide, so this centres it
+    this.handle.style.left = '30%';
+    this.handle.style.top = '30%';
   }
 
   setVisible(visible: boolean): void {
     this.container.style.display = visible ? 'block' : 'none';
   }
 
+  /** Lets go of it too: the browser does not tell a hidden element that the touch ended */
   hide(): void {
+    this.onPointerUp();
     this.setVisible(false);
   }
 
@@ -206,6 +200,7 @@ export class JoystickController {
   }
 
   dispose(): void {
+    this.listeners.abort();
     this.container.remove();
   }
 }

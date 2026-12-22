@@ -67,7 +67,9 @@ export function countListeners() {
   const add = window.addEventListener;
   const remove = window.removeEventListener;
   window.addEventListener = function (type, listener, ...rest) {
-    active.get(type)?.add(listener);
+    const signal = rest[0]?.signal;
+    if (!signal?.aborted) active.get(type)?.add(listener);
+    signal?.addEventListener('abort', () => active.get(type)?.delete(listener));
     return add.call(window, type, listener, ...rest);
   };
   window.removeEventListener = function (type, listener, ...rest) {

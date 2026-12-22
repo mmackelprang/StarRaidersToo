@@ -104,7 +104,8 @@ and the voice says what is left (iOS has the files, but never plays them). At 0:
 a warp, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
 
 **Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
-A warp costs the distance in sectors times the difficulty. The game goes on behind the map.
+A warp costs the distance in sectors times the difficulty; one to the own sector is refused with `torpedo_fail`. The game
+goes on behind the map: shields still work there, but not fire, speed, view and steering.
 
 **Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Then the voice names the sector as the HUD does:
 "entering sector, gamma, zero, two" (`enterSector()`).

@@ -37,4 +37,22 @@ export async function run(game) {
   game.expect('a warp to the own sector is refused with the failure sound', !state.warping && (await game.sounds()).includes('torpedo_fail'), 'refused in silence');
   state = await game.press('g');
   game.expect('G closes the map', state.view === 'foreView' && !await game.shows('ENGAGE WARP'), state.view);
+
+  await game.press('g');
+  const speed = state.speed;
+  await game.press('v');
+  state = await game.press('5');
+  game.expect('view and speed keys do nothing on the map', state.view === 'galacticMap' && state.speed === speed, [state.view, state.speed]);
+  state = await game.press('f');
+  game.expect('shields do, because the fight goes on', state.shieldsUp, state.shieldsUp);
+  await game.press('g');
+
+  await game.page.keyboard.down('d');
+  await game.step(3);
+  state = await game.press('g');
+  const turned = state.rotation;
+  await game.page.keyboard.up('d');
+  await game.press('g');
+  state = await game.step(5);
+  game.expect('a key released on the map no longer turns the ship', turned[1] > 0.005 && state.rotation.join() === turned.join(), { turned, now: state.rotation });
 }

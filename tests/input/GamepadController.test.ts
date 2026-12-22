@@ -1,110 +1,103 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { GamepadController } from '@/input/GamepadController';
+import { fakeEvent, stubBrowser } from '../helpers/dom';
 
-/**
- * Tests for GamepadController logic.
- * We test constants and mapping logic without requiring Gamepad API.
- */
+let window: EventTarget;
+/** What the browser reports. null while no gamepad is plugged in */
+let pad: ReturnType<typeof gamepad> | null;
 
-describe('Gamepad stick scaling', () => {
-  const GAMEPAD_STICK_DIVISOR = 40;
-  const TOUCH_JOYSTICK_DIVISOR = 100;
+const gamepad = (axes: number[] = [0, 0], pressed: number[] = []) => ({
+  mapping: 'standard',
+  axes,
+  buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })),
+});
 
-  it('gamepad stick divisor is 40 (matches iOS)', () => {
-    expect(GAMEPAD_STICK_DIVISOR).toBe(40);
+beforeEach(() => {
+  window = stubBrowser();
+  pad = gamepad();
+  vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+function setUp() {
+  const log: string[] = [];
+  const controller = new GamepadController({
+    fire: () => { log.push('fire'); },
+    toggleShields: () => { log.push('shields'); },
+    toggleView: () => { log.push('view'); },
+    toggleMap: () => { log.push('map'); },
+  });
+  return { controller, log };
+}
+
+describe('Gamepad stick', () => {
+  it.each([
+    ['right', [1, 0], { xThrust: 0, yThrust: 1 / 40 }],
+    ['left', [-1, 0], { xThrust: 0, yThrust: -1 / 40 }],
+    ['up', [0, -1], { xThrust: 1 / 40, yThrust: 0 }],
+    ['down', [0, 1], { xThrust: -1 / 40, yThrust: 0 }],
+    ['hardly moved', [0.1, -0.09], { xThrust: 0, yThrust: 0 }],
+    ['half', [0.5, 0], { xThrust: 0, yThrust: 0.5 / 40 }],
+  ])('%s', (_, axes, thrust) => {
+    pad = gamepad(axes);
+    expect(setUp().controller.poll()).toEqual(thrust);
   });
 
-  it('gamepad is more sensitive than touch joystick', () => {
-    expect(GAMEPAD_STICK_DIVISOR).toBeLessThan(TOUCH_JOYSTICK_DIVISOR);
-  });
-
-  it('full stick deflection produces reasonable thrust', () => {
-    const maxDeflection = 1.0;
-    const thrust = maxDeflection / GAMEPAD_STICK_DIVISOR;
-    expect(thrust).toBe(0.025);
-  });
-
-  it('half stick deflection produces half thrust', () => {
-    const halfDeflection = 0.5;
-    const thrust = halfDeflection / GAMEPAD_STICK_DIVISOR;
-    expect(thrust).toBeCloseTo(0.0125);
+  it('gives nothing without a gamepad', () => {
+    pad = null;
+    expect(setUp().controller.poll()).toEqual({ xThrust: 0, yThrust: 0 });
   });
 });
 
-describe('Gamepad button indices (Standard mapping)', () => {
-  const BUTTON = {
-    A: 0,
-    B: 1,
-    X: 2,
-    Y: 3,
-    LB: 4,
-    RB: 5,
-    LT: 6,
-    RT: 7,
-  };
-
-  it('A button is index 0', () => {
-    expect(BUTTON.A).toBe(0);
+describe('Gamepad buttons', () => {
+  it.each([[0, 'fire'], [7, 'fire'], [6, 'shields'], [1, 'view'], [4, 'map']])('button %i calls %s', (button, call) => {
+    const { controller, log } = setUp();
+    pad = gamepad([0, 0], [button]);
+    controller.poll();
+    expect(log).toEqual([call]);
   });
 
-  it('B button is index 1', () => {
-    expect(BUTTON.B).toBe(1);
-  });
-
-  it('LT is index 6 (shields toggle)', () => {
-    expect(BUTTON.LT).toBe(6);
-  });
-
-  it('RT is index 7 (fire)', () => {
-    expect(BUTTON.RT).toBe(7);
-  });
-
-  it('LB is index 4 (galactic map)', () => {
-    expect(BUTTON.LB).toBe(4);
+  it('a button held for 10 polls acts once, and again after it was released', () => {
+    const { controller, log } = setUp();
+    pad = gamepad([0, 0], [0]);
+    for (let i = 0; i < 10; i++) controller.poll();
+    expect(log).toEqual(['fire']);
+    pad = gamepad();
+    controller.poll();
+    pad = gamepad([0, 0], [0]);
+    controller.poll();
+    expect(log).toEqual(['fire', 'fire']);
   });
 });
 
-describe('Gamepad deadzone filtering', () => {
-  const DEADZONE = 0.1;
-
-  function applyDeadzone(value: number): number {
-    return Math.abs(value) > DEADZONE ? value : 0;
-  }
-
-  it('values within deadzone return 0', () => {
-    expect(applyDeadzone(0.05)).toBe(0);
-    expect(applyDeadzone(-0.09)).toBe(0);
+describe('Connecting a gamepad', () => {
+  it('tells of it, and of its end', () => {
+    pad = null;
+    const { controller } = setUp();
+    const heard: string[] = [];
+    controller.onConnect(() => heard.push('on'));
+    controller.onDisconnect(() => heard.push('off'));
+    expect(heard).toEqual([]);
+    window.dispatchEvent(fakeEvent('gamepadconnected', { gamepad: gamepad() }));
+    window.dispatchEvent(fakeEvent('gamepaddisconnected'));
+    expect(heard).toEqual(['on', 'off']);
   });
 
-  it('values outside deadzone pass through', () => {
-    expect(applyDeadzone(0.5)).toBe(0.5);
-    expect(applyDeadzone(-0.8)).toBe(-0.8);
+  it('knows one that was connected before, for the browser tells that only once a page', () => {
+    const { controller } = setUp();
+    const connected = vi.fn();
+    controller.onConnect(connected);
+    expect(connected).toHaveBeenCalledOnce();
   });
 
-  it('deadzone boundary is exclusive', () => {
-    expect(applyDeadzone(0.1)).toBe(0);
-    expect(applyDeadzone(0.11)).toBeCloseTo(0.11);
-  });
-});
-
-describe('Edge-triggered button detection', () => {
-  function detectEdge(prev: boolean, current: boolean): boolean {
-    return current && !prev;
-  }
-
-  it('detects press (false → true)', () => {
-    expect(detectEdge(false, true)).toBe(true);
-  });
-
-  it('ignores hold (true → true)', () => {
-    expect(detectEdge(true, true)).toBe(false);
-  });
-
-  it('ignores release (true → false)', () => {
-    expect(detectEdge(true, false)).toBe(false);
-  });
-
-  it('ignores idle (false → false)', () => {
-    expect(detectEdge(false, false)).toBe(false);
+  it('hears nothing after dispose()', () => {
+    pad = null;
+    const { controller } = setUp();
+    const connected = vi.fn();
+    controller.onConnect(connected);
+    controller.dispose();
+    window.dispatchEvent(fakeEvent('gamepadconnected', { gamepad: gamepad() }));
+    expect(connected).not.toHaveBeenCalled();
   });
 });
 

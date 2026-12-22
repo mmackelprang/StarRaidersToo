@@ -10,7 +10,9 @@ import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { CameraRig } from '@/scene/CameraRig';
 import { WarpEffect } from '@/scene/WarpEffect';
 import { ZylonShip } from '@/entities/ZylonShip';
-import { InputManager } from '@/input/InputManager';
+import { Commands } from '@/input/Commands';
+import { InputManager, Thrust } from '@/input/InputManager';
+import { bindKeys } from '@/input/KeyBindings';
 import { ViewModeManager } from '@/ui/ViewModeManager';
 import { HudOverlay } from '@/ui/HudOverlay';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
@@ -48,6 +50,7 @@ export class Game {
   private cameraRig!: CameraRig;
   private warpEffect!: WarpEffect;
   private ship!: ZylonShip;
+  private commands!: Commands;
   private inputManager!: InputManager;
   private viewModeManager!: ViewModeManager;
   private hud!: HudOverlay;
@@ -72,6 +75,9 @@ export class Game {
   private troopMovement!: TroopMovementManager;
   private objectViewer!: ObjectViewer;
   private perfMonitor: PerformanceMonitor;
+
+  /** Every listener of this object on the window ends with it */
+  private listeners = new AbortController();
 
   private gameOver = false;
   private paused = false;
@@ -189,135 +195,30 @@ export class Game {
     this.inputManager = new InputManager(document.body);
     this.inputManager.invertedAxis = this.stateManager.settings.invertedAxis;
 
-    // Keyboard shortcuts — use e.code (physical key) for IME resilience on Windows
-    window.addEventListener('keydown', (e) => {
-      switch (e.code) {
-        case 'KeyV':
-          this.viewModeManager.toggleForeAft();
-          this.soundEffects.beep();
-          break;
-        case 'KeyG':
-          this.toggleGalacticMap();
-          this.soundEffects.beep();
-          break;
-        case 'KeyH':
-          this.helpOverlay.toggle();
-          break;
-        case 'KeyT':
-          // Toggle tactical display
-          this.tacticalDisplay.toggle();
-          if (this.tacticalDisplay.engaged) {
-            this.scannerDisplay.show();
-          } else {
-            this.scannerDisplay.hide();
-          }
-          break;
-        case 'Space':
-          // Fire torpedo
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            const fired = this.combatManager.fireZylonTorpedo(
-              this.ship,
-              difficultyScalar(this.difficulty),
-              this.viewModeManager.currentMode,
-            );
-            if (fired) {
-              this.photonSoundPool.play();
-            } else {
-              this.photonSoundPool.playFail();
-            }
-          }
-          break;
-        case 'KeyF':
-          this.toggleShields();
-          break;
-        case 'Digit0': case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4':
-        case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9':
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            this.ship.currentSpeed = parseInt(e.code.charAt(5), 10);
-          }
-          break;
-        case 'Numpad0': case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4':
-        case 'Numpad5': case 'Numpad6': case 'Numpad7': case 'Numpad8': case 'Numpad9':
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            this.ship.currentSpeed = parseInt(e.code.charAt(6), 10);
-          }
-          break;
-        case 'Equal': case 'NumpadAdd':
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            this.ship.currentSpeed = Math.min(9, this.ship.currentSpeed + 1);
-          }
-          break;
-        case 'Minus': case 'NumpadSubtract':
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            this.ship.currentSpeed = Math.max(0, this.ship.currentSpeed - 1);
-          }
-          break;
-        case 'ArrowLeft':
-          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-            this.galacticMapOverlay.navigateByDelta(-1);
-            this.soundEffects.beep();
-          }
-          break;
-        case 'ArrowRight':
-          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-            this.galacticMapOverlay.navigateByDelta(1);
-            this.soundEffects.beep();
-          }
-          break;
-        case 'ArrowUp':
-          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-            this.galacticMapOverlay.navigateByDelta(-16);
-            this.soundEffects.beep();
-          }
-          break;
-        case 'ArrowDown':
-          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-            this.galacticMapOverlay.navigateByDelta(16);
-            this.soundEffects.beep();
-          }
-          break;
-        case 'Enter':
-          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-            this.initiateWarp();
-          }
-          break;
-        case 'F10':
-          if (this.objectViewer.isActive) {
-            this.objectViewer.exit();
-          } else {
-            this.paused = true;
-            this.objectViewer.enter();
-          }
-          break;
-      }
+    this.commands = new Commands({
+      ship: this.ship,
+      view: this.viewModeManager,
+      sounds: this.soundEffects,
+      photonSounds: this.photonSoundPool,
+      isOver: () => this.gameOver,
+      isPaused: () => this.paused,
+      fireTorpedo: () => this.combatManager.fireZylonTorpedo(
+        this.ship,
+        difficultyScalar(this.difficulty),
+        this.viewModeManager.currentMode,
+      ),
+      toggleMap: () => this.toggleGalacticMap(),
+      moveTarget: (delta) => this.galacticMapOverlay.navigateByDelta(delta),
+      toggleTactical: () => this.toggleTactical(),
+      startWarp: () => this.startWarp(),
     });
 
-    // Gamepad controller
-    this.gamepadController = new GamepadController({
-      onFire: () => {
-        if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-          const fired = this.combatManager.fireZylonTorpedo(
-            this.ship,
-            difficultyScalar(this.difficulty),
-            this.viewModeManager.currentMode,
-          );
-          if (fired) {
-            this.photonSoundPool.play();
-          } else {
-            this.photonSoundPool.playFail();
-          }
-        }
-      },
-      onToggleShields: () => this.toggleShields(),
-      onToggleView: () => {
-        this.viewModeManager.toggleForeAft();
-        this.soundEffects.beep();
-      },
-      onToggleGalacticMap: () => {
-        this.toggleGalacticMap();
-        this.soundEffects.beep();
-      },
-    });
+    bindKeys(this.commands, {
+      toggleHelp: () => this.helpOverlay.toggle(),
+      toggleViewer: () => this.openObjectViewer(),
+    }, this.listeners.signal);
+
+    this.gamepadController = new GamepadController(this.commands);
 
     // Hide touch joystick when gamepad connects, show when disconnects
     this.gamepadController.onConnect(() => {
@@ -346,7 +247,7 @@ export class Game {
           this.ship.targetSectorNumber,
         );
       },
-      onWarpRequested: () => this.initiateWarp(),
+      onWarpRequested: () => this.commands.engageWarp(),
       onQuadrantSelected: (quadrant) => {
         this.galacticMapOverlay.updateDisplay(
           this.galaxyModel,
@@ -389,20 +290,20 @@ export class Game {
     );
   }
 
-  /** The tint follows in the game loop */
-  private toggleShields(): void {
-    if (this.ship.isCurrentlyInWarp || this.gameOver) return;
-    switch (this.ship.toggleShields()) {
-      case 'up':
-        this.soundEffects.shieldsUp();
-        break;
-      case 'down':
-        this.soundEffects.shieldsDown();
-        break;
-      case 'refused':
-        this.soundEffects.torpedoFail();
-        break;
+  private toggleTactical(): void {
+    this.tacticalDisplay.toggle();
+    if (this.tacticalDisplay.engaged) {
+      this.scannerDisplay.show();
+    } else {
+      this.scannerDisplay.hide();
     }
+  }
+
+  /** The viewer closes itself: while it is open, it keeps all keys from the game */
+  private openObjectViewer(): void {
+    if (this.gameOver) return;
+    this.paused = true;
+    this.objectViewer.enter();
   }
 
   private toggleGalacticMap(): void {
@@ -424,13 +325,10 @@ export class Game {
   }
 
   /**
-   * Initiate warp travel to target sector.
+   * Warp to the target sector. Commands decides whether that is possible.
    * Ported from ZylonGameViewController.gridWarp() lines 482-522.
    */
-  private initiateWarp(): void {
-    if (this.ship.isCurrentlyInWarp || this.gameOver) return;
-    if (this.ship.targetSectorNumber === this.ship.currentSectorNumber) return;
-
+  private startWarp(): void {
     const speedBeforeWarp = this.ship.currentSpeed;
     const targetAtWarp = this.ship.targetSectorNumber;
 
@@ -501,6 +399,9 @@ export class Game {
 
       this.perfMonitor.recordFrame();
 
+      // In every frame, or the buttons are dead while the map is open
+      const stick = this.gamepadController.poll();
+
       if (!this.gameOver && !this.paused) {
         // Troop movements and game-end checks
         this.troopMovement.update(this.galaxyModel);
@@ -511,7 +412,7 @@ export class Game {
 
         // Phase 2: didRenderScene equivalent — apply input and update ship
         if (!this.ship.isCurrentlyInWarp) {
-          this.turnShip();
+          this.turnShip(stick);
 
           // Phase 4: Combat update
           this.combatManager.update(
@@ -604,28 +505,17 @@ export class Game {
   }
 
   /**
-   * Apply joystick/keyboard input to rotate the sectorObjectsNode.
+   * Apply joystick, keys and gamepad to rotate the sectorObjectsNode.
    * Ported from ZylonGameViewController.turnShip() lines 1219-1239.
    */
-  private turnShip(): void {
-    // Only apply steering in fore or aft view
-    if (this.viewModeManager.currentMode === ViewMode.GalacticMap) return;
-
-    const input = this.inputManager.getInput();
-    let xThrust = input.xThrust;
-    let yThrust = input.yThrust;
-
-    // Merge gamepad stick input if connected
-    if (this.gamepadController.isConnected) {
-      const gpInput = this.gamepadController.poll();
-      xThrust += gpInput.xThrust;
-      yThrust += gpInput.yThrust;
-    }
-
+  private turnShip(gamepad: Thrust): void {
+    if (!this.commands.allowed.fly) return;
+    const { xThrust, yThrust } = this.inputManager.getInput(gamepad);
     this.sectorObjects.applyJoystickInput(xThrust, yThrust);
   }
 
   dispose(): void {
+    this.listeners.abort();
     this.objectViewer.dispose();
     this.combatManager.dispose();
     this.starfieldManager.dispose();
@@ -646,6 +536,6 @@ export class Game {
     this.voiceAnnouncer.dispose();
     this.warpSoundSequence.dispose();
     this.audioManager.dispose();
-    this.ctx.engine.dispose();
+    this.ctx.dispose();
   }
 }

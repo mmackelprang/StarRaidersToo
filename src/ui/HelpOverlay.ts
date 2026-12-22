@@ -31,8 +31,8 @@ export class HelpOverlay {
     this.container.textContent =
       '         \u2500\u2500 CONTROLS \u2500\u2500\n' +
       '\n' +
-      '  W / \u2191        Pitch Up\n' +
-      '  S / \u2193        Pitch Down\n' +
+      '  W / \u2191        Look up\n' +
+      '  S / \u2193        Look down\n' +
       '  A / \u2190        Rotate Left\n' +
       '  D / \u2192        Rotate Right\n' +
       '  SPACE        Fire Torpedo\n' +

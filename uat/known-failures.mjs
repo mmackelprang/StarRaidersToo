@@ -10,30 +10,15 @@ export const KNOWN_FAILURES = {
   kill: {
     'and an explosion to see': 'Task 8: explosion effects exist, but nothing uses them',
   },
-  death: {
-    'nothing of the first game still listens to the keys': 'Task 5: listeners are never removed',
-  },
-  gamepad: {
-    'the stick sideways turns the ship, as the joystick does': 'Task 5: the axes are swapped',
-    'the stick up pitches the ship, as the joystick does': 'Task 5: the axes are swapped',
-    'LB closes the map': 'Task 5: the gamepad is not read while the map is open',
-  },
   'galactic-map': {
-    'an arrow moves the target once after using the slider': 'Task 5: the slider and the game both react',
-    'a warp to the own sector is refused with the failure sound': 'Task 5: refused in silence',
     'a button switches to the 3D map': 'Task 12: the 3D map exists, but nothing opens it',
   },
   'object-viewer': {
     'and draws each of them': 'Task 11: without internet the ships and the station stay invisible',
-    'F10 goes back too': 'Task 5: the viewer swallows the key',
     'the game loads nothing from other servers': 'Task 11: the viewer loads its light from babylonjs.com',
   },
   torpedoes: {
-    'nothing fires while the galactic map is open': 'Task 5: Space ignores the view',
     'it leaves a glowing trail': 'Task 8: trails exist, but nothing uses them',
-  },
-  'invert-axis': {
-    'the keys pitch the other way too': 'Task 5: only the joystick is inverted',
   },
   'refresh-rate': {
     'a torpedo flies as far in half a second at 120 Hz as at 60': 'Task 6: the game counts frames',

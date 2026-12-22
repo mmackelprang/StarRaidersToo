@@ -100,6 +100,10 @@ export class GalacticMapOverlay {
       const idx = parseInt(this.sectorSlider.value, 10);
       this.callbacks.onTargetChanged(idx);
     });
+    // The game moves the target by the arrow keys, so the slider must not do it too
+    this.sectorSlider.addEventListener('keydown', (e) => {
+      if (e.code.startsWith('Arrow')) e.preventDefault();
+    });
     this.overlay.appendChild(this.sectorSlider);
 
     // Warp button
@@ -143,8 +147,8 @@ export class GalacticMapOverlay {
       this.sectorSlider.min = String(range.min);
       this.sectorSlider.max = String(range.max);
       this.classicMap.setAvailable(range.min, range.max);
-      // Set target to quadrant midpoint
-      const mid = Math.floor((range.min + range.max) / 2);
+      // The middle, as alpha() to delta() in ZylonGameViewController.swift: 16, 48, 80 and 112
+      const mid = Math.ceil((range.min + range.max) / 2);
       this.sectorSlider.value = String(mid);
       this.callbacks.onTargetChanged(mid);
     } else {

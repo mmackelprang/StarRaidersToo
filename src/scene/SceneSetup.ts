@@ -12,6 +12,8 @@ export interface SceneContext {
   engine: Engine;
   scene: Scene;
   canvas: HTMLCanvasElement;
+  /** Ends the engine with everything in the scene, and stops following the window */
+  dispose(): void;
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneContext {
@@ -34,9 +36,15 @@ export function createScene(canvas: HTMLCanvasElement): SceneContext {
   light.groundColor = new Color3(0.05, 0.05, 0.15);
 
   // Handle window resize
+  const listeners = new AbortController();
   window.addEventListener('resize', () => {
     engine.resize();
-  });
+  }, { signal: listeners.signal });
 
-  return { engine, scene, canvas };
+  const dispose = () => {
+    listeners.abort();
+    engine.dispose();
+  };
+
+  return { engine, scene, canvas, dispose };
 }
