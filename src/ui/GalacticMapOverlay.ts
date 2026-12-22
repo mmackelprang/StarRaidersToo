@@ -129,6 +129,9 @@ export class GalacticMapOverlay {
     this.classicMap.show();
     this.overlay.appendChild(mapContainer);
 
+    // Wire cell click → target selection
+    this.classicMap.setCellClickHandler((index) => this.setTargetSector(index));
+
     parentElement.appendChild(this.overlay);
   }
 
@@ -160,6 +163,25 @@ export class GalacticMapOverlay {
     const quad = sectorQuadrant(targetSector + 1); // 1-based for quadrant calc
     const qNum = sectorQuadrantNumber(targetSector + 1);
     this.targetLabel.textContent = `Target: ${quad.toUpperCase()} ${qNum}`;
+  }
+
+  /** Adjust target sector by delta, clamped to current slider range */
+  navigateByDelta(delta: number): void {
+    const min = parseInt(this.sectorSlider.min, 10);
+    const max = parseInt(this.sectorSlider.max, 10);
+    const current = parseInt(this.sectorSlider.value, 10);
+    const next = Math.max(min, Math.min(max, current + delta));
+    this.sectorSlider.value = String(next);
+    this.callbacks.onTargetChanged(next);
+  }
+
+  /** Jump target to a specific sector index */
+  setTargetSector(index: number): void {
+    const min = parseInt(this.sectorSlider.min, 10);
+    const max = parseInt(this.sectorSlider.max, 10);
+    const clamped = Math.max(min, Math.min(max, index));
+    this.sectorSlider.value = String(clamped);
+    this.callbacks.onTargetChanged(clamped);
   }
 
   show(): void {

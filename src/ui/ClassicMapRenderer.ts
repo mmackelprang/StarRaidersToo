@@ -18,6 +18,7 @@ export class ClassicMapRenderer {
   private cells: HTMLDivElement[] = [];
   private currentSectorHighlight: HTMLDivElement | null = null;
   private targetSectorHighlight: HTMLDivElement | null = null;
+  private onCellClicked: ((index: number) => void) | null = null;
 
   /** Visible quadrant range (0-based indices, inclusive) */
   private visibleMin = 0;
@@ -47,6 +48,11 @@ export class ClassicMapRenderer {
         alignItems: 'center',
         justifyContent: 'center',
         fontSize: '10px',
+        cursor: 'pointer',
+      });
+      const cellIndex = i;
+      cell.addEventListener('click', () => {
+        if (this.onCellClicked) this.onCellClicked(cellIndex);
       });
       this.container.appendChild(cell);
       this.cells.push(cell);
@@ -54,6 +60,10 @@ export class ClassicMapRenderer {
 
     parentElement.appendChild(this.container);
     this.hide();
+  }
+
+  setCellClickHandler(handler: (index: number) => void): void {
+    this.onCellClicked = handler;
   }
 
   setAvailable(min: number, max: number): void {

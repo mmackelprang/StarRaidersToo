@@ -36,10 +36,20 @@ export class HelpOverlay {
       '  A / \u2190        Rotate Left\n' +
       '  D / \u2192        Rotate Right\n' +
       '  SPACE        Fire Torpedo\n' +
+      '  0-9          Set Speed\n' +
+      '  + / -        Speed Up / Down\n' +
+      '  F            Toggle Shields\n' +
       '  V            Toggle Fore/Aft View\n' +
       '  G            Galactic Map\n' +
       '  T            Tactical Display\n' +
-      '  H            This Help Screen';
+      '  H            This Help Screen\n' +
+      '  F10          Object Viewer\n' +
+      '\n' +
+      '       \u2500\u2500 GALACTIC MAP \u2500\u2500\n' +
+      '\n' +
+      '  \u2190 / \u2192        Prev / Next Sector\n' +
+      '  \u2191 / \u2193        Up / Down Row\n' +
+      '  ENTER        Engage Warp';
 
     parentElement.appendChild(this.container);
   }

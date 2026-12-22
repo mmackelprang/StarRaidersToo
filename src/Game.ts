@@ -39,6 +39,7 @@ import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
 import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
 import { radiansToDegrees, randIntRange } from '@/utils/MathUtils';
+import { ObjectViewer } from '@/ui/ObjectViewer';
 
 export class Game {
   private ctx: SceneContext;
@@ -69,6 +70,7 @@ export class Game {
   private galacticMap3D!: GalacticMap3D;
   private postProcessing!: PostProcessing;
   private troopMovement!: TroopMovementManager;
+  private objectViewer!: ObjectViewer;
   private perfMonitor: PerformanceMonitor;
 
   private gameOver = false;
@@ -226,6 +228,76 @@ export class Game {
             }
           }
           break;
+        case 'KeyF':
+          // Toggle shields (mirrors gamepad LT handler)
+          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
+            this.ship.shieldsAreUp = !this.ship.shieldsAreUp;
+            if (this.ship.shieldsAreUp) {
+              this.soundEffects.shieldsUp();
+            } else {
+              this.soundEffects.shieldsDown();
+            }
+          }
+          break;
+        case 'Digit0': case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4':
+        case 'Digit5': case 'Digit6': case 'Digit7': case 'Digit8': case 'Digit9':
+          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
+            this.ship.currentSpeed = parseInt(e.code.charAt(5), 10);
+          }
+          break;
+        case 'Numpad0': case 'Numpad1': case 'Numpad2': case 'Numpad3': case 'Numpad4':
+        case 'Numpad5': case 'Numpad6': case 'Numpad7': case 'Numpad8': case 'Numpad9':
+          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
+            this.ship.currentSpeed = parseInt(e.code.charAt(6), 10);
+          }
+          break;
+        case 'Equal': case 'NumpadAdd':
+          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
+            this.ship.currentSpeed = Math.min(9, this.ship.currentSpeed + 1);
+          }
+          break;
+        case 'Minus': case 'NumpadSubtract':
+          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
+            this.ship.currentSpeed = Math.max(0, this.ship.currentSpeed - 1);
+          }
+          break;
+        case 'ArrowLeft':
+          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
+            this.galacticMapOverlay.navigateByDelta(-1);
+            this.soundEffects.beep();
+          }
+          break;
+        case 'ArrowRight':
+          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
+            this.galacticMapOverlay.navigateByDelta(1);
+            this.soundEffects.beep();
+          }
+          break;
+        case 'ArrowUp':
+          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
+            this.galacticMapOverlay.navigateByDelta(-16);
+            this.soundEffects.beep();
+          }
+          break;
+        case 'ArrowDown':
+          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
+            this.galacticMapOverlay.navigateByDelta(16);
+            this.soundEffects.beep();
+          }
+          break;
+        case 'Enter':
+          if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
+            this.initiateWarp();
+          }
+          break;
+        case 'F10':
+          if (this.objectViewer.isActive) {
+            this.objectViewer.exit();
+          } else {
+            this.paused = true;
+            this.objectViewer.enter();
+          }
+          break;
       }
     });
 
@@ -314,6 +386,16 @@ export class Game {
       this.ship.targetSectorNumber = sector;
       this.soundEffects.beep();
     });
+
+    // Object viewer (F10 test mode)
+    this.objectViewer = new ObjectViewer(
+      parent,
+      this.ctx.scene,
+      this.sectorObjects.node,
+    );
+    this.objectViewer.onExit = () => {
+      this.paused = false;
+    };
   }
 
   private setupPostProcessing(): void {
@@ -540,6 +622,7 @@ export class Game {
   }
 
   dispose(): void {
+    this.objectViewer.dispose();
     this.combatManager.dispose();
     this.starfieldManager.dispose();
     this.warpEffect.dispose();

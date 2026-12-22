@@ -32,7 +32,7 @@ export class ScannerDisplay {
     this.container = document.createElement('div');
     Object.assign(this.container.style, {
       position: 'absolute',
-      bottom: '50px',
+      bottom: '185px',
       left: '10px',
       width: `${ScannerDisplay.SIZE}px`,
       height: `${ScannerDisplay.SIZE}px`,
