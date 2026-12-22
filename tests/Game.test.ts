@@ -4,9 +4,10 @@ import type { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScannerTarget } from '@/ui/ScannerDisplay';
 import { AudioManager } from '@/audio/AudioManager';
-import { FakeAudioContext } from './helpers/audio';
+import { PATIENCE } from '@/core/Loading';
+import { FakeAudioContext, soundServer } from './helpers/audio';
 import { fakeEvent, type FakeElement } from './helpers/dom';
-import { startGame, stubPage, type RunningGame } from './helpers/game';
+import { openGame, pageShows, startGame, stubPage, type RunningGame } from './helpers/game';
 import { particlesAreDrawn } from './helpers/scene';
 
 vi.mock('@babylonjs/core/Engines/engine', async () => (await import('./helpers/engine')).fakeEngineModule());
@@ -714,6 +715,20 @@ describe('The blur of a warp', () => {
     expect(blurred(running)).toBe(true);
   });
 
+  it('never gets into the object viewer, because a warp refuses F10', async () => {
+    const running = await start();
+    warpTo(running, 66);
+    running.sounds();
+    running.press('F10');
+    expect(running.shows('OBJECT VIEWER')).toBe(false);
+    expect(running.state().paused).toBe(false);
+    expect(running.sounds()).toEqual(['torpedo_fail']);
+    await running.play(6.1);
+    running.press('F10');
+    expect(running.shows('OBJECT VIEWER')).toBe(true);
+    expect(blurred(running)).toBe(false);
+  });
+
   it('ends when the ship dies during the warp', async () => {
     const running = await start();
     warpTo(running, 66);
@@ -819,6 +834,75 @@ describe('One AudioManager for all games', () => {
     expect(audio.paused).toBe(false);
     expect(FakeAudioContext.all[0].state).toBe('running');
     expect(FakeAudioContext.running()).toEqual([]);
+  });
+});
+
+describe('Loading', () => {
+  const seconds = (count: number) => vi.advanceTimersByTimeAsync(count * 1000);
+  const serve = (broken: string, answer: () => Promise<unknown>) => {
+    const server = vi.fn(async (url: string) => (url.endsWith(`/${broken}.mp3`) ? answer() : soundServer()(url)));
+    vi.stubGlobal('fetch', server);
+    return server;
+  };
+  const never = () => new Promise(() => {});
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => { warn.mockRestore(); });
+
+  it('says how far it is, and ends without a file that never answers', async () => {
+    serve('death', never);
+    const { game, page, uat } = openGame(new AudioManager());
+    await seconds(PATIENCE - 0.1);
+    expect(uat.snapshot().playing).toBe(false);
+    expect(pageShows(page, 'LOADING 74 / 75')).toBe(true);
+    await seconds(0.2);
+    expect(uat.snapshot().playing).toBe(true);
+    expect(pageShows(page, 'LOADING')).toBe(false);
+    expect(warn.mock.calls.flat().join()).toContain('death');
+    game.dispose();
+  });
+
+  it('names a file that is missing, and starts at once', async () => {
+    serve('death', async () => { throw new TypeError('Failed to fetch'); });
+    await start();
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls.flat().join()).toContain('death');
+  });
+
+  it('does not wait for the music, but names it if it fails', async () => {
+    let fail!: (error: Error) => void;
+    serve('zylonHope', () => new Promise((_, reject) => { fail = reject; }));
+    await start();
+    expect(warn).not.toHaveBeenCalled();
+    fail(new TypeError('Failed to fetch'));
+    await seconds(0);
+    expect(warn.mock.calls.flat().join()).toContain('zylonHope');
+  });
+
+  it('happens once: a second game shows nothing and asks for nothing', async () => {
+    const server = serve('death', never);
+    const audio = new AudioManager();
+    const first = openGame(audio);
+    await seconds(PATIENCE + 1);
+    first.game.dispose();
+    server.mockClear();
+    const second = openGame(audio);
+    expect(pageShows(second.page, 'LOADING')).toBe(false);
+    await seconds(0);
+    expect(second.uat.snapshot().playing).toBe(true);
+    expect(server).not.toHaveBeenCalled();
+    second.game.dispose();
+  });
+
+  it('a game that is closed meanwhile never starts', async () => {
+    serve('death', never);
+    const { game, page, uat } = openGame(new AudioManager());
+    await seconds(1);
+    game.dispose();
+    await seconds(PATIENCE);
+    expect(uat.snapshot().playing).toBe(false);
+    expect(FakeAudioContext.started).toEqual([]);
+    expect(page.children.filter(({ tag }) => tag !== 'canvas')).toHaveLength(1); // remove() of the fake page does nothing
   });
 });
 

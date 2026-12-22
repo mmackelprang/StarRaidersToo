@@ -4,7 +4,7 @@
 
 import { Game } from '@/Game';
 import { AudioManager } from '@/audio/AudioManager';
-import { preloadAllAudio } from '@/audio/AudioPreloader';
+import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
 import { GameStateManager } from '@/core/GameStateManager';
 import { ScreenManager } from '@/core/ScreenManager';
 import { MainMenu } from '@/screens/MainMenu';
@@ -25,7 +25,7 @@ const SECONDS_UNTIL_RESULT = 2;
 
 // One for the whole page. The files come while the player is in the menu
 const audioManager = new AudioManager();
-void preloadAllAudio(audioManager);
+void loadAudio(audioManager, ALL_AUDIO);
 // Browsers allow sound only from the first click or key on. Before the buttons get it, because they beep.
 // Each time, because a key such as Escape does not count for all of them
 for (const type of ['click', 'keydown']) {

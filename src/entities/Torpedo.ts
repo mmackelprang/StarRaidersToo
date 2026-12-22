@@ -11,12 +11,12 @@
 
 import { Scene } from '@babylonjs/core/scene';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { TorpType } from '@/core/types';
 import { Constants } from '@/core/Constants';
+import { createTorpedoMaterial } from '@/models/ShipMaterials';
 import type { GameParticles } from '@/particles/GameParticles';
 import { createHumonTorpedoTrail, createZylonTorpedoTrail } from '@/particles/TorpedoTrail';
 
@@ -45,13 +45,7 @@ export class Torpedo extends TransformNode {
     );
     this.mesh.parent = this;
 
-    this.material = new StandardMaterial(`${this.name}_mat`, scene);
-    this.material.disableLighting = true; // The light of the scene would make every colour white
-    if (torpType === TorpType.Zylon) {
-      this.material.emissiveColor = new Color3(0.2, 0.8, 1.0); // cyan
-    } else {
-      this.material.emissiveColor = new Color3(1.0, 0.3, 0.1); // orange-red
-    }
+    this.material = createTorpedoMaterial(scene, torpType === TorpType.Humon);
     this.mesh.material = this.material;
 
     const createTrail = torpType === TorpType.Zylon ? createZylonTorpedoTrail : createHumonTorpedoTrail;

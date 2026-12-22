@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioManager } from '@/audio/AudioManager';
-import { preloadAllAudio } from '@/audio/AudioPreloader';
+import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
 import { Difficulty, type GameSettings } from '@/core/types';
 import { GameOverScreen } from '@/screens/GameOverScreen';
 import { MainMenu } from '@/screens/MainMenu';
@@ -19,7 +19,7 @@ beforeEach(() => {
   stubPage();
   audio = new AudioManager();
   page = new FakeElement();
-  void preloadAllAudio(audio);
+  void loadAudio(audio, ALL_AUDIO);
 });
 afterEach(() => {
   vi.useRealTimers();

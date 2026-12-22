@@ -10,13 +10,6 @@ export const KNOWN_FAILURES = {
   'galactic-map': {
     'a button switches to the 3D map': 'Task 12: the 3D map exists, but nothing opens it',
   },
-  'object-viewer': {
-    'and draws each of them': 'Task 11: without internet the ships and the station stay invisible',
-    'the game loads nothing from other servers': 'Task 11: the viewer loads its light from babylonjs.com',
-  },
-  loading: {
-    'while sounds load, the screen says so': 'Task 11: the screen stays black',
-  },
   touch: {
     'there is a button for fire': 'Task 12: touch has the joystick only',
     'there is a button for shields': 'Task 12: touch has the joystick only',

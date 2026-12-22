@@ -84,6 +84,10 @@ first click, credits change. Settings survive a reload. (`MainMenuViewController
 **Prologue.** Eleven messages typed with a rattle (`wopr`) over music (`zylonHope`). SKIP appears after about 3 seconds.
 (`PrologueViewController.swift`)
 
+**Loading.** LOADING 12 / 75 on black until the effects and voices are there, so usually only for a moment and only for the first
+game. Not for the music. A file that is missing, or that does not come for 10 seconds, is named in the console, and the game starts
+without it. No file comes from another server. (Not on iOS)
+
 **Flying.** Turning right moves everything on the screen to the left. W and up arrow move the view **up**. Speed 0 to 9; stars
 stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Speed hardly
 moves enemies: a fifth of it per frame, but only between two maneuvers. A maneuver ends at the place chosen at its start
@@ -126,6 +130,9 @@ and behind the map, and come back afterwards.
 **Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again. Only P and H work meanwhile.
 Hiding the tab pauses as well, and the game stays paused when the tab is shown again. Outside a game a hidden tab only stops the sound,
 which then goes on by itself. The game never pauses after its end. (`pauseGame()`)
+
+**Object viewer (F10).** Both ships, the station and both torpedoes, one at a time, on black. The game stands still and nothing of it
+is in the picture. The arrows move the camera, + and - the distance. F10 or Escape goes back. A warp refuses it. (Not on iOS)
 
 **Speed.** All times and frame counts above are game time: 60 steps a second on every display. Below 12 frames a second the game slows
 down instead of jumping ahead.

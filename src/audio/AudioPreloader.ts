@@ -3,6 +3,7 @@
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { type Progress, waitForAll } from '@/core/Loading';
 
 const AUDIO_BASE = 'audio/';
 
@@ -112,10 +113,44 @@ export const EFFECTS = [
   'deltaStationDestroyed',
 ] as const;
 
+/** The effects first */
+export const ALL_AUDIO = [...EFFECTS, ...MUSIC] as const;
+
+const load = (audioManager: AudioManager, name: string) => audioManager.loadSound(name, `${AUDIO_BASE}${name}.mp3`);
+
 /**
- * Load all sounds that are not there yet. It never fails: a sound that is missing is not heard.
- * main.ts calls it when the page opens, and every game waits for it.
+ * Load the sounds that are not there yet, however long it takes, and return the names of those that failed.
+ * main.ts does that when the page opens. Sounds are decoded only after the first click.
  */
-export async function preloadAllAudio(audioManager: AudioManager): Promise<void> {
-  await Promise.all([...EFFECTS, ...MUSIC].map((name) => audioManager.loadSound(name, `${AUDIO_BASE}${name}.mp3`)));
+export async function loadAudio(audioManager: AudioManager, names: readonly string[]): Promise<string[]> {
+  const sounds = await Promise.all(names.map((name) => load(audioManager, name)));
+  return names.filter((_, i) => !sounds[i]);
+}
+
+/**
+ * The same for who cannot go on without them, but never for long: see PATIENCE. Returns the names of those that
+ * are not there. It waits for each sound only once: one that was in vain is tried again, but in the background.
+ */
+export async function preloadAudio(
+  audioManager: AudioManager,
+  names: readonly string[],
+  onProgress: Progress = () => {},
+): Promise<string[]> {
+  const loads: Promise<unknown>[] = [];
+  for (const name of names) {
+    if (audioManager.hasSound(name)) continue;
+    const sound = load(audioManager, name);
+    if (!audioManager.waitedInVain.has(name)) loads.push(sound);
+  }
+  const others = names.length - loads.length;
+  await waitForAll(loads, (done) => onProgress(others + done, names.length));
+
+  const missing = names.filter((name) => !audioManager.hasSound(name));
+  for (const name of missing) audioManager.waitedInVain.add(name);
+  return missing;
+}
+
+/** For who looks into the console because something cannot be heard */
+export function warnOfMissing(names: readonly string[]): void {
+  if (names.length > 0) console.warn(`Sounds that could not be loaded: ${names.join(', ')}`);
 }

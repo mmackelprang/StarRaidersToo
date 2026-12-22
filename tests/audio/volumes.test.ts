@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioManager } from '@/audio/AudioManager';
-import { EFFECTS, MUSIC, preloadAllAudio } from '@/audio/AudioPreloader';
+import { ALL_AUDIO, MUSIC, loadAudio } from '@/audio/AudioPreloader';
 import { PhotonSoundPool } from '@/audio/PhotonSoundPool';
 import { SoundEffects } from '@/audio/SoundEffects';
 import { sectorClips } from '@/audio/VoiceAnnouncer';
@@ -26,7 +26,7 @@ describe('Volumes', () => {
   async function loaded(): Promise<AudioManager> {
     const audio = new AudioManager();
     audio.getContext();
-    await preloadAllAudio(audio);
+    await loadAudio(audio, ALL_AUDIO);
     return audio;
   }
 
@@ -67,16 +67,15 @@ describe('Sound files', () => {
   it('the effects are asked for first, because the music is most of the bytes', async () => {
     const asked: string[] = [];
     const audio = { loadSound: async (name: string) => { asked.push(name); return null; } };
-    await preloadAllAudio(audio as unknown as AudioManager);
+    await loadAudio(audio as unknown as AudioManager, ALL_AUDIO);
     expect(asked[0]).toBe('beep');
     expect(asked.slice(-2)).toEqual([...MUSIC]);
   });
 
   const files = Object.keys(import.meta.glob('/public/audio/*')).map((path) => path.split('/').pop()!.replace('.mp3', '')).sort();
-  const preloaded: string[] = [...EFFECTS, ...MUSIC];
 
   it('exactly those in public/audio are loaded, each once', () => {
-    expect([...preloaded].sort()).toEqual(files);
+    expect([...ALL_AUDIO].sort()).toEqual(files);
   });
 
   it('every sound with a volume exists', () => {

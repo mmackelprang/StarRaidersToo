@@ -19,6 +19,7 @@ import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
 import { ScannerDisplay, scannerTargets } from '@/ui/ScannerDisplay';
 import { TacticalDisplay } from '@/ui/TacticalDisplay';
 import { HelpOverlay } from '@/ui/HelpOverlay';
+import { LoadingScreen } from '@/ui/LoadingScreen';
 import { AlertSystem } from '@/ui/AlertSystem';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { CombatManager } from '@/combat/CombatManager';
@@ -33,7 +34,7 @@ import { PhotonSoundPool } from '@/audio/PhotonSoundPool';
 import { SoundEffects } from '@/audio/SoundEffects';
 import { VoiceAnnouncer } from '@/audio/VoiceAnnouncer';
 import { WarpSoundSequence } from '@/audio/WarpSoundSequence';
-import { preloadAllAudio } from '@/audio/AudioPreloader';
+import { EFFECTS, MUSIC, loadAudio, preloadAudio, warnOfMissing } from '@/audio/AudioPreloader';
 import { GamepadController } from '@/input/GamepadController';
 import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { Explosions } from '@/particles/ExplosionEffect';
@@ -87,6 +88,7 @@ export class Game {
   private postProcessing!: PostProcessing;
   private troopMovement!: TroopMovementManager;
   private objectViewer!: ObjectViewer;
+  private loadingScreen: LoadingScreen;
   private pauseOverlay!: PauseOverlay;
   private finalFlash!: FinalFlash;
   private messages!: MessageDisplay;
@@ -96,6 +98,8 @@ export class Game {
   /** Every listener of this object on the window ends with it */
   private listeners = new AbortController();
 
+  /** False while the sounds are loading. Until then only the scene and the loading screen exist */
+  private isSetUp = false;
   private gameOver = false;
   /** By P or a hidden tab. The object viewer stops the game on its own, see `paused` */
   private pausedByPlayer = false;
@@ -116,17 +120,25 @@ export class Game {
     this.onGameEnd = options.onGameEnd ?? null;
     this.perfMonitor = new PerformanceMonitor();
     this.ctx = createScene(canvas);
+    this.loadingScreen = new LoadingScreen(this.parentElement);
     this.init();
   }
 
   private async init(): Promise<void> {
-    await this.setupAudio();
+    await this.loadSounds();
+    if (this.listeners.signal.aborted) return; // Closed meanwhile
+    this.isSetUp = true;
+    this.setupAudio();
     this.setupScene();
     this.setupInput();
     this.setupUI();
     this.setupPostProcessing();
     this.startGameLoop();
     this.pauseIfHidden(); // Hidden while the sounds were loading
+  }
+
+  private get parentElement(): HTMLElement {
+    return this.ctx.canvas.parentElement!;
   }
 
   private get paused(): boolean {
@@ -137,9 +149,14 @@ export class Game {
     return this.stateManager.settings.difficulty;
   }
 
-  private async setupAudio(): Promise<void> {
+  /** Effects and voices. The music comes when it comes */
+  private async loadSounds(): Promise<void> {
     this.audioManager.getContext(); // Allowed, because it took a click to get here
-    await preloadAllAudio(this.audioManager);
+    void loadAudio(this.audioManager, MUSIC).then(warnOfMissing);
+    warnOfMissing(await preloadAudio(this.audioManager, EFFECTS, (done, total) => this.loadingScreen.update(done, total)));
+  }
+
+  private setupAudio(): void {
     this.engineSound = new EngineSound(this.audioManager);
     this.photonSoundPool = new PhotonSoundPool(this.audioManager);
     this.soundEffects = new SoundEffects(this.audioManager);
@@ -283,7 +300,7 @@ export class Game {
   }
 
   private setupUI(): void {
-    const parent = this.ctx.engine.getRenderingCanvas()!.parentElement!;
+    const parent = this.parentElement;
 
     const flashLimit = new FlashLimit();
     this.hud = new HudOverlay(parent, flashLimit);
@@ -322,11 +339,7 @@ export class Game {
     });
 
     // Object viewer (F10 test mode)
-    this.objectViewer = new ObjectViewer(
-      parent,
-      this.ctx.scene,
-      this.sectorObjects.node,
-    );
+    this.objectViewer = new ObjectViewer(parent, this.ctx.scene);
     this.objectViewer.onExit = () => this.applyPause();
   }
 
@@ -337,6 +350,10 @@ export class Game {
   /** The viewer closes itself: while it is open, it keeps all keys from the game */
   private openObjectViewer(): void {
     if (this.gameOver || this.paused) return;
+    if (this.ship.isCurrentlyInWarp) { // Its blur would lie over the viewer
+      this.soundEffects.torpedoFail();
+      return;
+    }
     this.objectViewer.enter();
     this.applyPause();
   }
@@ -594,6 +611,12 @@ export class Game {
 
   dispose(): void {
     this.listeners.abort();
+    this.loadingScreen.dispose();
+    if (this.isSetUp) this.disposeParts();
+    this.ctx.dispose();
+  }
+
+  private disposeParts(): void {
     this.objectViewer.dispose();
     this.explosions.clear();
     this.combatManager.dispose();
@@ -618,6 +641,5 @@ export class Game {
     this.voiceAnnouncer.dispose();
     this.warpSoundSequence.dispose();
     this.audioManager.paused = false; // Last, or the sounds above would be heard once more
-    this.ctx.dispose();
   }
 }

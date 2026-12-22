@@ -81,11 +81,11 @@ export function createStationLightMaterial(scene: Scene): PBRMetallicRoughnessMa
 /** Torpedo material — self-illuminating projectile */
 export function createTorpedoMaterial(scene: Scene, isHumon: boolean): StandardMaterial {
   const mat = new StandardMaterial(isHumon ? 'humonTorpMat' : 'zylonTorpMat', scene);
-  mat.disableLighting = true;
+  mat.disableLighting = true; // The light of the scene would make every colour white
   if (isHumon) {
-    mat.emissiveColor = new Color3(1.0, 0.3, 0.1);
+    mat.emissiveColor = new Color3(1.0, 0.3, 0.1); // orange-red
   } else {
-    mat.emissiveColor = new Color3(0.2, 0.8, 1.0);
+    mat.emissiveColor = new Color3(0.2, 0.8, 1.0); // cyan
   }
   return mat;
 }

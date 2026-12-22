@@ -291,8 +291,8 @@ export class Game {
   }
 
   /** Wait for a sound that starts as soon as its file is loaded, which takes real time. Returns whether it did since the last sounds() */
-  async hears(sound) {
-    return this.page.waitForFunction(name => window.__ear.started.includes(name), sound, { timeout: 20_000 })
+  async hears(sound, patience = 20_000) {
+    return this.page.waitForFunction(name => window.__ear.started.includes(name), sound, { timeout: patience })
       .then(() => true, () => false);
   }
 

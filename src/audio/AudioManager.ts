@@ -30,6 +30,8 @@ export class AudioManager {
   private loads = new Map<string, Promise<AudioBuffer | null>>();
   private contextIsMade!: (ctx: AudioContext) => void;
   private readonly context = new Promise<AudioContext>((resolve) => { this.contextIsMade = resolve; });
+  /** Sounds that a game waited for although they did not come. The next one does not wait. See preloadAudio() */
+  readonly waitedInVain = new Set<string>();
   /** The last fade of each volume */
   private readonly fades = new WeakMap<AudioParam, Fade>();
   private _muted = false;

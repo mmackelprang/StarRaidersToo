@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AudioManager } from '@/audio/AudioManager';
-import { preloadAllAudio } from '@/audio/AudioPreloader';
 import { FakeAudioContext, soundServer } from '../helpers/audio';
 
 beforeEach(() => {
@@ -45,12 +44,6 @@ describe('Loading a sound', () => {
 
   it('nobody asked for never comes', async () => {
     expect(await new AudioManager().whenLoaded('beep')).toBeNull();
-  });
-
-  it('works for all of them without a connection', async () => {
-    vi.stubGlobal('fetch', async () => { throw new TypeError('Failed to fetch'); });
-    const audio = new AudioManager();
-    await expect(preloadAllAudio(audio)).resolves.toBeUndefined();
   });
 });
 

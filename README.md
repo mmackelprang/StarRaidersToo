@@ -75,6 +75,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 - **Ship at origin**: The player ship sits at the world origin. `SectorObjectsNode` rotates around it via quaternion multiplication to simulate steering — matching the iOS SceneKit paradigm.
 - **Programmatic models**: All 3D models are built from Babylon.js primitives (no imported mesh files) for zero external asset dependencies.
 - **Integer division porting**: Swift integer division is ported as `Math.trunc(a / b)` applied per operand, not to the whole expression.
+- **No other servers**: The game asks only the server it came from for files. It waits for the effects and voices under `LOADING 12 / 75`, never longer than 10 seconds without news; the music comes in the background.
 - **Original sounds**: `public/audio` holds the sounds of the iOS game as MP3s. `python tools/port_audio.py check --source <ZylonDefenders/zylons>` compares them with the originals, and `convert` ports them again.
 
 ## Gameplay

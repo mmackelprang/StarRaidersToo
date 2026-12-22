@@ -17,10 +17,6 @@ import { FakeElement, fakeEvent, stubBrowser } from './dom';
 // Without this, Babylon.js prints its version for every game
 Logger.LogLevels = Logger.WarningLogLevel | Logger.ErrorLogLevel;
 
-// The object viewer asks for its light with it, and gets no answer here. Not a stub that ends with the test,
-// because Babylon.js may ask a moment later
-Object.assign(globalThis, { XMLHttpRequest: class extends EventTarget { open() {} send() {} abort() {} } });
-
 export interface RunningGame {
   game: Game;
   /** Reads the game and arranges situations, as in the UAT suite */
@@ -56,14 +52,31 @@ export function stubPage(): EventTarget {
   return window;
 }
 
-/** The page has one AudioManager for all its games. Without one, this game gets its own */
-export async function startGame(sectors: Record<number, SectorSetup> = {}, audioManager = new AudioManager()): Promise<RunningGame> {
+/** What the player can read on the page now, apart from what is hidden */
+export function pageShows(page: FakeElement, text: string): boolean {
+  return page.all().some((e) => {
+    if (!e.textContent.includes(text)) return false;
+    for (let at: FakeElement | null = e; at; at = at.parentElement) {
+      if (at.style.display === 'none' || at.style.visibility === 'hidden') return false;
+    }
+    return true;
+  });
+}
+
+/** A game that has only begun to load its sounds */
+export function openGame(audioManager: AudioManager, onGameEnd = (_cause: string) => {}) {
   const page = new FakeElement();
   const canvas = new FakeElement('canvas');
   page.appendChild(canvas);
-  let end: string | null = null;
-  const game = new Game(canvas as unknown as HTMLCanvasElement, { audioManager, onGameEnd: (cause) => { end = cause; } });
+  const game = new Game(canvas as unknown as HTMLCanvasElement, { audioManager, onGameEnd });
   const uat = installUatHook({ screen: () => 'game', game: () => game });
+  return { game, page, uat };
+}
+
+/** The page has one AudioManager for all its games. Without one, this game gets its own */
+export async function startGame(sectors: Record<number, SectorSetup> = {}, audioManager = new AudioManager()): Promise<RunningGame> {
+  let end: string | null = null;
+  const { game, page, uat } = openGame(audioManager, (cause) => { end = cause; });
   for (let i = 0; i < 100 && !uat.snapshot().playing; i++) await vi.advanceTimersByTimeAsync(0);
 
   const state = () => {
@@ -88,13 +101,7 @@ export async function startGame(sectors: Record<number, SectorSetup> = {}, audio
     click: (text) => {
       page.all().find((e) => e.tag === 'button' && e.textContent === text)!.dispatchEvent(fakeEvent('click'));
     },
-    shows: (text) => page.all().some((e) => {
-      if (!e.textContent.includes(text)) return false;
-      for (let at: FakeElement | null = e; at; at = at.parentElement) {
-        if (at.style.display === 'none' || at.style.visibility === 'hidden') return false;
-      }
-      return true;
-    }),
+    shows: (text) => pageShows(page, text),
     sounds: () => FakeAudioContext.started.splice(0),
     end: () => end,
   };
