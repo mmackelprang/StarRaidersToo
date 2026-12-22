@@ -193,6 +193,27 @@ describe('placeAsSeen', () => {
   });
 });
 
+it('the station stays upright and keeps turning while the ship turns in two axes', () => {
+  const { combat, sector, ship } = createCombat(createTestScene());
+  combat.spawnStation();
+  const station = combat.activeStation!;
+  const axis = (local: Vector3) => {
+    station.computeWorldMatrix(true);
+    return station.getDirection(local);
+  };
+  const seconds = (count: number) => { for (let i = 0; i < count * 60; i++) combat.update(ship, 1, 1 / 60); };
+  for (const [pitch, yaw] of [[0.5, 0], [0, 1], [-0.5, 0], [0, -1]]) {
+    sector.applyJoystickInput(pitch, yaw);
+    combat.update(ship, 1, 0);
+    expectClose(axis(Vector3.Up()), Vector3.Up());
+    const front = axis(Vector3.Forward());
+    seconds(9);
+    expectClose(axis(Vector3.Up()), Vector3.Up());
+    // A tenth of a turn, as seen from the ship
+    expect(Vector3.Dot(front, axis(Vector3.Forward()))).toBeCloseTo(Math.cos(Math.PI / 5), 4);
+  }
+});
+
 it.each([[0.7, 0], [-1.2, 0.5], [2.5, 2]])('a new station is upright after a turn by %d and %d, and turns slowly around itself', (pitch, yaw) => {
   const { combat, sector, ship } = createCombat(createTestScene());
   sector.applyJoystickInput(pitch, yaw);

@@ -7,7 +7,7 @@
  */
 
 import { Scene } from '@babylonjs/core/scene';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SectorObject } from '@/entities/SectorObject';
 import { ObjectType } from '@/core/types';
 import { createZylonStationModel } from '@/models/ZylonStationModel';
@@ -15,6 +15,8 @@ import { createZylonStationModel } from '@/models/ZylonStationModel';
 export class ZylonStation extends SectorObject {
   /** Rotation speed: 360 degrees / 90 seconds = 4 deg/s ≈ 0.0698 rad/s */
   private static readonly ROTATION_SPEED = (2 * Math.PI) / 90;
+
+  private angle = 0;
 
   constructor(scene: Scene) {
     super('zylonStation', scene, ObjectType.ZylonStation);
@@ -24,8 +26,12 @@ export class ZylonStation extends SectorObject {
     this.position = new Vector3(0, 0, -50);
   }
 
-  /** Per-frame update — rotate the station slowly around its own axis */
-  update(deltaSeconds: number): void {
-    this.rotate(Vector3.UpReadOnly, ZylonStation.ROTATION_SPEED * deltaSeconds);
+  /**
+   * Per-frame update — rotate the station slowly around its own axis, which stays upright for the player.
+   * iOS: SCNLookAtConstraint with isGimbalLockEnabled. `upright` is SectorObjectsNode.upright() of now.
+   */
+  update(deltaSeconds: number, upright: Quaternion): void {
+    this.angle += ZylonStation.ROTATION_SPEED * deltaSeconds;
+    this.rotationQuaternion = upright.multiply(Quaternion.RotationAxis(Vector3.UpReadOnly, this.angle));
   }
 }

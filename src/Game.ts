@@ -182,6 +182,7 @@ export class Game {
       onStationDestroyed: () => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
+        this.checkForGameEnd(); // Now, or the last starbase would still get an alert
         if (this.gameOver) return;
         if (this.entitySpawner.loseStation()) this.soundEffects.alert();
         this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');

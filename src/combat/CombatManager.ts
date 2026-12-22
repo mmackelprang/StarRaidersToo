@@ -112,12 +112,12 @@ export class CombatManager {
     }
   }
 
-  /** Spawn a starbase straight ahead of the player, upright however the ship pitched before */
+  /** Spawn a starbase straight ahead of the player, upright however the ship turns */
   spawnStation(): void {
     this.station = new ZylonStation(this.scene);
     this.station.parent = this.sector.node;
     this.station.position = this.sector.toLocal(this.station.position);
-    this.station.rotationQuaternion = this.sector.upright();
+    this.station.update(0, this.sector.upright());
   }
 
   /**
@@ -127,7 +127,7 @@ export class CombatManager {
   update(ship: ZylonShip, difficultyScalar: number, deltaSeconds: number): boolean {
     // Update station rotation
     if (this.station) {
-      this.station.update(deltaSeconds);
+      this.station.update(deltaSeconds, this.sector.upright());
     }
 
     // The ship stays at the origin, so its speed brings the enemies closer. Not during a

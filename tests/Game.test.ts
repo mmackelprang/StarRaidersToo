@@ -313,12 +313,16 @@ describe('The repair at a starbase', () => {
 
   it('says nothing more when the last starbase is shot, because that ends the game', async () => {
     const running = await arrive(4, { 0: 'empty', 40: 'empty', 90: 'empty', 127: 'empty' });
+    running.sounds();
     running.press('Space');
     await running.play(1);
     expect(running.end()).not.toBeNull();
     expect(seen(running)).toEqual(NOTHING);
     await running.play(5);
     expect(seen(running)).toEqual(NOTHING);
+    const sounds = running.sounds();
+    expect(sounds.filter((name) => name === 'death')).toHaveLength(1);
+    for (const name of ['alert', 'wopr', 'badIdea']) expect(sounds).not.toContain(name);
   });
 });
 
