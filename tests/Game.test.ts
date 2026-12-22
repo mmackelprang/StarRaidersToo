@@ -591,6 +591,75 @@ describe('Explosions and trails', () => {
   });
 });
 
+describe('The blur of a warp', () => {
+  const blurred = ({ page }: RunningGame) => page.all().find(({ tag }) => tag === 'canvas')!.style.filter?.includes('blur') ?? false;
+
+  it('lasts as long as the warp, in both views and with the map open', async () => {
+    const running = await start();
+    expect(blurred(running)).toBe(false);
+    warpTo(running, 66);
+    expect(blurred(running)).toBe(true);
+    for (const code of ['KeyV', 'KeyG', 'KeyG']) {
+      running.press(code);
+      await running.play(1);
+      expect(blurred(running)).toBe(true);
+    }
+    await running.play(3.2);
+    expect(running.state().warping).toBe(false);
+    expect(blurred(running)).toBe(false);
+  });
+
+  it('starts in the aft view too', async () => {
+    const running = await start();
+    running.press('KeyV');
+    warpTo(running, 66);
+    expect(blurred(running)).toBe(true);
+  });
+
+  it('ends when the ship dies during the warp', async () => {
+    const running = await start();
+    warpTo(running, 66);
+    await running.play(1);
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.1);
+    expect(running.end()).not.toBeNull();
+    expect(blurred(running)).toBe(false);
+  });
+
+  it('ends with dispose()', async () => {
+    const running = await start();
+    warpTo(running, 66);
+    games.splice(0);
+    running.game.dispose();
+    expect(blurred(running)).toBe(false);
+  });
+});
+
+it('8 warps leave no more behind in the scene than one', async () => {
+  const sectors = [66, 67, 68, 69, 70, 71, 72, 73, 74]; // An odd and an even one take turns
+  const running = await start(Object.fromEntries(sectors.map((sector, i) => [sector, i % 2 ? 'starbase' : [0, 1, 2]])));
+  const { scene } = (running.game as unknown as { ctx: { scene: Scene } }).ctx;
+  const count = () => ({
+    postProcesses: scene.postProcesses.length,
+    onCameras: scene.cameras.flatMap((camera) => camera._postProcesses).length,
+    renderTargets: scene.customRenderTargets.length,
+    materials: scene.materials.length,
+    textures: scene.textures.length,
+    meshes: scene.meshes.length,
+    nodes: scene.transformNodes.length,
+  });
+  const visited: ReturnType<typeof count>[] = [];
+  for (const sector of sectors) {
+    running.uat.setShip({ energyStore: 10000, shieldStrength: 100, shieldsAreUp: true });
+    warpTo(running, sector);
+    await running.play(7.1);
+    visited.push(count());
+  }
+  expect(visited[0].materials).toBeGreaterThan(0);
+  expect(visited.at(-1)).toEqual(visited[0]);
+  expect(visited.at(-2)).toEqual(visited[1]);
+});
+
 it('the hum of the engine does not outlive the ship', async () => {
   const running = await start();
   await running.play(0.1);

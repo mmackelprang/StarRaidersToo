@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController.resetWarpgrid() and performWarp().
  *
  * Creates a tube/cylinder with a grid texture that rushes toward the camera
- * to simulate a warp tunnel. Motion blur is applied via Babylon.js post-processing.
+ * to simulate a warp tunnel. PostProcessing blurs the picture meanwhile.
  *
  * Game decides when a warp starts and ends, and feeds the time with update().
  */

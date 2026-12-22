@@ -19,4 +19,9 @@ export class SectorObject extends TransformNode {
       this.sectorObjectType = objectType;
     }
   }
+
+  /** With its materials: every ship and starbase makes its own */
+  override dispose(doNotRecurse?: boolean, disposeMaterialAndTextures = true): void {
+    super.dispose(doNotRecurse, disposeMaterialAndTextures);
+  }
 }

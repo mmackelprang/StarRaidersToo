@@ -320,10 +320,7 @@ export class Game {
   }
 
   private setupPostProcessing(): void {
-    const canvas = this.ctx.engine.getRenderingCanvas()!;
-    this.postProcessing = new PostProcessing(
-      canvas, this.ctx.scene, this.cameraRig.forwardCamera,
-    );
+    this.postProcessing = new PostProcessing(this.ctx.engine.getRenderingCanvas()!);
   }
 
   private toggleTactical(): void {
@@ -410,11 +407,7 @@ export class Game {
 
     // Play warp sound sequence and enable motion blur
     this.warpSoundSequence.play();
-    try {
-      this.postProcessing.enableMotionBlur();
-    } catch {
-      // GPU motion blur may fail on some hardware — warp still works without it
-    }
+    this.postProcessing.enableMotionBlur();
 
     this.warpEffect.start();
     this.clock.after(WARP_SECONDS, () => this.arrive(targetAtWarp, speedBeforeWarp), 'sector');
@@ -425,6 +418,7 @@ export class Game {
     this.entitySpawner.leaveSector();
     this.combatManager.clearTorpedoes();
     this.explosions.clear();
+    this.postProcessing.disableMotionBlur();
   }
 
   private arrive(sector: number, speed: number): void {
