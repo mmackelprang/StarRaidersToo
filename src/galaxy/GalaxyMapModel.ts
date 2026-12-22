@@ -115,6 +115,23 @@ export class GalaxyMapModel {
     return this.currentNumberOfOccupiedSectors / this.initialNumberOfOccupiedSectors;
   }
 
+  /**
+   * Take one destroyed ship out of a sector. The last one clears it.
+   * Unlike decrementEnemyCount() on iOS this also shortens enemyTypes, or the ship would be back on the next visit.
+   * Returns true if the sector was cleared by this. Without a ship of that type nothing changes.
+   */
+  removeShip(index: number, type: ShipType): boolean {
+    const sector = this.map[index];
+    const ship = sector.enemyTypes?.indexOf(type) ?? -1;
+    if (!sector.enemyTypes || ship < 0) return false;
+
+    sector.enemyTypes.splice(ship, 1);
+    sector.numberOfSectorObjects = sector.enemyTypes.length;
+    if (sector.numberOfSectorObjects > 0) return false;
+    this.clearSector(index);
+    return true;
+  }
+
   /** Clear a sector after all enemies are destroyed */
   clearSector(index: number): void {
     this.map[index].sectorType = SectorGridType.Empty;

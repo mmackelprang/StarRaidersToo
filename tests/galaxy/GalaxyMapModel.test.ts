@@ -131,6 +131,51 @@ describe('GalaxyMapModel occupiedSectorRatio', () => {
   });
 });
 
+describe('GalaxyMapModel removeShip', () => {
+  function galaxyWith(enemyTypes: ShipType[]) {
+    const galaxy = new GalaxyMapModel(1);
+    galaxy.map[5] = { number: 6, enemyTypes, numberOfSectorObjects: enemyTypes.length, sectorType: SectorGridType.Enemy3 };
+    return galaxy;
+  }
+
+  it('takes out one ship of the type, and the last one clears the sector', () => {
+    const galaxy = galaxyWith([ShipType.Scout, ShipType.Destroyer]);
+    const occupied = galaxy.currentNumberOfOccupiedSectors;
+
+    expect(galaxy.removeShip(5, ShipType.Scout)).toBe(false);
+    expect(galaxy.map[5]).toEqual({
+      number: 6, enemyTypes: [ShipType.Destroyer], numberOfSectorObjects: 1, sectorType: SectorGridType.Enemy3,
+    });
+    expect(galaxy.currentNumberOfOccupiedSectors).toBe(occupied);
+
+    expect(galaxy.removeShip(5, ShipType.Destroyer)).toBe(true);
+    expect(galaxy.map[5]).toEqual({
+      number: 6, enemyTypes: null, numberOfSectorObjects: 0, sectorType: SectorGridType.Empty,
+    });
+    expect(galaxy.currentNumberOfOccupiedSectors).toBe(occupied - 1);
+  });
+
+  it('takes out only one of several ships of the type', () => {
+    const galaxy = galaxyWith([ShipType.Scout, ShipType.Fighter, ShipType.Scout]);
+    galaxy.removeShip(5, ShipType.Scout);
+    expect(galaxy.map[5].enemyTypes).toEqual([ShipType.Fighter, ShipType.Scout]);
+  });
+
+  it('changes nothing if there is no such ship', () => {
+    const galaxy = galaxyWith([ShipType.Scout]);
+    expect(galaxy.removeShip(5, ShipType.Destroyer)).toBe(false);
+    expect(galaxy.map[5].numberOfSectorObjects).toBe(1);
+
+    galaxy.removeShip(5, ShipType.Scout);
+    galaxy.removeShip(5, ShipType.Scout);
+    expect(galaxy.map[5].numberOfSectorObjects).toBe(0);
+
+    const starbase = galaxy.map.findIndex((s) => s.sectorType === SectorGridType.Starbase);
+    expect(galaxy.removeShip(starbase, ShipType.Scout)).toBe(false);
+    expect(galaxy.map[starbase].sectorType).toBe(SectorGridType.Starbase);
+  });
+});
+
 describe('GalaxyMapModel warp energy cost', () => {
   // Port of performWarp(): energyUsed = |current - target| * difficultyScalar
   function warpEnergyCost(currentSector: number, targetSector: number, difficulty: number): number {

@@ -153,10 +153,7 @@ export class Game {
       onEnemyDestroyed: (enemy) => {
         this.soundEffects.explosion();
         HapticFeedback.error();
-        this.galaxyModel.map[this.ship.currentSectorNumber].numberOfSectorObjects -= 1;
-        if (this.galaxyModel.map[this.ship.currentSectorNumber].numberOfSectorObjects <= 0) {
-          this.galaxyModel.clearSector(this.ship.currentSectorNumber);
-        }
+        this.galaxyModel.removeShip(this.ship.currentSectorNumber, enemy.shipType);
       },
       onStationDestroyed: () => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
@@ -169,6 +166,7 @@ export class Game {
         HapticFeedback.medium();
       },
       onSectorCleared: () => {
+        this.soundEffects.enemyAlert();
         this.alertSystem.deactivateAlert();
         this.hud.updateEnemyIndicator(0);
       },

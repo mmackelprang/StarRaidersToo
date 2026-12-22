@@ -73,7 +73,7 @@ export class CombatManager {
     ship.energyStore -= 5 * difficultyScalar;
 
     const driftAmount = 2 / 60;
-    const forceZ = viewMode === ViewMode.AftView ? 95 / 60 : -95 / 60;
+    const forceZ = 95 / 60;
     const offset = 4;
 
     let position: Vector3;
@@ -81,15 +81,15 @@ export class CombatManager {
 
     if (viewMode === ViewMode.AftView) {
       position = new Vector3(-0.1, 2, 0);
-      velocity = new Vector3(0, 0, -forceZ);
+      velocity = new Vector3(0, 0, forceZ);
     } else if (this.currentTorpedoBay === 1) {
       this.currentTorpedoBay = 2;
       position = new Vector3(offset, -2, 0);
-      velocity = new Vector3(-driftAmount, 1.7 / 60, forceZ);
+      velocity = new Vector3(-driftAmount, 1.7 / 60, -forceZ);
     } else {
       this.currentTorpedoBay = 1;
       position = new Vector3(-offset, -2, 0);
-      velocity = new Vector3(driftAmount, 1.7 / 60, forceZ);
+      velocity = new Vector3(driftAmount, 1.7 / 60, -forceZ);
     }
 
     this.torpedoPool.fireZylon(position, velocity);
@@ -169,8 +169,9 @@ export class CombatManager {
       }
     }
 
-    // Check if sector is cleared
+    // Check if sector is cleared, and report that once
     if (this.enemies.length === 0 && this.enemyCountAtSpawn > 0) {
+      this.enemyCountAtSpawn = 0;
       this.callbacks.onSectorCleared();
     }
 

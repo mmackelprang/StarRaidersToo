@@ -69,7 +69,7 @@ export class SoundEffects {
     this.audioManager.playOneShot('alert', ENVIRONMENT_VOLUME);
   }
 
-  /** Enemy alert — when entering enemy sector from galactic map */
+  /** All-clear: the last enemy of a sector is destroyed, as in decrementEnemyCount() */
   enemyAlert(): void {
     this.audioManager.playOneShot('enemyAlert', BEEP_VOLUME);
   }

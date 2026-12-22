@@ -8,17 +8,7 @@
 
 export const KNOWN_FAILURES = {
   kill: {
-    'clearing a sector sounds the all-clear': 'Task 3: enemyAlert() is never called. Could not be checked before Task 2',
     'and an explosion to see': 'Task 8: explosion effects exist, but nothing uses them',
-  },
-  'aft-view': {
-    'aft torpedoes fly backwards': 'Task 3: the sign is applied twice',
-  },
-  'double-hit': {
-    'and the galaxy knows it': 'Task 3: both torpedoes count as a kill',
-  },
-  returning: {
-    'the two that were left are there': 'Task 3: enemyTypes is not shortened, in iOS neither',
   },
   shields: {
     'raised shields tint the view blue, lowered ones do not': 'Task 4: the tint is always on',
