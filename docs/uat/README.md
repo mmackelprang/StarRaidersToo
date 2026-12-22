@@ -1,0 +1,169 @@
+# UAT guide
+
+How to check that Star Raiders Too works, by script and by playing. Written for an agent; people can use it too.
+
+Judge the game against the iOS game *Zylon Defenders*, not against the code of this port and not against
+the Atari original. Its source is <https://github.com/jglasse/ZylonDefenders> (locally `../zylondefenders/zylons/`).
+Function names below, such as `turnShip()`, are from its `ZylonGameViewController.swift` unless another file is named.
+Where iOS itself is broken or unfinished, the
+[plan](../superpowers/plans/2026-12-22-finish-the-port.md) says what we want instead.
+
+## 1. Run the suite
+
+```bash
+npx playwright install chromium       # once
+npm run uat                           # everything, about a minute
+npm run uat -- --only warp,kill       # some journeys
+npm run uat -- --seed 42              # other randomness (default 7)
+npm run uat -- --jobs 2               # fewer pages at once, for a small computer (default 6)
+```
+
+The suite starts its own server on a free port. Do not pipe it: read the exit code, then
+`uat/results/report.md` and the screenshots next to it. Do not run it twice at once in one folder, because
+both runs write to `uat/results/`. Every run first deletes the old results.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Everything passed, **apart from known failures**. Read the report before calling the game correct |
+| 1 | Something needs attention |
+| 2 | The suite could not run, so nothing was checked. The console says why |
+
+| Result | Meaning | What to do |
+|---|---|---|
+| pass | Every check passed | - |
+| known failure | Only checks listed in `uat/known-failures.mjs` failed | - |
+| unexpected pass | A listed check passes now | Remove its entry, in the change that fixed it |
+| not checked | Something could not be checked | Find out why. Never report it as a pass |
+| fail | A check failed | Section 6 |
+| error | The journey stopped early | The game threw or hung, or the journey is broken |
+
+Always read "This suite does not check" at the end of the report, and look at the screenshots: the suite
+knows that something was drawn, not that it looks right.
+
+## 2. Check the sound files
+
+```bash
+python -m unittest discover -s tools                                   # the tool itself
+python tools/port_audio.py check --source ../zylondefenders/zylons     # our MP3s against the originals
+```
+
+Needs ffmpeg, ffprobe and numpy. Exit code 0 means every original has an MP3 with the same length, loudness and
+waveform, left and right; 1 means some differ; 2 means nothing was compared. `convert` instead of `check` repairs what
+differs. The suite's `volumes` journey checks how loud the game plays them. Neither knows whether the *right* sound
+plays at the right moment in every case, or how it feels, so somebody has to listen.
+
+## 3. Play live
+
+Start a server on a port nobody uses and open it with `?uat`:
+
+```bash
+npx vite --port 3417 --strictPort     # then open http://localhost:3417/?uat
+```
+
+`window.__uat` exists only with `?uat` and only on the dev server, not in any build.
+
+| Call | Effect |
+|---|---|
+| `__uat.snapshot()` | The game in plain values: view, energy, shields, sector, enemies, torpedoes, galaxy and so on |
+| `__uat.setShip({ energyStore: 50 })` | Set fields of `ZylonShip` |
+| `__uat.setGalaxy({ 65: [0, 2], 70: 'starbase' })` | Lay out the whole galaxy. 0 scout, 1 fighter, 2 destroyer. Sectors left out are empty |
+| `__uat.holdEnemy(0, [0, 0, -40])` | Keep an enemy at a place without shooting, as the player sees it: x right, y up, **negative z is ahead** |
+| `__uat.orderEnemyToFire(0)` | That enemy fires in the next frame |
+
+Use these to get somewhere quickly, never to produce the behaviour you are judging. A galaxy without an enemy or
+without a starbase ends the game at once.
+
+Sectors count from 0 to 127 in the code. Players see Alpha, Beta, Gamma and Delta, each 1 to 32: 65 is Gamma 2.
+
+## 4. What correct play looks like
+
+**Menu.** Difficulty goes Cadet, Pilot, Commander, Warrior, Zylon Lord. Buttons beep, music (`dreadnaught`) plays after the
+first click, credits change. Settings survive a reload. (`MainMenuViewController.swift`)
+
+**Prologue.** Eleven messages typed with a rattle (`wopr`) over music (`zylonHope`). SKIP appears after about 3 seconds.
+(`PrologueViewController.swift`)
+
+**Flying.** Turning right moves everything on the screen to the left. W and up arrow move the view **up**. Speed 0 to 9; stars
+stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Speed also brings
+enemies closer, by a fifth of it per frame.
+
+**Energy.** 10000 at the start. One point goes every 60 frames as Cadet, every 20 with shields; higher speed and difficulty cost
+more (`ZylonShip.swift`). Below 1 the game is over.
+
+**Torpedoes.** Space fires from the left and right in turn, each for 5 energy times the difficulty (1 to 5). At most 6 minus the
+difficulty are in flight, and 2 fewer in the aft view, but always one. Another one gives only the failure sound. In the aft view they fly
+backwards. (`fireTorp()`)
+
+**Enemies.** They appear ahead one second after arrival, grow for 1.5 seconds, then weave and shoot. Their torpedoes home in on you.
+A hit destroys one with an explosion, and the galaxy has one ship less. After the last one SECTOR CLEARED appears.
+
+**Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`). At 0:
+SHIELD FAILURE!, blinking, with an alarm, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
+
+**Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
+A warp costs the distance in sectors times the difficulty. The game goes on behind the map.
+
+**Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Then the voice names the sector as the HUD does:
+"entering sector, gamma, zero, two" (`enterSector()`).
+
+**Starbase.** Straight ahead, speed 0. "Standby for repairs" after 2 seconds, a beam after 3.25, and after 8 "Repairs completed" with
+full energy and shields (`populateSector()`). Leaving early or shooting the station means no repair. Shooting it also loses
+it for good, and the voice calls it a bad idea.
+
+**Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
+on the screen, yellow if not (`Scanner.swift`).
+
+**The end.** No enemies left is a victory; no starbases, no energy or a hit without shields is a defeat. The
+result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
+
+**Unfinished on iOS too, so not bugs:** enemy fleets moving through the galaxy, sieges, and damage to single systems.
+
+## 5. Exploration missions
+
+Pick two or three, about 10 minutes each. Look at the screen, not only at `snapshot()`. Watch the browser console
+throughout. Vary the difficulty.
+
+1. **Combat.** Clear a sector with three enemies. Turn a lot. Do hits land where you aim? Fight in the aft view too.
+2. **Warp.** Go near and far, to sectors 0 and 127, and to your own sector. Press every key during the warp.
+3. **Starbase.** Wait for the repair, leave early, shoot it, and shoot it during the repair.
+4. **Shields.** Lose them completely, then try to raise them. Raise and lower them quickly while under fire.
+5. **Energy.** Run out in flight, during a warp, by firing, and with the map open.
+6. **Odd keys.** Hold keys, press opposite arrows, open map, help, tactical display and object viewer on top of each other.
+7. **Window.** Resize, zoom, a narrow and a tall window, a phone turned sideways.
+8. **Tabs.** Hold an arrow key and switch tabs, come back after some minutes, in flight and during a warp.
+9. **Again and again.** Play several games without reloading. Does anything get faster, louder or doubled?
+10. **Gamepad**, if there is one: every button, and unplug it while steering.
+
+## 6. Judge and report a bug
+
+1. Reproduce it from a fresh page.
+2. Find the behaviour in the Swift source. If iOS does the same, say so: it is a question of design, not a porting bug.
+3. Check `uat/known-failures.mjs` and the plan. It may be known.
+4. Report it:
+
+```
+Title:      what goes wrong, in one line
+Severity:   blocks play / wrong rule / cosmetic
+Seed:       and difficulty
+Steps:      numbered, from the menu, including any __uat call
+Expected:   with the Swift function
+Actual:     with values from snapshot()
+Screenshot: file
+```
+
+If you cannot reproduce it, say so and report what you saw. If you could not check something, say that too.
+
+**A confirmed bug becomes a failing journey or unit test before it is fixed.** Until the fix lands, list the check in
+`uat/known-failures.mjs` with the reason.
+
+## 7. Write a journey
+
+A file in `uat/journeys/` exports `name` and `run(game)`, and `context` for a special device. `uat/driver.mjs` documents
+what `game` offers.
+
+- Act with `press`, `hold` and `click`. Use `setShip`, `setGalaxy` and `holdEnemy` only to arrange the situation.
+- The clock stands still between calls. `step(frames)`, `wait(seconds)` and `until(condition, frames)` move it.
+- Give every check its own label that states the correct behaviour, and pass what was seen as the last argument.
+- If a check cannot run, call `cannotCheck` with the reason or with the label of the check that blocks it.
+- `sounds()` returns the sound files started since the last call.
+- Break the game on purpose once, and see the journey fail.

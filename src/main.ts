@@ -85,3 +85,9 @@ screenManager.registerScreen('gameOver', gameOverScreen);
 
 // Start at main menu
 screenManager.showImmediate('mainMenu');
+
+// Test hook for the UAT suite (docs/uat/README.md). Not part of any build
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('uat')) {
+  void import('@/dev/uatHook').then(({ installUatHook }) =>
+    installUatHook({ screen: () => screenManager.current, game: () => currentGame }));
+}

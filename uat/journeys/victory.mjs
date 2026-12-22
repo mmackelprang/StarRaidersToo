@@ -1,0 +1,19 @@
+/** iOS: checkForGameEnd(), justWin(), endGame(). With no enemies left the best rank is lowered by one below Commander */
+import { SCOUT } from '../driver.mjs';
+
+export const name = 'victory';
+
+export async function run(game) {
+  await game.start({ difficulty: 'Commander', galaxy: { 0: 'starbase', 65: [SCOUT] } });
+  await game.warpTo(65);
+  await game.holdEnemy(0, [0, 0, -30]);
+  await game.press('Space');
+  const state = await game.until(s => !s.playing || s.gameOver, 60);
+  game.expect('destroying the last enemy ends the game', state, await game.state());
+  game.expect('a victory does not sound like a death', !(await game.sounds()).includes('death'), 'the death explosion plays');
+  await game.wait(12);
+  const text = (await game.text()).replace(/\s+/g, ' ');
+  game.expect('as a victory', text.includes('Victory is ours. The Humons have been vanquished'), text);
+  game.expect('with the best rank', text.includes('ZYLON HERO'), text);
+  await game.screenshot('victory');
+}

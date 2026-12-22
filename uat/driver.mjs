@@ -1,0 +1,284 @@
+/**
+ * Plays the game in a real browser page: real key presses and clicks, a stepped clock and seeded
+ * randomness. Journeys use only this class.
+ *
+ * The clock is Playwright's. It drives timers, animation frames and performance.now(), so seven
+ * seconds of warp take as long as the browser needs to draw them, and nothing depends on how busy
+ * the computer is.
+ */
+
+import { join } from 'node:path';
+import { countListeners, installEar, seedRandom } from './lib/page-setup.mjs';
+
+/** Time between two animation frames of the stepped clock */
+export const FRAME_MS = 16;
+const SETTINGS_KEY = 'starRaidersToo_settings';
+
+export const SCOUT = 0;
+export const FIGHTER = 1;
+export const DESTROYER = 2;
+/** Where every game starts */
+export const HOME = 64;
+
+/** A galaxy in which nothing ends the game by itself: four far starbases and one far enemy */
+export const QUIET_GALAXY = { 0: 'starbase', 40: 'starbase', 90: 'starbase', 127: 'starbase', 110: [SCOUT] };
+
+export class Game {
+  checks = [];
+  screenshots = [];
+  /** Errors that the page reported */
+  pageErrors = [];
+  /** Addresses outside the test server that the page asked for */
+  outsideRequests = [];
+  /** Milliseconds played since the journey began. The runner uses it to notice a hang */
+  played = 0;
+
+  constructor(page, { url, seed, name, resultsDir }) {
+    Object.assign(this, { page, url, seed, name, resultsDir });
+  }
+
+  // --- Starting ---
+
+  /** Load the page and stop its clock. `settings` are what an earlier visit would have saved */
+  async open({ settings } = {}) {
+    await this.page.clock.install({ time: 0 });
+    await this.page.addInitScript(seedRandom, this.seed);
+    await this.page.addInitScript(installEar);
+    await this.page.addInitScript(countListeners);
+    if (settings) {
+      await this.page.addInitScript(([key, value]) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, value);
+      }, [SETTINGS_KEY, JSON.stringify(settings)]);
+    }
+    await this.page.goto(`${this.url}?uat`);
+    await this.page.waitForFunction(() => window.__uat);
+    await this.page.clock.pauseAt(60_000);
+    return this.state();
+  }
+
+  /** From a fresh page into a game, the way a player does it. Difficulty as the menu names it */
+  async start({ difficulty = 'Cadet', invertedAxis = false, galaxy = QUIET_GALAXY } = {}) {
+    await this.open({ settings: { prologueEnabled: false, invertedAxis, difficulty } });
+    await this.click('START GAME');
+    return this.enterGame(galaxy);
+  }
+
+  /** After something asked for a game: wait until it runs, then lay out the galaxy */
+  async enterGame(galaxy = QUIET_GALAXY) {
+    await this.wait(2.1); // Fade out and in
+    await this.page.waitForFunction(() => window.__uat.snapshot().playing, null, { timeout: 60_000 });
+    if (galaxy) await this.setGalaxy(galaxy);
+    return this.step(2);
+  }
+
+  /**
+   * Warp to a sector as a player does: open the map, choose the target, press Enter, arrive.
+   * The tunnel is skipped, because drawing it takes long. The journey 'warp' looks at it.
+   */
+  async warpTo(sector) {
+    await this.engageWarp(sector);
+    await this.skip(6.1);
+    await this.skip(1.1);
+    const state = await this.state();
+    if (state.sector !== sector) throw new Error(`The warp to ${sector} ended in ${state.sector}`);
+    return state;
+  }
+
+  async engageWarp(sector) {
+    await this.press('g');
+    await this.chooseSector(sector);
+    return this.press('Enter');
+  }
+
+  /** Jump ahead in time: timers that are due fire once, and only one frame is drawn */
+  async skip(seconds) {
+    await this.page.clock.fastForward(Math.round(seconds * 1000));
+    this.played += seconds * 1000;
+    return this.step(1);
+  }
+
+  /** Click a sector on the open galactic map */
+  async chooseSector(sector) {
+    await this.page.locator('.classic-map > div').nth(sector).click();
+    return this.step(1);
+  }
+
+  // --- Playing. Each of these returns the state afterwards ---
+
+  /** Tap a key, by the names Playwright uses */
+  async press(key) {
+    await this.page.keyboard.down(key);
+    await this.step(1);
+    await this.page.keyboard.up(key);
+    return this.step(1);
+  }
+
+  async hold(key, frames) {
+    await this.page.keyboard.down(key);
+    await this.step(frames);
+    await this.page.keyboard.up(key);
+    return this.state();
+  }
+
+  /** Click the button that shows this text */
+  async click(text) {
+    await this.page.getByRole('button', { name: text }).click({ timeout: 10_000 });
+    return this.state();
+  }
+
+  async step(frames = 1) {
+    return this.wait((frames * FRAME_MS) / 1000);
+  }
+
+  /** Let the game go on for some seconds of its own time. Every frame is played, only the last one is drawn */
+  async wait(seconds) {
+    const total = Math.round(seconds * 1000);
+    await this.page.evaluate(() => window.__uat.draw(false));
+    // In pieces, so that the runner sees progress on a slow computer
+    for (let left = total - FRAME_MS; left > 0; left -= 1000) await this.#play(Math.min(left, 1000));
+    await this.page.evaluate(() => window.__uat.draw(true));
+    await this.#play(Math.min(total, FRAME_MS));
+    return this.state();
+  }
+
+  async #play(ms) {
+    await this.page.clock.runFor(ms);
+    this.played += ms;
+  }
+
+  /** Step until the condition holds. Returns that state, or null after maxFrames */
+  async until(condition, maxFrames, every = 1) {
+    let state = await this.state();
+    for (let f = 0; f < maxFrames && !condition(state); f += every) state = await this.step(every);
+    return condition(state) ? state : null;
+  }
+
+  async state() {
+    return this.page.evaluate(() => window.__uat.snapshot());
+  }
+
+  /** A standard gamepad. The browser API is simulated: { axes: [x, y], buttons: [0, 7] } */
+  async gamepad(pad) {
+    await this.page.evaluate(p => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: p.buttons?.includes(i) ?? false }));
+      const gamepad = { id: 'UAT pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: p.axes ?? [0, 0], buttons };
+      const isNew = !window.__pad;
+      window.__pad = gamepad;
+      navigator.getGamepads = () => [window.__pad];
+      if (isNew) window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad }));
+    }, pad);
+  }
+
+  // --- Arranging a situation. Never for the behaviour under test ---
+
+  async setShip(fields) {
+    await this.page.evaluate(f => window.__uat.setShip(f), fields);
+  }
+
+  async setGalaxy(sectors) {
+    await this.page.evaluate(s => window.__uat.setGalaxy(s), sectors);
+  }
+
+  /** Put an enemy at a place as the player sees it ([x, y, z], z negative is ahead) and keep it there */
+  async holdEnemy(index, position) {
+    await this.page.evaluate(([i, p]) => window.__uat.holdEnemy(i, p), [index, position]);
+  }
+
+  async orderEnemyToFire(index = 0) {
+    await this.page.evaluate(i => window.__uat.orderEnemyToFire(i), index);
+  }
+
+  // --- Looking and listening ---
+
+  /** Is this text on the screen, and not hidden? */
+  async shows(text) {
+    const found = this.page.getByText(text);
+    for (let i = 0, n = await found.count(); i < n; i++) if (await found.nth(i).isVisible()) return true;
+    return false;
+  }
+
+  /** All text the player can see */
+  async text() {
+    return this.page.evaluate(() => document.body.innerText);
+  }
+
+  /** Names of the sound files started since the last call */
+  async sounds() {
+    return this.page.evaluate(() => window.__ear.started.splice(0));
+  }
+
+  /** The volume of the last start of a sound, 0 to 1, or null if it never started. A loop may change it later */
+  async volume(sound) {
+    return this.page.evaluate(name => {
+      const gain = window.__ear.gains[name];
+      return gain ? Number(gain.gain.value.toFixed(3)) : null;
+    }, sound);
+  }
+
+  /** Files that the browser could not decode */
+  async undecodable() {
+    return this.page.evaluate(() => window.__ear.undecodable);
+  }
+
+  /** How many separate tones (the alarm) started since the last call */
+  async tones() {
+    return this.page.evaluate(() => {
+      const { tones } = window.__ear;
+      window.__ear.tones = 0;
+      return tones;
+    });
+  }
+
+  /** The colour of every pixel of a clip { x, y, width, height } of the page, as numbers 0xRRGGBB */
+  async colours(clip) {
+    await this.page.waitForTimeout(150); // CSS transitions run on the browser's own clock
+    const png = (await this.page.screenshot({ clip })).toString('base64');
+    return this.page.evaluate(async data => {
+      const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      context.drawImage(image, 0, 0);
+      const { data: p } = context.getImageData(0, 0, image.width, image.height);
+      return Array.from({ length: p.length / 4 }, (_, i) => (p[i * 4] << 16) | (p[i * 4 + 1] << 8) | p[i * 4 + 2]);
+    }, png);
+  }
+
+  /** Mean colour [red, green, blue] of a clip, by default of open space above the crosshairs */
+  async colour(clip = { x: 300, y: 80, width: 400, height: 120 }) {
+    const pixels = await this.colours(clip);
+    return [16, 8, 0].map(shift => Number((pixels.reduce((sum, p) => sum + ((p >> shift) & 255), 0) / pixels.length).toFixed(1)));
+  }
+
+  /** How many listeners the page has on the window for keys, blur and resize */
+  async windowListeners() {
+    return this.page.evaluate(() => window.__listeners());
+  }
+
+  async screenshot(name) {
+    const file = `${this.name}-${name}.png`.replaceAll(' ', '-');
+    await this.page.screenshot({ path: join(this.resultsDir, file) });
+    this.screenshots.push(file);
+  }
+
+  // --- Reporting ---
+
+  #record(check) {
+    if (this.checks.some(c => c.label === check.label)) throw new Error(`Two checks named '${check.label}'`);
+    this.checks.push(check);
+  }
+
+  /** Record a check and carry on. Returns whether it passed */
+  expect(label, condition, detail) {
+    this.#record({
+      label,
+      status: condition ? 'pass' : 'fail',
+      detail: typeof detail === 'string' ? detail : JSON.stringify(detail),
+    });
+    return Boolean(condition);
+  }
+
+  /** Say that checks were skipped, and why: a reason, or the label of the check that blocks them */
+  cannotCheck(labels, because) {
+    for (const label of [labels].flat()) this.#record({ label, status: 'not checked', because });
+  }
+}
