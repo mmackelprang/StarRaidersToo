@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
+import type { Scene } from '@babylonjs/core/scene';
 import { FakeAudioContext } from './helpers/audio';
 import { fakeEvent } from './helpers/dom';
 import { startGame, stubPage, type RunningGame } from './helpers/game';
+import { particlesAreDrawn } from './helpers/scene';
 
 vi.mock('@babylonjs/core/Engines/engine', async () => (await import('./helpers/engine')).fakeEngineModule());
 
@@ -457,6 +461,138 @@ describe('Pause', () => {
     expect(third.state().energy).toBeLessThan(energy);
     third.press('KeyP');
     expect(third.state().paused).toBe(true); // Not switched twice by keys of the older games
+  });
+});
+
+describe('Explosions and trails', () => {
+  const sceneOf = ({ game }: RunningGame) => (game as unknown as { ctx: { scene: Scene } }).ctx.scene;
+  const particles = (running: RunningGame) => {
+    return (sceneOf(running).particleSystems as ParticleSystem[]).map(({ name, emitter, particles }) => ({
+      name,
+      at: (emitter as AbstractMesh).getAbsolutePosition().asArray().map(Math.round),
+      sparks: particles.map(({ age, position }) => [age, ...position.asArray()]),
+    }));
+  };
+
+  /** An enemy straight ahead, after a quarter turn, and shields up */
+  async function meetEnemy(others: Parameters<typeof start>[0] = {}): Promise<RunningGame> {
+    const running = await start({ 66: [0, 0], ...others });
+    warpTo(running, 66);
+    await running.play(7.1);
+    window.dispatchEvent(fakeEvent('keydown', { code: 'ArrowRight' }));
+    await running.play(1.5);
+    window.dispatchEvent(fakeEvent('keyup', { code: 'ArrowRight' }));
+    running.press('Digit0');
+    running.press('KeyF');
+    running.uat.holdEnemy(0, [0, 0, -40]);
+    running.uat.holdEnemy(1, [60, 0, -40]);
+    do await running.play(1); while (running.state().effects.length > 0); // Until earlier shots are gone
+    return running;
+  }
+
+  const kill = async (running: RunningGame) => {
+    running.press('Space');
+    await running.play(0.1);
+    expect(running.state().effects).toEqual(['zylonTrail']);
+    await running.play(0.7);
+    expect(running.state().enemies).toHaveLength(1);
+  };
+
+  const getHit = async (running: RunningGame) => {
+    running.uat.orderEnemyToFire(0);
+    for (let i = 0; i < 150 && !running.state().effects.includes('shieldExplosion'); i++) await running.play(1 / 60);
+  };
+
+  it('a kill explodes where the player saw the ship, and 300 frames later nothing is left', async () => {
+    const running = await meetEnemy();
+    await kill(running);
+    expect(particles(running)).toMatchObject([{ name: 'explosion', at: [0, 0, -40] }]);
+    await running.play(5);
+    expect(running.state().effects).toEqual([]);
+  });
+
+  it('a hit on the shields shows where the torpedo was, just outside', async () => {
+    const running = await meetEnemy();
+    await getHit(running);
+    expect(running.state().shieldStrength).toBeLessThan(100);
+    const [{ name, at }, ...others] = particles(running);
+    expect([name, others]).toEqual(['shieldExplosion', []]); // The torpedo took its trail with it
+    expect(at[2]).toBeLessThan(-3);
+    expect(at[2]).toBeGreaterThan(-6);
+  });
+
+  it('they stand still during a pause, although the picture is drawn', async () => {
+    const running = await meetEnemy();
+    await getHit(running);
+    running.press('Space');
+    await running.play(0.2);
+    running.uat.draw(true);
+    await particlesAreDrawn(sceneOf(running));
+    const before = particles(running);
+    expect(before.map(({ name }) => name)).toEqual(['shieldExplosion', 'zylonTrail']);
+    running.press('KeyP');
+    const paused = particles(running);
+    await running.play(3);
+    expect(particles(running)).toEqual(paused);
+    running.press('KeyP');
+    await running.play(0.1);
+    expect(particles(running)).not.toEqual(paused);
+  });
+
+  it('a warp leaves them behind', async () => {
+    const running = await meetEnemy();
+    await kill(running);
+    await getHit(running);
+    running.press('Space');
+    await running.play(0.1);
+    expect(running.state().effects).toEqual(['explosion', 'shieldExplosion', 'zylonTrail']);
+    warpTo(running, 67);
+    expect(running.state().effects).toEqual([]);
+    await running.play(8);
+    expect(running.state().effects).toEqual([]);
+  });
+
+  it('the end of the game removes them', async () => {
+    const running = await meetEnemy();
+    await kill(running);
+    running.press('Space');
+    await running.play(0.1);
+    expect(running.state().effects).toEqual(['explosion', 'zylonTrail']);
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.1);
+    expect(running.end()).not.toBeNull();
+    expect(running.state()).toMatchObject({ effects: [], torpedoes: [] });
+  });
+
+  it('a torpedo that destroys the ship leaves no effects, even if an enemy dies in the same step', async () => {
+    const running = await meetEnemy();
+    running.press('KeyF'); // Down
+    running.uat.holdEnemy(0, [0, 0, -12]);
+    running.uat.orderEnemyToFire(0);
+    do await running.play(0.016); while (!(running.state().torpedoes[0]?.position[2] >= -8.41));
+    running.press('Space'); // Needs 6 steps to the enemy, and the other torpedo 6 more to the player
+    await running.play(1);
+    expect(running.end()).toContain('Humon Fire');
+    expect(running.state().galaxy[66].ships).toBe(1);
+    expect(running.state()).toMatchObject({ effects: [], torpedoes: [] });
+  });
+
+  it('a starbase goes up in eight explosions, but not the last one: that is the end', async () => {
+    const running = await start({ 66: 'starbase' });
+    warpTo(running, 66);
+    await running.play(7.5);
+    running.press('Space');
+    await running.play(0.8);
+    expect(running.state().station).toBeNull();
+    expect(running.state().effects).toEqual(Array(8).fill('stationExplosion'));
+
+    const last = await start({ 0: 'empty', 40: 'empty', 66: 'starbase', 90: 'empty', 127: 'empty' });
+    warpTo(last, 66);
+    await last.play(7.5);
+    last.press('Space');
+    await last.play(0.8);
+    expect(last.end()).toContain('All is lost');
+    expect(last.state().effects).toEqual([]);
   });
 });
 

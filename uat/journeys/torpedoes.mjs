@@ -17,6 +17,7 @@ export async function run(game) {
   for (let i = 0; i < 5; i++) state = await game.press('Space');
   game.expect('a Cadet can have 5 in flight', state.torpedoes.length === 5, state.torpedoes.length);
   game.expect('one more only makes the failure sound', (await game.sounds()).includes('torpedo_fail'), 'no torpedo_fail');
+  await game.screenshot('in-flight');
   state = await game.step(145);
   game.expect('they burn out', state.torpedoes.length === 0, state.torpedoes.length);
   await game.press('g');

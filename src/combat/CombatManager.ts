@@ -23,9 +23,11 @@ import { ShipType, ViewMode } from '@/core/types';
 
 export interface CombatCallbacks {
   onPlayerDestroyed: (cause: string) => void;
-  onEnemyDestroyed: (enemy: HumonShip) => void;
-  onStationDestroyed: (station: ZylonStation) => void;
-  onPlayerShieldHit: () => void;
+  /** `at` is where the player sees it, here and below */
+  onEnemyDestroyed: (enemy: HumonShip, at: Vector3) => void;
+  onStationDestroyed: (station: ZylonStation, at: Vector3) => void;
+  /** `at` is the place of the torpedo */
+  onPlayerShieldHit: (at: Vector3) => void;
   /** The hit just reported by onPlayerShieldHit destroyed the shields */
   onShieldsFailed: () => void;
   onSectorCleared: () => void;
@@ -203,7 +205,7 @@ export class CombatManager {
 
     ship.takeDamage();
 
-    this.callbacks.onPlayerShieldHit();
+    this.callbacks.onPlayerShieldHit(event.torpedo.position);
     if (!ship.shieldsAreUp) this.callbacks.onShieldsFailed();
     return false;
   }
@@ -216,22 +218,27 @@ export class CombatManager {
     const idx = this.enemies.indexOf(enemy);
     if (idx >= 0) this.enemies.splice(idx, 1);
 
-    this.callbacks.onEnemyDestroyed(enemy);
+    this.callbacks.onEnemyDestroyed(enemy, this.sector.toWorld(enemy.position));
     enemy.dispose();
   }
 
   private handleStationHit(event: CollisionEvent): void {
     this.torpedoPool.remove(event.torpedo);
     if (this.station) {
-      this.callbacks.onStationDestroyed(this.station);
+      this.callbacks.onStationDestroyed(this.station, this.sector.toWorld(this.station.position));
       this.station.dispose();
       this.station = null;
     }
   }
 
+  /** Those in flight disappear, with their trails */
+  clearTorpedoes(): void {
+    this.torpedoPool.clearAll();
+  }
+
   /** Clear all sector objects (e.g. before warp or sector change) */
   clearSector(): void {
-    this.torpedoPool.clearAll();
+    this.clearTorpedoes();
     for (const enemy of this.enemies) {
       enemy.dispose();
     }

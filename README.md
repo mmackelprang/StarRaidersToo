@@ -66,7 +66,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 | `src/ui/` | HudOverlay, ScannerDisplay, TacticalDisplay, AlertSystem, GalacticMap3D |
 | `src/screens/` | MainMenu, PrologueScreen, GameOverScreen |
 | `src/models/` | Procedural 3D ship models (HumonScout, HumonDestroyer, ZylonStation) |
-| `src/particles/` | ExplosionEffect, TorpedoTrail |
+| `src/particles/` | ExplosionEffect, TorpedoTrail, GameParticles |
 | `src/network/` | CompanionProtocol, WebSocketServer (stub), CommandRouter |
 | `src/core/` | Constants, types, GameStateManager, RankCalculator, ScreenManager |
 

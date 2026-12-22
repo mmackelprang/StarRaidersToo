@@ -17,6 +17,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { TorpType } from '@/core/types';
 import { Constants } from '@/core/Constants';
+import type { GameParticles } from '@/particles/GameParticles';
+import { createHumonTorpedoTrail, createZylonTorpedoTrail } from '@/particles/TorpedoTrail';
 
 export class Torpedo extends TransformNode {
   age = 0;
@@ -27,6 +29,7 @@ export class Torpedo extends TransformNode {
 
   private mesh: ReturnType<typeof MeshBuilder.CreateSphere>;
   private material: StandardMaterial;
+  private trail: GameParticles;
 
   constructor(scene: Scene, torpType: TorpType, position: Vector3, velocity: Vector3) {
     super(torpType === TorpType.Zylon ? 'torpedo' : 'Humon torpedo', scene);
@@ -43,12 +46,16 @@ export class Torpedo extends TransformNode {
     this.mesh.parent = this;
 
     this.material = new StandardMaterial(`${this.name}_mat`, scene);
+    this.material.disableLighting = true; // The light of the scene would make every colour white
     if (torpType === TorpType.Zylon) {
       this.material.emissiveColor = new Color3(0.2, 0.8, 1.0); // cyan
     } else {
       this.material.emissiveColor = new Color3(1.0, 0.3, 0.1); // orange-red
     }
     this.mesh.material = this.material;
+
+    const createTrail = torpType === TorpType.Zylon ? createZylonTorpedoTrail : createHumonTorpedoTrail;
+    this.trail = createTrail(scene, this.mesh);
   }
 
   /**
@@ -66,6 +73,7 @@ export class Torpedo extends TransformNode {
       // Ballistic — apply velocity
       this.position.addInPlace(this.velocity);
     }
+    this.trail.step();
 
     // Fade and expire at end of lifespan
     if (this.age >= Constants.torpedoLifespan) {
@@ -76,6 +84,7 @@ export class Torpedo extends TransformNode {
   }
 
   dispose(): void {
+    this.trail.dispose();
     this.mesh.dispose();
     this.material.dispose();
     super.dispose();

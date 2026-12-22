@@ -36,6 +36,7 @@ import { WarpSoundSequence } from '@/audio/WarpSoundSequence';
 import { preloadAllAudio } from '@/audio/AudioPreloader';
 import { GamepadController } from '@/input/GamepadController';
 import { GalacticMap3D } from '@/ui/GalacticMap3D';
+import { Explosions } from '@/particles/ExplosionEffect';
 import { PostProcessing } from '@/scene/PostProcessing';
 import { HapticFeedback } from '@/core/HapticFeedback';
 import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
@@ -71,6 +72,7 @@ export class Game {
   private combatManager!: CombatManager;
   private entitySpawner!: EntitySpawner;
   private repairBeam: RepairBeam | null = null;
+  private explosions!: Explosions;
   private stateManager: GameStateManager;
   private audioManager!: AudioManager;
   private engineSound!: EngineSound;
@@ -166,6 +168,8 @@ export class Game {
     // Galaxy model
     this.galaxyModel = new GalaxyMapModel(difficultyScalar(this.difficulty));
 
+    this.explosions = new Explosions(scene, this.sectorObjects);
+
     // Combat system
     this.combatManager = new CombatManager(scene, this.sectorObjects, {
       onPlayerDestroyed: (cause) => {
@@ -174,20 +178,24 @@ export class Game {
           ? END_GAME_CAUSES.energyDepleted
           : END_GAME_CAUSES.playerDestroyed);
       },
-      onEnemyDestroyed: (enemy) => {
+      onEnemyDestroyed: (enemy, at) => {
+        // Another torpedo may have ended the game in the same step
+        if (!this.gameOver) this.explosions.ship(at);
         this.soundEffects.explosion();
         HapticFeedback.error();
         this.galaxyModel.removeShip(this.ship.currentSectorNumber, enemy.shipType);
       },
-      onStationDestroyed: () => {
+      onStationDestroyed: (_, at) => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
         this.checkForGameEnd(); // Now, or the last starbase would still get an alert
         if (this.gameOver) return;
+        this.explosions.station(at);
         if (this.entitySpawner.loseStation()) this.soundEffects.alert();
         this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
-      onPlayerShieldHit: () => {
+      onPlayerShieldHit: (at) => {
+        this.explosions.shields(at);
         this.hud.shieldFlash();
         this.soundEffects.shieldHit();
         this.voiceAnnouncer.announceShields(this.ship.shieldStrength);
@@ -375,7 +383,7 @@ export class Game {
    * Ported from ZylonGameViewController.gridWarp() lines 482-522.
    */
   private startWarp(): void {
-    this.entitySpawner.leaveSector();
+    this.leaveSector();
     const speedBeforeWarp = this.ship.currentSpeed;
     const targetAtWarp = this.ship.targetSectorNumber;
 
@@ -411,6 +419,13 @@ export class Game {
 
     this.warpEffect.start();
     this.clock.after(WARP_SECONDS, () => this.arrive(targetAtWarp, speedBeforeWarp), 'sector');
+  }
+
+  /** By warp, death or the end of the game: nothing that is still going on there may outlast it */
+  private leaveSector(): void {
+    this.entitySpawner.leaveSector();
+    this.combatManager.clearTorpedoes();
+    this.explosions.clear();
   }
 
   private arrive(sector: number, speed: number): void {
@@ -475,6 +490,7 @@ export class Game {
       // Phase 4: Combat update
       this.combatManager.update(this.ship, difficultyScalar(this.difficulty), GameClock.STEP);
       this.repairBeam?.update(GameClock.STEP);
+      this.explosions.update(this.ship.currentSpeed);
     }
     this.ship.updateShipSystems(difficultyScalar(this.difficulty));
     this.alertSystem.update();
@@ -547,7 +563,7 @@ export class Game {
   private endGame(cause: string): void {
     if (this.gameOver) return;
     this.gameOver = true;
-    this.entitySpawner.leaveSector();
+    this.leaveSector();
     this.alertSystem.deactivateAlert();
     this.soundEffects.deathExplosion();
     this.engineSound.stop();
@@ -573,6 +589,7 @@ export class Game {
   dispose(): void {
     this.listeners.abort();
     this.objectViewer.dispose();
+    this.explosions.clear();
     this.combatManager.dispose();
     this.starfieldManager.dispose();
     this.warpEffect.dispose();

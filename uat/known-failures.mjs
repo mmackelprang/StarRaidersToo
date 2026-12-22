@@ -7,18 +7,12 @@
  */
 
 export const KNOWN_FAILURES = {
-  kill: {
-    'and an explosion to see': 'Task 8: explosion effects exist, but nothing uses them',
-  },
   'galactic-map': {
     'a button switches to the 3D map': 'Task 12: the 3D map exists, but nothing opens it',
   },
   'object-viewer': {
     'and draws each of them': 'Task 11: without internet the ships and the station stay invisible',
     'the game loads nothing from other servers': 'Task 11: the viewer loads its light from babylonjs.com',
-  },
-  torpedoes: {
-    'it leaves a glowing trail': 'Task 8: trails exist, but nothing uses them',
   },
   tactical: {
     'the scanner shows the enemy': 'Task 9: updateTargets() is never called',

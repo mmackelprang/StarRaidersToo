@@ -22,6 +22,18 @@ export function createTestScene(): Scene {
 }
 
 /**
+ * Wait until scene.render() really draws the particles that are there, and so would move them. Before that Babylon.js
+ * skips them. The shader comes a moment later, and NullEngine, unlike others, never calls a texture made in code ready.
+ */
+export async function particlesAreDrawn(scene: Scene): Promise<void> {
+  await Promise.all([import('@babylonjs/core/Shaders/particles.vertex'), import('@babylonjs/core/Shaders/particles.fragment')]);
+  for (const system of scene.particleSystems) system.particleTexture!.getInternalTexture()!.isReady = true;
+  const ready = () => scene.particleSystems.length > 0 && scene.particleSystems.every((system) => system.isReady());
+  for (let i = 0; i < 100 && !ready(); i++) await Promise.resolve();
+  if (!ready()) throw new Error('The particles are not drawn');
+}
+
+/**
  * Combat as Game sets it up. `log` receives, in order: 'playerDestroyed', 'enemyDestroyed',
  * 'stationDestroyed', 'shieldHit', 'shieldsFailed' and 'sectorCleared'.
  * 'sectorCleared' needs combat.setEnemyCount() after spawnEnemies(), as EntitySpawner does it.
