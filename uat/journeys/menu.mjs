@@ -30,4 +30,11 @@ export async function run(game) {
   await game.reload();
   game.expect('settings survive a reload',
     await game.shows('Difficulty: Pilot') && await game.shows('PROLOGUE OFF') && await game.shows('INVERT AXIS ON'), await game.text());
+
+  // Phones get larger letters and buttons ('touch-screens'). A desktop window keeps the look it always had
+  await game.resize({ width: 1280, height: 720 });
+  const look = await game.page.evaluate(() => [...document.querySelectorAll('h1, button')].filter(e => e.checkVisibility())
+    .map(e => [parseFloat(getComputedStyle(e).fontSize), Math.round(e.getBoundingClientRect().height)].join(' x ')));
+  game.expect('in a desktop window letters and buttons follow its width',
+    look.join() === '38.4 x 44,23.04 x 42,15.36 x 27,15.36 x 27,15.36 x 27', look);
 }

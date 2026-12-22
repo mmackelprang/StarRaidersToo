@@ -29,12 +29,14 @@ export class CreditsDisplay {
   constructor(parent: HTMLElement) {
     this.container = document.createElement('div');
     this.container.style.cssText =
-      'position:absolute;bottom:60px;left:0;width:100%;' +
+      'position:absolute;bottom:calc(var(--credits-bottom) + var(--safe-bottom));left:0;width:100%;' +
+      'padding:0 calc(var(--screen-side) + var(--safe-right)) 0 calc(var(--screen-side) + var(--safe-left));' +
       'display:flex;justify-content:center;pointer-events:none;z-index:75;';
 
     this.textElement = document.createElement('div');
+    this.textElement.className = 'credits';
     this.textElement.style.cssText =
-      'color:#8f8;font-family:"Courier New",monospace;font-size:1vw;' +
+      'color:#8f8;font-family:"Courier New",monospace;font-size:max(var(--text-min),1vw);' +
       'text-align:center;opacity:0;transition:opacity 2s ease-in;';
 
     this.container.appendChild(this.textElement);

@@ -67,15 +67,17 @@ export class MainMenu implements Screen {
   private buildUI(): void {
     // Title
     const title = document.createElement('h1');
+    title.className = 'menu-title';
     title.textContent = 'STAR RAIDERS TOO';
     title.style.cssText =
-      'color:#0ff;font-size:3vw;margin-bottom:2vh;text-shadow:0 0 10px #0ff;';
+      'color:#0ff;font-size:max(var(--title-min),3vw);margin-bottom:2vh;text-shadow:0 0 10px #0ff;';
     this.container.appendChild(title);
 
     // Subtitle
     const subtitle = document.createElement('div');
+    subtitle.className = 'menu-subtitle';
     subtitle.textContent = 'DEFEND THE ZYLON EMPIRE';
-    subtitle.style.cssText = 'color:#8f8;font-size:1.2vw;margin-bottom:4vh;';
+    subtitle.style.cssText = 'color:#8f8;font-size:max(var(--text-min),1.2vw);margin-bottom:4vh;';
     this.container.appendChild(subtitle);
 
     // Start button
@@ -83,15 +85,14 @@ export class MainMenu implements Screen {
       this.music.fadeOut(MUSIC_FADE);
       this.callbacks.onStartGame();
     });
-    startBtn.style.fontSize = '1.8vw';
+    startBtn.style.fontSize = 'max(var(--start-min), 1.8vw)';
     startBtn.style.marginBottom = '3vh';
     startBtn.style.padding = '1vh 3vw';
     this.container.appendChild(startBtn);
 
     // Settings group
     const settingsGroup = document.createElement('div');
-    settingsGroup.style.cssText =
-      'display:flex;flex-direction:column;align-items:center;gap:1.5vh;';
+    settingsGroup.className = 'menu-settings';
 
     this.difficultyButton = this.createButton(
       this.difficultyLabel(),
@@ -119,13 +120,14 @@ export class MainMenu implements Screen {
     btn.textContent = text;
     btn.style.cssText =
       'background:transparent;border:1px solid #0ff;color:#0ff;' +
-      'font-family:"Courier New",monospace;font-size:1.2vw;' +
+      'font-family:"Courier New",monospace;font-size:max(var(--text-min),1.2vw);min-height:var(--button-min);' +
       'padding:0.5vh 2vw;cursor:pointer;min-width:20vw;' +
       'transition:background 0.2s;';
-    btn.addEventListener('mouseenter', () => {
-      btn.style.background = 'rgba(0,255,255,0.15)';
+    // Not for a finger: it never leaves, and the button would stay lit
+    btn.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') btn.style.background = 'rgba(0,255,255,0.15)';
     });
-    btn.addEventListener('mouseleave', () => {
+    btn.addEventListener('pointerleave', () => {
       btn.style.background = 'transparent';
     });
     btn.addEventListener('click', () => {

@@ -96,7 +96,7 @@ export class ObjectViewer {
     this.overlay.className = 'object-viewer-overlay';
     Object.assign(this.overlay.style, {
       position: 'absolute',
-      top: '12px',
+      top: 'calc(12px + var(--safe-top))',
       left: '50%',
       transform: 'translateX(-50%)',
       display: 'none',
@@ -105,7 +105,7 @@ export class ObjectViewer {
       border: '1px solid #0a0',
       color: '#0f0',
       fontFamily: 'monospace',
-      fontSize: '13px',
+      fontSize: 'max(var(--text-min), 13px)',
       whiteSpace: 'pre',
       lineHeight: '1.5',
       textAlign: 'center',

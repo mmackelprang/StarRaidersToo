@@ -6,7 +6,7 @@ import { GameOverScreen } from '@/screens/GameOverScreen';
 import { MainMenu } from '@/screens/MainMenu';
 import { PrologueScreen } from '@/screens/PrologueScreen';
 import { FakeAudioContext } from '../helpers/audio';
-import { FakeElement, fakeEvent } from '../helpers/dom';
+import { FakeElement, fakeEvent, media } from '../helpers/dom';
 import { stubPage } from '../helpers/game';
 
 const play = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000);
@@ -175,4 +175,20 @@ it('the end screen rattles while it types, and falls silent when it is left', as
   expect(FakeAudioContext.running()).toEqual([]);
   screen.dispose();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('the prologue has the lines of iOS on a wide screen, and lets a narrow one break them', async () => {
+  const story = async (...matching: string[]) => {
+    media.set(...matching);
+    const prologue = new PrologueScreen(page.asHtml(), () => {}, audio);
+    prologue.show();
+    await play(40);
+    const text = page.all().find((e) => e.className === 'telemetry-text')!.textContent;
+    prologue.dispose();
+    return text;
+  };
+  expect(await story()).toContain('peaceful Zylon\nsystems like');
+  const narrow = await story('(max-width: 800px)');
+  expect(narrow).toContain('peaceful Zylon systems like an unstoppable virus.\n\nThe STAR RAIDERS.\n\nWith');
+  expect(narrow).toContain('In just four cycles, a single raider');
 });

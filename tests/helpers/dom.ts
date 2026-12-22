@@ -10,6 +10,9 @@ export class FakeElement extends EventTarget {
   private readonly input = { type: '', min: '', max: '', value: '' };
   readonly attributes: Record<string, string> = {};
   offsetWidth = 150;
+  scrollTop = 0;
+  scrollHeight = 0;
+  clientHeight = 0;
   children: FakeElement[] = [];
   parentElement: FakeElement | null = null;
 

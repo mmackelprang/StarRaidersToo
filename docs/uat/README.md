@@ -120,6 +120,11 @@ sounds what its key does. PAUSE is top left, also on the map, and turns into RES
 a gamepad. Buttons and joystick are gone on the map, in the object viewer, after the end and while a gamepad is connected.
 The journey `touch-layout` checks 667 x 375, 844 x 390, 1024 x 768 and 390 x 844, with and without a notch: nothing overlaps.
 
+**Texts on a phone.** The journey `touch-screens` goes from the menu through the prologue to the end screen and back by touch, and
+checks each of these screens at the same sizes: letters of at least 14 px, buttons of at least 44 px, nothing cut off. The
+prologue scrolls by itself while it is typed, and by finger; help scrolls too. In a desktop window from 1280 x 720 on, letters and
+buttons follow the width of the window as before (`src/ui/layout.css`).
+
 **Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Then the voice names the sector as the HUD does:
 "entering sector, gamma, zero, two" (`enterSector()`).
 

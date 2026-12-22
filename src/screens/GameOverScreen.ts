@@ -37,9 +37,9 @@ export class GameOverScreen implements Screen {
     this.restartButton = document.createElement('button');
     this.restartButton.textContent = 'RETURN TO BASE';
     this.restartButton.style.cssText =
-      'position:absolute;bottom:60px;left:50%;transform:translateX(-50%);' +
+      'position:absolute;bottom:calc(var(--return-bottom) + var(--safe-bottom));left:50%;transform:translateX(-50%);' +
       'background:transparent;border:1px solid #0ff;color:#0ff;' +
-      'font-family:"Courier New",monospace;font-size:1.5vw;' +
+      'font-family:"Courier New",monospace;font-size:max(var(--text-min),1.5vw);min-height:var(--button-min);' +
       'padding:1vh 3vw;cursor:pointer;opacity:0;' +
       'transition:opacity 1s ease;pointer-events:none;z-index:110;';
     this.restartButton.addEventListener('click', () => {

@@ -49,6 +49,8 @@ export class PrologueScreen implements Screen {
   private skipButton: HTMLButtonElement;
   private onComplete: () => void;
   private messageIndex = 0;
+  /** The lines of iOS are longer than the screen of a phone is wide, and would break twice */
+  private isNarrow = false;
   private skipTimer: ReturnType<typeof setTimeout> | null = null;
   private messageTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -65,9 +67,9 @@ export class PrologueScreen implements Screen {
     this.skipButton = document.createElement('button');
     this.skipButton.textContent = 'SKIP >>';
     this.skipButton.style.cssText =
-      'position:absolute;bottom:calc(40px + var(--safe-bottom));right:calc(40px + var(--safe-right));' +
+      'position:absolute;bottom:calc(var(--skip-edge) + var(--safe-bottom));right:calc(var(--skip-edge) + var(--safe-right));' +
       'background:transparent;border:1px solid #888;color:#888;' +
-      'font-family:"Courier New",monospace;font-size:1vw;' +
+      'font-family:"Courier New",monospace;font-size:max(var(--text-min),1vw);min-height:var(--button-min);' +
       'padding:0.5vh 1.5vw;cursor:pointer;opacity:0;' +
       'transition:opacity 1s ease;pointer-events:none;z-index:110;';
     this.skipButton.addEventListener('click', () => this.skip());
@@ -83,6 +85,7 @@ export class PrologueScreen implements Screen {
     this.telemetry.show();
     this.telemetry.clear();
     this.messageIndex = 0;
+    this.isNarrow = window.matchMedia('(max-width: 800px)').matches;
     this.music.play('zylonHope');
 
     // Show skip button after delay
@@ -114,14 +117,14 @@ export class PrologueScreen implements Screen {
     }
 
     const msg = PROLOGUE_MESSAGES[this.messageIndex];
-    const delay = this.messageIndex === 0 ? msg.delay : msg.delay;
+    const text = this.isNarrow ? msg.text.replace(/([^\n])\n([^\n])/g, '$1 $2') : msg.text;
 
     this.messageTimer = setTimeout(() => {
-      this.telemetry.appendMessage(msg.text, PROLOGUE_CHAR_SPEED, () => {
+      this.telemetry.appendMessage(text, PROLOGUE_CHAR_SPEED, () => {
         this.messageIndex++;
         this.scheduleNextMessage();
       });
-    }, delay * 1000);
+    }, msg.delay * 1000);
   }
 
   private skip(): void {

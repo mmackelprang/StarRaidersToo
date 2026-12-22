@@ -16,15 +16,18 @@ export class HelpOverlay {
       left: '50%',
       transform: 'translate(-50%, -50%)',
       display: 'none',
+      // Below PAUSE and PAUSED. In a low window it scrolls
+      maxHeight: 'calc(100% - 120px - var(--safe-top) - var(--safe-bottom))',
+      overflowY: 'auto',
+      touchAction: 'pan-y',
       padding: '20px 28px',
-      background: 'rgba(0, 0, 0, 0.75)',
+      background: 'rgba(0, 0, 0, var(--help-cover))',
       border: '1px solid #0a0',
       color: '#0f0',
       fontFamily: 'monospace',
-      fontSize: '13px',
+      fontSize: 'max(var(--text-min), 13px)',
       whiteSpace: 'pre',
       lineHeight: '1.6',
-      pointerEvents: 'none',
       zIndex: '52', // Above the map, because H works there too
     });
 

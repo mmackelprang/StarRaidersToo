@@ -16,6 +16,54 @@
   --message-top: 67%;
   --message-left: max(190px, 20%);
   --message-right: 5%;
+
+  /* Menu, prologue and end screen: in a desktop window all sizes follow its width, without a lower limit */
+  --text-min: 0px;
+  --help-cover: 0.75;
+  --start-min: 0px;
+  --title-min: 0px;
+  --button-min: 0px;
+  --screen-side: 0px;
+  --credits-bottom: 60px;
+  --story-top: 0px;
+  --story-bottom: 0px;
+  --story-width: 80%;
+  --skip-edge: 40px;
+  --return-bottom: 60px;
+}
+
+/* Where they would become too small to read or to touch */
+@media (pointer: coarse), (max-width: 1279.98px), (max-height: 719.98px) {
+  :root {
+    --text-min: 14px;
+    --help-cover: 0.95; /* It lies over the buttons for touch */
+    --start-min: 18px;
+    --title-min: 28px;
+    --button-min: 44px;
+    --screen-side: 16px;
+    --credits-bottom: 12px;
+    /* The story scrolls above the button, which is 44 px high */
+    --story-top: 16px;
+    --story-bottom: 68px;
+    --story-width: min(100%, 90ch);
+    --skip-edge: 12px;
+    --return-bottom: 12px;
+  }
+}
+
+.menu-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5vh;
+}
+
+/* A phone on its side has no room for four buttons and the credits below each other */
+@media (max-height: 480px) and (orientation: landscape) {
+  .menu-settings {
+    flex-direction: row;
+    gap: 12px;
+  }
 }
 
 /* The tactical display goes below the line about the enemies instead of beside it */

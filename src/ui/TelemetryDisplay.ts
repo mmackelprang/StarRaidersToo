@@ -15,13 +15,19 @@ export const GAME_OVER_CHAR_SPEED = 0.05;
 export const DEFAULT_CHAR_SPEED = 0.097;
 export const CURSOR_BLINK_SPEED = 0.12;
 
+/** The end of a text that scrolls counts as seen from so many pixels away */
+const NEAR_END = 8;
+
 /** Where the text appears: in the middle of the screen, or as a line of the ship's computer below the view */
 type Place = 'middle' | 'lowerThird';
 
 const PLACES: Record<Place, { container: string; text: string }> = {
   middle: {
-    container: 'top:0;left:0;width:100%;height:100%;align-items:center;justify-content:center;z-index:80;',
-    text: 'font-size:1.2vw;max-width:80%;',
+    container: 'top:calc(var(--story-top) + var(--safe-top));bottom:calc(var(--story-bottom) + var(--safe-bottom));' +
+      'left:calc(var(--screen-side) + var(--safe-left));right:calc(var(--screen-side) + var(--safe-right));z-index:80;' +
+      'pointer-events:auto;overflow-y:auto;touch-action:pan-y;',
+    // These margins keep it in the middle, and unlike align-items they let a text that is too long begin at the top
+    text: 'font-size:max(var(--text-min),1.2vw);max-width:var(--story-width);margin:auto;',
   },
   // Left-aligned, so that the text does not move while it is typed, and where layout.css finds room. Under the map and the help
   lowerThird: {
@@ -43,6 +49,8 @@ export class TelemetryDisplay {
   private currentIndex = 0;
   private cursorVisible = false;
   private _isWriting = false;
+  /** A text that is too long for the screen moves up while it grows. Not while the player reads what was before */
+  private following = true;
   private onComplete: (() => void) | null = null;
 
   constructor(parent: HTMLElement, audioManager: AudioManager, place: Place = 'middle') {
@@ -52,11 +60,16 @@ export class TelemetryDisplay {
       `position:absolute;display:flex;pointer-events:none;${PLACES[place].container}`;
 
     this.textElement = document.createElement('pre');
-    if (place === 'lowerThird') this.textElement.className = 'message-text';
+    this.textElement.className = place === 'lowerThird' ? 'message-text' : 'telemetry-text';
     this.textElement.style.cssText =
       'color:#0f0;font-family:"Courier New",monospace;' +
       'white-space:pre-wrap;text-align:left;line-height:1.5;' +
       `text-shadow:0 0 4px #0f0;${PLACES[place].text}`;
+
+    this.container.addEventListener('scroll', () => {
+      const { scrollTop, clientHeight, scrollHeight } = this.container;
+      this.following = scrollTop + clientHeight >= scrollHeight - NEAR_END;
+    });
 
     this.container.appendChild(this.textElement);
     parent.appendChild(this.container);
@@ -85,12 +98,17 @@ export class TelemetryDisplay {
     this.charTimer = setInterval(() => {
       if (this.paused) return;
       if (this.currentIndex < this.currentMessage.length) {
-        this.textElement.textContent += this.currentMessage[this.currentIndex];
+        this.append(this.currentMessage[this.currentIndex]);
         this.currentIndex++;
       } else {
         this.finishWriting();
       }
     }, speed * 1000);
+  }
+
+  private append(text: string): void {
+    this.textElement.textContent += text;
+    if (this.following) this.container.scrollTop = this.container.scrollHeight;
   }
 
   private finishWriting(): void {
@@ -111,7 +129,7 @@ export class TelemetryDisplay {
         }
         this.cursorVisible = false;
       } else {
-        this.textElement.textContent += '_';
+        this.append('_');
         this.cursorVisible = true;
       }
     }, CURSOR_BLINK_SPEED * 1000);
@@ -130,6 +148,7 @@ export class TelemetryDisplay {
   /** Clear all text */
   clear(): void {
     this.textElement.textContent = '';
+    this.following = true;
     this.cursorVisible = false;
   }
 
