@@ -35,6 +35,7 @@ interface GameParts {
   viewModeManager: import('@/ui/ViewModeManager').ViewModeManager;
   scannerDisplay: { targets: unknown[]; isVisible: boolean };
   starfieldManager: { stars: TransformNode[] };
+  clock: import('@/core/GameClock').GameClock;
   gameOver: boolean;
   paused: boolean;
   ctx: { scene: import('@babylonjs/core/scene').Scene };
@@ -114,6 +115,12 @@ export function installUatHook(sources: UatSources) {
           type: s.sectorType, ships: s.numberOfSectorObjects, enemyTypes: s.enemyTypes && [...s.enemyTypes],
         })),
       };
+    },
+
+    /** Steps of 1/60 s played so far, or null while none are played: without a game, or paused */
+    steps(): number | null {
+      const clock = parts()?.clock;
+      return clock && !clock.paused ? clock.steps : null;
     },
 
     /**

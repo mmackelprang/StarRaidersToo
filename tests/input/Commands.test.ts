@@ -45,6 +45,10 @@ function setUp() {
     },
     moveTarget: (delta) => log.push(`move ${delta}`),
     showTarget: note('show target'),
+    pause: (on) => {
+      log.push(`pause ${on}`);
+      game.paused = on;
+    },
     toggleTactical: note('tactical'),
     startWarp: note('warp'),
   });
@@ -195,5 +199,31 @@ describe('What is possible when', () => {
     commands.engageWarp();
     commands.toggleTactical();
     expect(log).toEqual(['map', 'beep', 'torpedoFail', 'torpedoFail']);
+  });
+});
+
+describe('Pause', () => {
+  it('begins and ends with togglePause(), also during a warp and with the map open', () => {
+    const { commands, ship, view, log } = setUp();
+    ship.isCurrentlyInWarp = true;
+    view.currentMode = ViewMode.GalacticMap;
+    commands.togglePause();
+    commands.togglePause();
+    expect(log).toEqual(['pause true', 'pause false']);
+  });
+
+  it('pause() never ends one', () => {
+    const { commands, log } = setUp();
+    commands.pause();
+    commands.pause();
+    expect(log).toEqual(['pause true', 'pause true']);
+  });
+
+  it('is impossible after the end', () => {
+    const { commands, game, log } = setUp();
+    game.over = true;
+    commands.togglePause();
+    commands.pause();
+    expect(log).toEqual([]);
   });
 });

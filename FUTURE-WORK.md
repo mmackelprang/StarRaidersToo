@@ -187,10 +187,10 @@ This approach requires deep knowledge of Apple's `NSKeyedArchiver` format and Sc
 - **TS Status**: `ShipType.Fighter` enum exists (value 1) but `HumonShip.ts` only checks for `Destroyer`, and Fighter falls through to the Scout model. No `HumonFighterModel.ts` exists. No distinct AI or stats for fighters.
 - **Files**: `src/entities/HumonShip.ts`, `src/types.ts`
 
-#### Pause System (LOW PRIORITY)
+#### Pause System (DONE)
 - **iOS**: Pauses scene rendering and physics with a restart button overlay.
-- **TS Status**: `paused` flag exists in `Game.ts` and `GameStateManager.ts`. The game loop checks it (`if (!this.gameOver && !this.paused)`). But **`paused` is never set to `true`** — no keybinding, no button, no UI.
-- **Files**: `src/Game.ts`, `src/core/GameStateManager.ts`
+- **TS Status**: P pauses, and so does hiding the tab. `GameClock` stops with it, and the sound too. No restart button.
+- **Files**: `src/Game.ts`, `src/core/GameClock.ts`, `src/ui/PauseOverlay.ts`
 
 ### 2.2 Audio
 
@@ -262,7 +262,6 @@ This approach requires deep knowledge of Apple's `NSKeyedArchiver` format and Sc
 |------|----------------|-------------|
 | Call `announceShields()` on shield hit | `CombatManager.ts` or `Game.ts` | After shield damage, call `voiceAnnouncer.announceShields(ship.shieldStrength)` |
 | Play damage report voices | `CombatManager.ts`, `SoundEffects.ts` | Add `playDamageReport(system)` method, call when subsystem state changes |
-| Add pause keybinding (P or Escape) | `Game.ts` | Toggle `this.paused`, show/hide a simple pause overlay |
 | Wire WOPR telemetry audio | `PrologueScreen.ts`, `GameOverScreen.ts` | Play per-character beep during typewriter effect |
 
 ### Phase 2: Gameplay Depth (Ship Systems & Troop Movement)
@@ -314,7 +313,6 @@ This approach requires deep knowledge of Apple's `NSKeyedArchiver` format and Sc
 |----------|---------|--------|--------|
 | **P0** | Wire `announceShields()` | Trivial | Immediate audio feedback on combat hits |
 | **P0** | Wire damage report voices | Small | 11 voice clips brought to life |
-| **P0** | Add pause (P key) | Small | Basic expected game feature |
 | **P1** | Ship system damage effects | Medium | Adds survival depth and tension |
 | **P1** | Troop movement + siege | Medium | Core strategic pressure loop |
 | **P1** | Repair beam visual | Small | Starbase visits feel rewarding |

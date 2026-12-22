@@ -30,6 +30,7 @@ export interface CommandTargets {
   showTarget(): void;
   toggleTactical(): void;
   startWarp(): void;
+  pause(on: boolean): void;
 }
 
 export class Commands {
@@ -118,6 +119,16 @@ export class Commands {
     const { ship, sounds } = this.targets;
     if (ship.isCurrentlyInWarp || ship.targetSectorNumber === ship.currentSectorNumber) sounds.torpedoFail();
     else this.targets.startWarp();
+  }
+
+  /** iOS: pauseGame(). In silence, because the sound stops too */
+  togglePause(): void {
+    if (!this.targets.isOver()) this.targets.pause(!this.targets.isPaused());
+  }
+
+  /** For a hidden tab */
+  pause(): void {
+    if (!this.targets.isOver()) this.targets.pause(true);
   }
 
   private get running(): boolean {

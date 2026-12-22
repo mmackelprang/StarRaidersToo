@@ -6,10 +6,10 @@
 import type { Commands } from '@/input/Commands';
 
 /** Keys that act once however long they are held. The browser repeats a held key */
-const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'Enter', 'F10']);
+const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'KeyP', 'Enter', 'F10']);
 
 export function bindKeys(
-  commands: Omit<Commands, 'allowed' | 'setTarget'>,
+  commands: Omit<Commands, 'allowed' | 'setTarget' | 'pause'>,
   screens: { toggleHelp(): void; toggleViewer(): void },
   signal: AbortSignal,
 ): void {
@@ -36,6 +36,7 @@ export function bindKeys(
       case 'ArrowUp': commands.moveTarget(-16); break;
       case 'ArrowDown': commands.moveTarget(16); break;
       case 'Enter': commands.engageWarp(); break;
+      case 'KeyP': commands.togglePause(); break;
       case 'KeyH': screens.toggleHelp(); break;
       case 'F10': screens.toggleViewer(); break;
     }

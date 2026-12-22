@@ -5,19 +5,16 @@
  * Used for alert alarm (486Hz/334Hz alternating) and UI beeps.
  */
 
+import { AudioManager } from '@/audio/AudioManager';
+
 export class ToneGenerator {
-  private audioCtx: AudioContext | null = null;
   private oscillator: OscillatorNode | null = null;
   private gainNode: GainNode | null = null;
   private _frequency = 486;
   private _playing = false;
 
-  private getContext(): AudioContext {
-    if (!this.audioCtx) {
-      this.audioCtx = new AudioContext();
-    }
-    return this.audioCtx;
-  }
+  /** The tones share the context of all other sounds, so a pause stops them too */
+  constructor(private readonly audioManager: AudioManager) {}
 
   get frequency(): number {
     return this._frequency;
@@ -37,7 +34,7 @@ export class ToneGenerator {
   play(): void {
     if (this._playing) return;
 
-    const ctx = this.getContext();
+    const ctx = this.audioManager.getContext();
     this.oscillator = ctx.createOscillator();
     this.gainNode = ctx.createGain();
 
@@ -46,7 +43,7 @@ export class ToneGenerator {
     this.gainNode.gain.value = 0.15; // Not too loud
 
     this.oscillator.connect(this.gainNode);
-    this.gainNode.connect(ctx.destination);
+    this.gainNode.connect(this.audioManager.getMasterGain());
     this.oscillator.start();
     this._playing = true;
   }
@@ -68,7 +65,7 @@ export class ToneGenerator {
 
   /** Play a short beep at the given frequency */
   beep(hz: number, durationMs = 100): void {
-    const ctx = this.getContext();
+    const ctx = this.audioManager.getContext();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
@@ -77,7 +74,7 @@ export class ToneGenerator {
     gain.gain.value = 0.1;
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.audioManager.getMasterGain());
     osc.start();
 
     setTimeout(() => {
@@ -89,9 +86,5 @@ export class ToneGenerator {
 
   dispose(): void {
     this.stop();
-    if (this.audioCtx) {
-      this.audioCtx.close();
-      this.audioCtx = null;
-    }
   }
 }

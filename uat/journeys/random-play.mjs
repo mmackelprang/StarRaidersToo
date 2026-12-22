@@ -13,7 +13,7 @@ export async function run(game) {
     const key = KEYS[Math.floor((random / 2147483648) * KEYS.length)];
     ({ galaxy, ...state } = await game.hold(key, 3));
     presses += 1;
-    if (state.warping) await game.skip(6.1);
+    if (state.warping) await game.wait(6.1);
     if (!state.playing) break;
     const fine = state.energy <= 10000 && Number.isInteger(state.energy) && state.speed >= 0 && state.speed <= 9 &&
       state.sector >= 0 && state.sector < 128 && state.target >= 0 && state.target < 128 && state.torpedoes.length < 40 &&

@@ -66,7 +66,7 @@ export async function run(game) {
   game.expect('the alert outlasts the last enemy', state && await alarmed(), await game.text());
   await game.warpTo(66);
   game.expect('a warp ends the alert', !await alarmed(), 'still shown');
-  await game.skip(8.1);
+  await game.wait(8.1);
   state = await game.press('f');
   game.expect('after a repair they can be raised again', state.shieldsUp && state.shieldStrength === 100, state.shieldStrength);
 

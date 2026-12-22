@@ -4,6 +4,7 @@
  *
  * Manages the AudioContext lifecycle and provides a buffer cache
  * for loaded audio files. All audio goes through a master gain node.
+ * A pause stops the context itself, so every sound goes on later where it was.
  */
 
 export class AudioManager {
@@ -11,6 +12,7 @@ export class AudioManager {
   private masterGain: GainNode | null = null;
   private bufferCache = new Map<string, AudioBuffer>();
   private _muted = false;
+  private _paused = false;
 
   getContext(): AudioContext {
     if (!this.ctx) {
@@ -19,7 +21,7 @@ export class AudioManager {
       this.masterGain.connect(this.ctx.destination);
     }
     // Resume if suspended (browser autoplay policy)
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' && !this._paused) {
       this.ctx.resume();
     }
     return this.ctx;
@@ -39,6 +41,17 @@ export class AudioManager {
     if (this.masterGain) {
       this.masterGain.gain.value = value ? 0 : 1;
     }
+  }
+
+  get paused(): boolean {
+    return this._paused;
+  }
+
+  set paused(value: boolean) {
+    if (value === this._paused) return;
+    this._paused = value;
+    // Refused only if the context was closed meanwhile, and then there is nothing to hear
+    (value ? this.ctx?.suspend() : this.ctx?.resume())?.catch(() => {});
   }
 
   /**

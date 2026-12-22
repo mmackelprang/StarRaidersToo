@@ -20,21 +20,6 @@ export const KNOWN_FAILURES = {
   torpedoes: {
     'it leaves a glowing trail': 'Task 8: trails exist, but nothing uses them',
   },
-  'refresh-rate': {
-    'a torpedo flies as far in half a second at 120 Hz as at 60': 'Task 6: the game counts frames',
-  },
-  'warp-again': {
-    'no enemies in the warp tunnel': 'Task 6: the timer of the first arrival still runs',
-  },
-  'starbase-left': {
-    'leaving early means no repair': 'Task 6: the repair timer still runs',
-  },
-  'starbase-lost': {
-    'a destroyed starbase repairs nothing': 'Task 6: the repair timer still runs, in iOS too although it says "aborted"',
-  },
-  pause: {
-    'P stops the game': 'Task 6: there is no pause key',
-  },
   starbase: {
     '"Standby for repairs" is shown': 'Task 7: no messages at the starbase',
     'the repair beam is seen': 'Task 7: no repair beam',

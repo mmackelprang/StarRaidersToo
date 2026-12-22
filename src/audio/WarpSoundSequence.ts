@@ -2,10 +2,11 @@
  * Warp sound sequence — warpStart followed by warpEnd.
  * Ported from ZylonGameViewController.setupGridWarpEngineSounds() lines 816-827.
  *
- * Volume: 0.9. Plays two clips back-to-back using Web Audio scheduling.
+ * Volume: 0.9. Plays two clips back-to-back, the second by the game clock.
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { GameClock } from '@/core/GameClock';
 
 const WARP_VOLUME = 0.9;
 
@@ -14,7 +15,7 @@ export class WarpSoundSequence {
   private startSource: AudioBufferSourceNode | null = null;
   private endSource: AudioBufferSourceNode | null = null;
 
-  constructor(audioManager: AudioManager) {
+  constructor(audioManager: AudioManager, private readonly clock: GameClock) {
     this.audioManager = audioManager;
   }
 
@@ -24,17 +25,11 @@ export class WarpSoundSequence {
 
     this.startSource = this.audioManager.playSound('warpStart', false, WARP_VOLUME);
 
-    // Schedule warpEnd to play after warpStart completes
+    // Schedule warpEnd to play after warpStart completes. Not if the ship dies or warps again before
     if (this.startSource && this.startSource.buffer) {
-      const ctx = this.audioManager.getContext();
-      const endTime = ctx.currentTime + this.startSource.buffer.duration;
-
-      // Use a timeout to trigger warpEnd since we can't precisely schedule
-      // a new playSound call via Web Audio scheduling
-      const delayMs = this.startSource.buffer.duration * 1000;
-      setTimeout(() => {
+      this.clock.after(this.startSource.buffer.duration, () => {
         this.endSource = this.audioManager.playSound('warpEnd', false, WARP_VOLUME);
-      }, delayMs);
+      }, 'sector');
     } else {
       // No warpStart loaded — play warpEnd directly
       this.endSource = this.audioManager.playSound('warpEnd', false, WARP_VOLUME);

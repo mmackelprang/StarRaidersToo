@@ -10,60 +10,15 @@ import { Logger } from '@babylonjs/core/Misc/logger';
 import { ShipType } from '@/core/types';
 import { Game } from '@/Game';
 import { installUatHook, type SectorSetup, type UatHook } from '@/dev/uatHook';
+import { FakeAudioContext } from './audio';
 import { FakeElement, fakeEvent, stubBrowser } from './dom';
 
 // Without this, Babylon.js prints its version for every game
 Logger.LogLevels = Logger.WarningLogLevel | Logger.ErrorLogLevel;
 
-/** Every file of public/audio lasts this long here */
-export const CLIP_SECONDS = 1;
-
-interface FakeBuffer { name: string; duration: number }
-
-/** Counts what is started. `state` is that of a real AudioContext */
-export class FakeAudioContext {
-  static all: FakeAudioContext[] = [];
-  static started: string[] = [];
-
-  state = 'running';
-  currentTime = 0;
-  sampleRate = 44100;
-  destination = {};
-
-  constructor() {
-    FakeAudioContext.all.push(this);
-  }
-  async suspend() { this.state = 'suspended'; }
-  async resume() { this.state = 'running'; }
-  async close() { this.state = 'closed'; }
-  createGain() {
-    return { gain: { value: 1 }, connect() {}, disconnect() {} };
-  }
-  createBuffer(): FakeBuffer {
-    return { name: 'silence', duration: 0 };
-  }
-  createBufferSource() {
-    return {
-      buffer: null as FakeBuffer | null,
-      connect() {},
-      disconnect() {},
-      start() { FakeAudioContext.started.push(this.buffer!.name); },
-      stop() {},
-    };
-  }
-  createOscillator() {
-    return {
-      frequency: { value: 0 },
-      connect() {},
-      disconnect() {},
-      start() { FakeAudioContext.started.push('tone'); },
-      stop() {},
-    };
-  }
-  async decodeAudioData(name: unknown): Promise<FakeBuffer> {
-    return { name: String(name), duration: CLIP_SECONDS };
-  }
-}
+// The object viewer asks for its light with it, and gets no answer here. Not a stub that ends with the test,
+// because Babylon.js may ask a moment later
+Object.assign(globalThis, { XMLHttpRequest: class extends EventTarget { open() {} send() {} abort() {} } });
 
 export interface RunningGame {
   game: Game;
@@ -97,8 +52,6 @@ export function stubPage(): EventTarget {
   vi.stubGlobal('AudioContext', FakeAudioContext);
   vi.stubGlobal('navigator', { getGamepads: () => [] });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} });
-  // The object viewer asks for its light with it. There is no answer here
-  vi.stubGlobal('XMLHttpRequest', class extends EventTarget { open() {} send() {} abort() {} });
   vi.stubGlobal('fetch', async (url: string) => ({
     arrayBuffer: async () => url.split('/').pop()!.replace('.mp3', ''),
   }));

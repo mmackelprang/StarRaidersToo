@@ -42,6 +42,12 @@ import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
 import { radiansToDegrees, randIntRange } from '@/utils/MathUtils';
 import { ObjectViewer } from '@/ui/ObjectViewer';
+import { PauseOverlay } from '@/ui/PauseOverlay';
+import { GameClock } from '@/core/GameClock';
+
+/** iOS: gridWarp(). The sector fills some time after the arrival */
+const WARP_SECONDS = 6;
+const SECONDS_UNTIL_POPULATED = 1;
 
 export class Game {
   private ctx: SceneContext;
@@ -74,13 +80,16 @@ export class Game {
   private postProcessing!: PostProcessing;
   private troopMovement!: TroopMovementManager;
   private objectViewer!: ObjectViewer;
+  private pauseOverlay!: PauseOverlay;
   private perfMonitor: PerformanceMonitor;
+  private clock = new GameClock();
 
   /** Every listener of this object on the window ends with it */
   private listeners = new AbortController();
 
   private gameOver = false;
-  private paused = false;
+  /** By P or a hidden tab. The object viewer stops the game on its own, see `paused` */
+  private pausedByPlayer = false;
   private lastFrameTime = 0;
   private onGameEnd: ((cause: string, occupiedRatio: number, diffScalar: number) => void) | null = null;
 
@@ -105,6 +114,11 @@ export class Game {
     this.setupUI();
     this.setupPostProcessing();
     this.startGameLoop();
+    this.pauseIfHidden(); // Hidden while the sounds were loading
+  }
+
+  private get paused(): boolean {
+    return this.pausedByPlayer || this.objectViewer.isActive;
   }
 
   private get difficulty(): Difficulty {
@@ -117,8 +131,8 @@ export class Game {
     this.engineSound = new EngineSound(this.audioManager);
     this.photonSoundPool = new PhotonSoundPool(this.audioManager);
     this.soundEffects = new SoundEffects(this.audioManager);
-    this.voiceAnnouncer = new VoiceAnnouncer(this.audioManager);
-    this.warpSoundSequence = new WarpSoundSequence(this.audioManager);
+    this.voiceAnnouncer = new VoiceAnnouncer(this.audioManager, this.clock);
+    this.warpSoundSequence = new WarpSoundSequence(this.audioManager, this.clock);
   }
 
   private setupScene(): void {
@@ -164,7 +178,8 @@ export class Game {
       onStationDestroyed: () => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
-        setTimeout(() => this.soundEffects.badIdea(), 1700);
+        this.clock.cancelSector(); // No repair
+        if (!this.gameOver) this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
       onPlayerShieldHit: () => {
         this.hud.shieldFlash();
@@ -179,7 +194,7 @@ export class Game {
       },
     });
 
-    this.entitySpawner = new EntitySpawner(this.combatManager);
+    this.entitySpawner = new EntitySpawner(this.combatManager, this.clock);
 
     // Troop movement manager
     this.troopMovement = new TroopMovementManager(difficultyScalar(this.difficulty));
@@ -212,7 +227,12 @@ export class Game {
       showTarget: () => this.updateGalacticMap(),
       toggleTactical: () => this.toggleTactical(),
       startWarp: () => this.startWarp(),
+      pause: (on) => {
+        this.pausedByPlayer = on;
+        this.applyPause();
+      },
     });
+    document.addEventListener('visibilitychange', () => this.pauseIfHidden(), { signal: this.listeners.signal });
 
     bindKeys(this.commands, {
       toggleHelp: () => this.helpOverlay.toggle(),
@@ -236,8 +256,9 @@ export class Game {
     this.hud = new HudOverlay(parent);
     this.scannerDisplay = new ScannerDisplay(parent);
     this.tacticalDisplay = new TacticalDisplay(parent);
-    this.alertSystem = new AlertSystem(parent);
+    this.alertSystem = new AlertSystem(parent, this.audioManager);
     this.helpOverlay = new HelpOverlay(parent);
+    this.pauseOverlay = new PauseOverlay(parent);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
       onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
@@ -270,9 +291,7 @@ export class Game {
       this.ctx.scene,
       this.sectorObjects.node,
     );
-    this.objectViewer.onExit = () => {
-      this.paused = false;
-    };
+    this.objectViewer.onExit = () => this.applyPause();
   }
 
   private setupPostProcessing(): void {
@@ -293,9 +312,21 @@ export class Game {
 
   /** The viewer closes itself: while it is open, it keeps all keys from the game */
   private openObjectViewer(): void {
-    if (this.gameOver) return;
-    this.paused = true;
+    if (this.gameOver || this.paused) return;
     this.objectViewer.enter();
+    this.applyPause();
+  }
+
+  /** Coming back does not go on by itself: the player presses P when ready */
+  private pauseIfHidden(): void {
+    if (document.hidden) this.commands.pause();
+  }
+
+  /** Bring everything in line with `paused` */
+  private applyPause(): void {
+    this.clock.paused = this.paused;
+    this.audioManager.paused = this.paused;
+    this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
   }
 
   private toggleGalacticMap(): void {
@@ -325,6 +356,7 @@ export class Game {
    * Ported from ZylonGameViewController.gridWarp() lines 482-522.
    */
   private startWarp(): void {
+    this.clock.cancelSector();
     const speedBeforeWarp = this.ship.currentSpeed;
     const targetAtWarp = this.ship.targetSectorNumber;
 
@@ -358,31 +390,30 @@ export class Game {
       // GPU motion blur may fail on some hardware — warp still works without it
     }
 
-    // Start warp visual — resolves after 6 seconds
-    this.warpEffect.start().then(() => {
-      this.postProcessing.disableMotionBlur();
-      if (this.gameOver) return;
+    this.warpEffect.start();
+    this.clock.after(WARP_SECONDS, () => this.arrive(targetAtWarp, speedBeforeWarp), 'sector');
+  }
 
-      // Arrive at destination
-      this.ship.currentSpeed = speedBeforeWarp;
-      this.ship.isCurrentlyInWarp = false;
-      this.ship.currentSectorNumber = targetAtWarp;
+  private arrive(sector: number, speed: number): void {
+    this.warpEffect.stop();
+    this.postProcessing.disableMotionBlur();
+    this.ship.currentSpeed = speed;
+    this.ship.isCurrentlyInWarp = false;
+    this.ship.currentSectorNumber = sector;
 
-      // Pick a new random target
-      this.ship.targetSectorNumber = randIntRange(0, 126);
-      this.updateGalacticMap();
+    // Pick a new random target
+    this.ship.targetSectorNumber = randIntRange(0, 126);
+    this.updateGalacticMap();
 
-      // Announce sector arrival
-      this.voiceAnnouncer.announceSector(targetAtWarp);
+    // Announce sector arrival
+    this.voiceAnnouncer.announceSector(sector);
 
-      // Populate sector after 1 more second (7s total from warp start)
-      setTimeout(() => {
-        this.entitySpawner.populateSector(this.ship, this.galaxyModel, () => {
-          this.alertSystem.deactivateAlert();
-          this.soundEffects.refuelComplete();
-        });
-      }, 1000);
-    });
+    this.clock.after(SECONDS_UNTIL_POPULATED, () => {
+      this.entitySpawner.populateSector(this.ship, this.galaxyModel, () => {
+        this.alertSystem.deactivateAlert();
+        this.soundEffects.refuelComplete();
+      });
+    }, 'sector');
   }
 
   private startGameLoop(): void {
@@ -399,65 +430,75 @@ export class Game {
       // In every frame, or the buttons are dead while the map is open
       const stick = this.gamepadController.poll();
 
-      if (!this.gameOver && !this.paused) {
-        // Troop movements and game-end checks
-        this.troopMovement.update(this.galaxyModel);
-        this.checkForGameEnd();
-
-        // Phase 1: updateAtTime equivalent
-        this.starfieldManager.updateStars(this.ship.currentSpeed);
-
-        // Phase 2: didRenderScene equivalent — apply input and update ship
-        if (!this.ship.isCurrentlyInWarp) {
-          this.turnShip(stick);
-
-          // Phase 4: Combat update
-          this.combatManager.update(
-            this.ship,
-            difficultyScalar(this.difficulty),
-            deltaSeconds,
-          );
-        }
-        this.ship.updateShipSystems(difficultyScalar(this.difficulty));
-
-        // Update engine sound volume based on speed
-        this.engineSound.setSpeed(this.ship.currentSpeed);
-
-        // Update HUD
-        this.hud.update(
-          this.ship.energyStore,
-          this.ship.shieldStrength,
-          this.ship.currentSpeed,
-          this.ship.currentSectorNumber,
-          this.ship.targetSectorNumber,
-          this.ship.isCurrentlyInWarp,
-        );
-        this.hud.setShields(this.ship.shieldsAreUp);
-        this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
-
-        // Update scanner
-        this.scannerDisplay.render(deltaSeconds);
-
-        // Update tactical display
-        if (this.tacticalDisplay.engaged) {
-          const eulerX = this.sectorObjects.node.rotationQuaternion
-            ? radiansToDegrees(this.sectorObjects.node.rotation.x) : 0;
-          const eulerY = this.sectorObjects.node.rotationQuaternion
-            ? radiansToDegrees(this.sectorObjects.node.rotation.y) : 0;
-          this.tacticalDisplay.update(
-            eulerX,
-            eulerY,
-            this.ship.shieldsAreUp,
-            this.ship.shieldStrength,
-            this.ship.energyStore,
-            this.combatManager.enemyCount,
-            this.combatManager.getNearestEnemyDistance(),
-          );
-        }
-      }
+      const before = this.clock.steps;
+      this.clock.advance(deltaSeconds, () => this.step(stick));
+      if (!this.gameOver) this.updateDisplays((this.clock.steps - before) * GameClock.STEP);
 
       scene.render();
     });
+  }
+
+  /** The rules of the game for 1/60 s. How often the screen is drawn does not matter */
+  private step(stick: Thrust): void {
+    // Also after the end, while the screen fades
+    this.warpEffect.update(GameClock.STEP);
+    if (this.gameOver) return;
+
+    // Troop movements and game-end checks
+    this.troopMovement.update(this.galaxyModel);
+    this.checkForGameEnd();
+    if (this.gameOver) return;
+
+    // Phase 1: updateAtTime equivalent
+    this.starfieldManager.updateStars(this.ship.currentSpeed);
+
+    // Phase 2: didRenderScene equivalent — apply input and update ship
+    if (!this.ship.isCurrentlyInWarp) {
+      this.turnShip(stick);
+
+      // Phase 4: Combat update
+      this.combatManager.update(this.ship, difficultyScalar(this.difficulty), GameClock.STEP);
+    }
+    this.ship.updateShipSystems(difficultyScalar(this.difficulty));
+    this.alertSystem.update();
+  }
+
+  /** Once per frame: show what the last step left */
+  private updateDisplays(playedSeconds: number): void {
+    // Update engine sound volume based on speed
+    this.engineSound.setSpeed(this.ship.currentSpeed);
+
+    // Update HUD
+    this.hud.update(
+      this.ship.energyStore,
+      this.ship.shieldStrength,
+      this.ship.currentSpeed,
+      this.ship.currentSectorNumber,
+      this.ship.targetSectorNumber,
+      this.ship.isCurrentlyInWarp,
+    );
+    this.hud.setShields(this.ship.shieldsAreUp);
+    this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
+
+    // Update scanner
+    this.scannerDisplay.render(playedSeconds);
+
+    // Update tactical display
+    if (this.tacticalDisplay.engaged) {
+      const eulerX = this.sectorObjects.node.rotationQuaternion
+        ? radiansToDegrees(this.sectorObjects.node.rotation.x) : 0;
+      const eulerY = this.sectorObjects.node.rotationQuaternion
+        ? radiansToDegrees(this.sectorObjects.node.rotation.y) : 0;
+      this.tacticalDisplay.update(
+        eulerX,
+        eulerY,
+        this.ship.shieldsAreUp,
+        this.ship.shieldStrength,
+        this.ship.energyStore,
+        this.combatManager.enemyCount,
+        this.combatManager.getNearestEnemyDistance(),
+      );
+    }
   }
 
   /**
@@ -489,6 +530,7 @@ export class Game {
   private endGame(cause: string): void {
     if (this.gameOver) return;
     this.gameOver = true;
+    this.clock.cancelSector();
     this.alertSystem.deactivateAlert();
     this.soundEffects.deathExplosion();
     this.engineSound.stop();
@@ -524,6 +566,7 @@ export class Game {
     this.tacticalDisplay.dispose();
     this.alertSystem.dispose();
     this.helpOverlay.dispose();
+    this.pauseOverlay.dispose();
     this.galacticMapOverlay.dispose();
     this.galacticMap3D.dispose();
     this.postProcessing.dispose();

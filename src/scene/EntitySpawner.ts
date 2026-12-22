@@ -11,12 +11,12 @@ import { SectorGrid } from '@/galaxy/SectorGrid';
 import { CombatManager } from '@/combat/CombatManager';
 import { ZylonShip } from '@/entities/ZylonShip';
 import { SectorGridType } from '@/core/types';
-import { delayWithSeconds } from '@/utils/MathUtils';
+import { GameClock } from '@/core/GameClock';
 
 export class EntitySpawner {
   private combatManager: CombatManager;
 
-  constructor(combatManager: CombatManager) {
+  constructor(combatManager: CombatManager, private readonly clock: GameClock) {
     this.combatManager = combatManager;
   }
 
@@ -57,13 +57,12 @@ export class EntitySpawner {
     ship.currentSpeed = 0;
     this.combatManager.spawnStation();
 
-    // Repair sequence: 2s message, 3.25s beam start, 8s repair complete
-    if (onRepairComplete) {
-      delayWithSeconds(8, () => {
-        ship.repair();
-        onRepairComplete();
-      });
-    }
+    // Repair sequence: 2s message, 3.25s beam start, 8s repair complete.
+    // Whoever leaves or shoots the starbase calls cancelSector(), so nothing is repaired from a distance
+    this.clock.after(8, () => {
+      ship.repair();
+      onRepairComplete?.();
+    }, 'sector');
   }
 
   private spawnEnemySector(ship: ZylonShip, sector: SectorGrid): void {

@@ -6,12 +6,12 @@ export const name = 'warp-again';
 export async function run(game) {
   await game.start({ galaxy: { ...QUIET_GALAXY, 65: [SCOUT] } });
   await game.engageWarp(65);
-  await game.skip(6.1);
+  await game.wait(6.1);
   let state = await game.engageWarp(67);
   if (!state.warping || state.sector !== 65) throw new Error('The second warp did not start in time');
-  state = await game.skip(1.5);
+  state = await game.wait(1.5);
   game.expect('no enemies in the warp tunnel', state.warping && state.enemies.length === 0, state.enemies);
-  await game.skip(6);
-  state = await game.skip(1.1);
+  await game.wait(6);
+  state = await game.wait(1.1);
   game.expect('the empty sector is empty', state.sector === 67 && state.enemies.length === 0, state.enemies);
 }

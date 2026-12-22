@@ -3,27 +3,28 @@
  * Ported from HUD.swift alert logic.
  *
  * Alert alarm: 486Hz and 334Hz alternating every 1 second, 7 repeats total.
- * Alert text blinks at 1-second intervals.
+ * Alert text blinks at 1-second intervals. The seconds are those of the game, so a pause stops both.
  */
 
+import { AudioManager } from '@/audio/AudioManager';
 import { ToneGenerator } from '@/audio/ToneGenerator';
+import { GameClock } from '@/core/GameClock';
 
 const HIGH_TONE = 486;
 const LOW_TONE = 334;
-const ALARM_INTERVAL_MS = 1000;
+const STEPS_PER_CHANGE = Math.round(1 / GameClock.STEP);
 const MAX_ALARM_REPEATS = 7;
 
 export class AlertSystem {
   private container: HTMLDivElement;
   private alertText: HTMLSpanElement;
   private toneGenerator: ToneGenerator;
-  private alarmTimer: number | null = null;
-  private blinkTimer: number | null = null;
-  private alarmRepeats = 0;
-  private blinkVisible = true;
+  private active = false;
+  /** Steps since the alert began */
+  private steps = 0;
 
-  constructor(parentElement: HTMLElement) {
-    this.toneGenerator = new ToneGenerator();
+  constructor(parentElement: HTMLElement, audioManager: AudioManager) {
+    this.toneGenerator = new ToneGenerator(audioManager);
 
     this.container = document.createElement('div');
     Object.assign(this.container.style, {
@@ -53,61 +54,37 @@ export class AlertSystem {
    * Ported from HUD.swift activateAlert() / soundSectorAlarm().
    */
   activateAlert(message: string): void {
+    this.active = true;
+    this.steps = 0;
     this.alertText.textContent = message;
-    this.alarmRepeats = 0;
-
-    // Start blinking text
-    if (this.blinkTimer === null) {
-      this.blinkVisible = true;
-      this.blinkTimer = window.setInterval(() => {
-        this.blinkVisible = !this.blinkVisible;
-        this.alertText.style.visibility = this.blinkVisible ? 'visible' : 'hidden';
-      }, ALARM_INTERVAL_MS);
-    }
-
-    // Start alarm tone
+    this.alertText.style.visibility = 'visible';
     this.toneGenerator.frequency = HIGH_TONE;
     this.toneGenerator.play();
+  }
 
-    if (this.alarmTimer === null) {
-      this.alarmTimer = window.setInterval(() => {
-        this.alarmRepeats += 1;
-        if (this.alarmRepeats < MAX_ALARM_REPEATS) {
-          // Alternate between high and low tone
-          if (this.toneGenerator.frequency === HIGH_TONE) {
-            this.toneGenerator.frequency = LOW_TONE;
-          } else {
-            this.toneGenerator.frequency = HIGH_TONE;
-          }
-        } else {
-          this.toneGenerator.stop();
-          if (this.alarmTimer !== null) {
-            clearInterval(this.alarmTimer);
-            this.alarmTimer = null;
-          }
-        }
-      }, ALARM_INTERVAL_MS);
-    }
+  /** Call it in every step of the game */
+  update(): void {
+    if (!this.active) return;
+    this.steps += 1;
+    if (this.steps % STEPS_PER_CHANGE !== 0) return;
+
+    const changes = this.steps / STEPS_PER_CHANGE;
+    const even = changes % 2 === 0;
+    this.alertText.style.visibility = even ? 'visible' : 'hidden';
+    if (changes < MAX_ALARM_REPEATS) this.toneGenerator.frequency = even ? HIGH_TONE : LOW_TONE;
+    else this.toneGenerator.stop();
   }
 
   deactivateAlert(): void {
+    this.active = false;
     this.alertText.textContent = '';
-    this.toneGenerator.stop();
-
-    if (this.blinkTimer !== null) {
-      clearInterval(this.blinkTimer);
-      this.blinkTimer = null;
-    }
-    if (this.alarmTimer !== null) {
-      clearInterval(this.alarmTimer);
-      this.alarmTimer = null;
-    }
     this.alertText.style.visibility = 'visible';
+    this.toneGenerator.stop();
   }
 
   /** Update status text without alert (non-blinking) */
   setStatusText(text: string): void {
-    if (this.blinkTimer !== null) return; // Don't overwrite active alert
+    if (this.active) return; // Don't overwrite active alert
     this.alertText.textContent = text;
     this.alertText.style.visibility = 'visible';
   }

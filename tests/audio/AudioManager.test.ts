@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { AudioManager } from '@/audio/AudioManager';
+import { FakeAudioContext } from '../helpers/audio';
 
 /**
  * Tests for AudioManager logic.
@@ -85,5 +87,29 @@ describe('AudioManager playSound contracts', () => {
     }
     const result = playSound('test');
     expect(result.volume).toBe(1.0);
+  });
+});
+
+describe('AudioManager pause', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('stands still, whatever wants to play, until it goes on', () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const audio = new AudioManager();
+    const context = audio.getContext();
+    audio.paused = true;
+    expect(context.state).toBe('suspended');
+    audio.getMasterGain();
+    audio.playOneShot('beep');
+    expect(context.state).toBe('suspended');
+    audio.paused = false;
+    expect(context.state).toBe('running');
+  });
+
+  it('wakes a sound that the browser holds until the first click', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext);
+    const audio = new AudioManager();
+    await audio.getContext().suspend();
+    expect(audio.getContext().state).toBe('running');
   });
 });

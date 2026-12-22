@@ -25,7 +25,7 @@ export class HelpOverlay {
       whiteSpace: 'pre',
       lineHeight: '1.6',
       pointerEvents: 'none',
-      zIndex: '45',
+      zIndex: '52', // Above the map, because H works there too
     });
 
     this.container.textContent =
@@ -42,6 +42,7 @@ export class HelpOverlay {
       '  V            Toggle Fore/Aft View\n' +
       '  G            Galactic Map\n' +
       '  T            Tactical Display\n' +
+      '  P            Pause Game\n' +
       '  H            This Help Screen\n' +
       '  F10          Object Viewer\n' +
       '\n' +

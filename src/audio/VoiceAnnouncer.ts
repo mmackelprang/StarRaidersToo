@@ -7,6 +7,7 @@
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { GameClock } from '@/core/GameClock';
 
 const QUADRANT_NAMES = ['alpha', 'beta', 'gamma', 'delta'] as const;
 const NUMBER_NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'] as const;
@@ -15,11 +16,12 @@ export class VoiceAnnouncer {
   private audioManager: AudioManager;
   private playing = false;
   private sources: AudioBufferSourceNode[] = [];
-  private endTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Counts messages, so that the timer of one that was cut short does not end the next */
+  private message = 0;
   /** Shield strength to say when the current message ends */
   private waitingStrength: number | null = null;
 
-  constructor(audioManager: AudioManager) {
+  constructor(audioManager: AudioManager, private readonly clock: GameClock) {
     this.audioManager = audioManager;
   }
 
@@ -88,20 +90,22 @@ export class VoiceAnnouncer {
       startTime += buffer.duration;
     }
 
-    // Mark as done after estimated total duration
-    const totalDuration = (startTime - ctx.currentTime) * 1000;
-    this.endTimer = setTimeout(() => {
+    // Mark as done after estimated total duration. In game time, because a pause stops the sound too
+    const totalDuration = startTime - ctx.currentTime;
+    const message = ++this.message;
+    this.clock.after(Math.max(totalDuration, 0.5), () => {
+      if (message !== this.message) return;
       this.playing = false;
       this.sources = [];
       const strength = this.waitingStrength;
       this.waitingStrength = null;
       if (strength !== null) this.announceShields(strength);
-    }, Math.max(totalDuration, 500));
+    });
   }
 
   /** Fall silent, also with the clips that are still to come */
   private stop(): void {
-    clearTimeout(this.endTimer);
+    this.message += 1;
     for (const source of this.sources) source.stop();
     this.sources = [];
     this.waitingStrength = null;

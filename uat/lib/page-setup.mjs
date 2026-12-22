@@ -20,8 +20,14 @@ export function installEar() {
   const nameOfBytes = new WeakMap();
   const nameOfBuffer = new WeakMap();
   const gainAfter = new WeakMap();
-  const ear = { started: [], tones: 0, undecodable: [], gains: {} };
+  const ear = { started: [], tones: 0, undecodable: [], gains: {}, contexts: [] };
   window.__ear = ear;
+  window.AudioContext = class extends AudioContext {
+    constructor(...args) {
+      super(...args);
+      ear.contexts.push(this);
+    }
+  };
 
   const readBytes = Response.prototype.arrayBuffer;
   Response.prototype.arrayBuffer = async function () {

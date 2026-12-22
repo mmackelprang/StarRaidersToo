@@ -33,6 +33,7 @@ npm run uat       # Play the game in a real browser and check it (needs: npx pla
 | **V** | Toggle fore/aft view |
 | **G** | Toggle galactic map |
 | **T** | Toggle tactical display |
+| **P** | Pause. Hiding the tab pauses too |
 
 ### Gamepad (Standard mapping)
 

@@ -5,10 +5,7 @@
  * Creates a tube/cylinder with a grid texture that rushes toward the camera
  * to simulate a warp tunnel. Motion blur is applied via Babylon.js post-processing.
  *
- * Timeline:
- *   0s  — Start tunnel animation, set max speed
- *   6s  — Arrive at destination, stop animation
- *   7s  — Populate new sector
+ * Game decides when a warp starts and ends, and feeds the time with update().
  */
 
 import { Scene } from '@babylonjs/core/scene';
@@ -18,17 +15,19 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Animation } from '@babylonjs/core/Animations/animation';
+
+/** The tunnel flies past the camera from one end to the other, again and again */
+const START_Z = -300;
+const END_Z = 300;
+const SECONDS_TO_PASS = 3;
 
 export class WarpEffect {
   private tunnel: Mesh;
   private material: StandardMaterial;
-  private scene: Scene;
   private isActive = false;
+  private seconds = 0;
 
   constructor(scene: Scene) {
-    this.scene = scene;
-
     // Create a tube pointing along -Z (toward the forward camera direction)
     this.tunnel = MeshBuilder.CreateCylinder(
       'warpTunnel',
@@ -57,66 +56,29 @@ export class WarpEffect {
     }
 
     this.tunnel.material = this.material;
-    this.tunnel.position = new Vector3(0, 0, -300);
+    this.tunnel.position = new Vector3(0, 0, START_Z);
     this.tunnel.rotation.x = Math.PI / 2; // Align tube along Z-axis
     this.tunnel.isVisible = false;
   }
 
-  /**
-   * Start warp tunnel animation.
-   * Returns a Promise that resolves after 6 seconds (arrival time).
-   */
-  start(): Promise<void> {
-    if (this.isActive) return Promise.resolve();
+  start(): void {
     this.isActive = true;
+    this.seconds = 0;
+    this.tunnel.position.z = START_Z;
     this.tunnel.isVisible = true;
-    this.tunnel.position.z = -300;
+  }
 
-    // Animate the tunnel rushing past the camera
-    const moveAnim = new Animation(
-      'warpMove',
-      'position.z',
-      30, // fps
-      Animation.ANIMATIONTYPE_FLOAT,
-      Animation.ANIMATIONLOOPMODE_CYCLE,
-    );
-    moveAnim.setKeys([
-      { frame: 0, value: -300 },
-      { frame: 90, value: 300 },  // 3 seconds to pass
-      { frame: 91, value: -300 }, // reset
-      { frame: 180, value: 300 }, // second pass
-    ]);
-    this.tunnel.animations = [moveAnim];
-    this.scene.beginAnimation(this.tunnel, 0, 180, false);
-
-    // Rotate the tunnel for added effect
-    const rotAnim = new Animation(
-      'warpRot',
-      'rotation.z',
-      30,
-      Animation.ANIMATIONTYPE_FLOAT,
-      Animation.ANIMATIONLOOPMODE_CONSTANT,
-    );
-    rotAnim.setKeys([
-      { frame: 0, value: 0 },
-      { frame: 180, value: Math.PI * 2 },
-    ]);
-    this.tunnel.animations.push(rotAnim);
-
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        this.stop();
-        resolve();
-      }, 6000);
-    });
+  /** Per-step update. Does nothing unless a warp was started */
+  update(deltaSeconds: number): void {
+    if (!this.isActive) return;
+    this.seconds += deltaSeconds;
+    const passed = (this.seconds % SECONDS_TO_PASS) / SECONDS_TO_PASS;
+    this.tunnel.position.z = START_Z + (END_Z - START_Z) * passed;
   }
 
   stop(): void {
     this.isActive = false;
     this.tunnel.isVisible = false;
-    this.scene.stopAnimation(this.tunnel);
-    this.tunnel.position.z = -300;
-    this.tunnel.rotation.z = 0;
   }
 
   get active(): boolean {

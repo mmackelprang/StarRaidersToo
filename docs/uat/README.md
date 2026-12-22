@@ -117,6 +117,12 @@ it for good, and the voice calls it a bad idea.
 **Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
 on the screen, yellow if not (`Scanner.swift`).
 
+**Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again. Only P and H work meanwhile.
+Hiding the tab pauses as well, and coming back does not go on by itself. The game never pauses after its end. (`pauseGame()`)
+
+**Speed.** All times and frame counts above are game time: 60 steps a second on every display. Below 12 frames a second the game slows
+down instead of jumping ahead.
+
 **The end.** No enemies left is a victory; no starbases, no energy or a hit without shields is a defeat. The
 result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
 
@@ -166,7 +172,8 @@ A file in `uat/journeys/` exports `name` and `run(game)`, and `context` for a sp
 what `game` offers.
 
 - Act with `press`, `hold` and `click`. Use `setShip`, `setGalaxy` and `holdEnemy` only to arrange the situation.
-- The clock stands still between calls. `step(frames)`, `wait(seconds)` and `until(condition, frames)` move it.
+- The clock stands still between calls. `step(steps)`, `wait(seconds)` and `until(condition, steps)` move it. A step is 1/60 s of the
+  game, and exactly so many are played. Nothing jumps ahead: the game would drop the time.
 - Give every check its own label that states the correct behaviour, and pass what was seen as the last argument.
 - If a check cannot run, call `cannotCheck` with the reason or with the label of the check that blocks it.
 - `sounds()` returns the sound files started since the last call.

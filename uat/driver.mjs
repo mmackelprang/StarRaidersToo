@@ -12,6 +12,8 @@ import { countListeners, installEar, seedRandom } from './lib/page-setup.mjs';
 
 /** Time between two animation frames of the stepped clock */
 export const FRAME_MS = 16;
+/** The game counts in steps of this length, a little longer than a frame */
+const STEP_MS = 1000 / 60;
 const SETTINGS_KEY = 'starRaidersToo_settings';
 
 export const SCOUT = 0;
@@ -73,13 +75,11 @@ export class Game {
 
   /**
    * Warp to a sector as a player does: open the map, choose the target, press Enter, arrive.
-   * The tunnel is skipped, because drawing it takes long. The journey 'warp' looks at it.
+   * The journey 'warp' looks at the tunnel.
    */
   async warpTo(sector) {
     await this.engageWarp(sector);
-    await this.skip(6.1);
-    await this.skip(1.1);
-    const state = await this.state();
+    const state = await this.wait(7.2);
     if (state.sector !== sector) throw new Error(`The warp to ${sector} ended in ${state.sector}`);
     return state;
   }
@@ -88,13 +88,6 @@ export class Game {
     await this.press('g');
     await this.chooseSector(sector);
     return this.press('Enter');
-  }
-
-  /** Jump ahead in time: timers that are due fire once, and only one frame is drawn */
-  async skip(seconds) {
-    await this.page.clock.fastForward(Math.round(seconds * 1000));
-    this.played += seconds * 1000;
-    return this.step(1);
   }
 
   /** Click a sector on the open galactic map */
@@ -113,10 +106,20 @@ export class Game {
     return this.step(1);
   }
 
-  async hold(key, frames) {
+  async hold(key, steps) {
     await this.page.keyboard.down(key);
-    await this.step(frames);
+    await this.step(steps);
     await this.page.keyboard.up(key);
+    return this.state();
+  }
+
+  /** Change the size of the window. The browser tells the page a moment later, on its own clock */
+  async resize(size) {
+    await this.page.evaluate(() => {
+      window.__resized = new Promise(told => { window.addEventListener('resize', told, { once: true }); });
+    });
+    await this.page.setViewportSize(size);
+    await this.page.evaluate(async () => { await window.__resized; });
     return this.state();
   }
 
@@ -126,8 +129,35 @@ export class Game {
     return this.state();
   }
 
-  async step(frames = 1) {
-    return this.wait((frames * FRAME_MS) / 1000);
+  /**
+   * Let the game play so many steps of 1/60 s, however many frames that takes. Only the last frames are drawn.
+   * While it plays none, because it is paused or there is no game, it is the time of these steps that passes.
+   */
+  async step(steps = 1) {
+    let left = steps;
+    let last = await this.#stepsPlayed();
+    let hidden = false;
+    while (left > 0) {
+      if (left > 2 && !hidden) {
+        await this.page.evaluate(() => window.__uat.draw(false));
+        hidden = true;
+      } else if (left <= 2 && hidden) {
+        await this.page.evaluate(() => window.__uat.draw(true));
+        hidden = false;
+      }
+      // Never more frames than steps are left. In pieces, as in wait()
+      const frames = Math.min(60, left > 2 ? Math.floor(((left - 2) * STEP_MS) / FRAME_MS) : 1);
+      await this.#play(frames * FRAME_MS);
+      const now = await this.#stepsPlayed();
+      if (now === null || last === null) left -= frames;
+      else left -= now < last ? now : now - last; // Fewer than before: this is another game
+      last = now;
+    }
+    return this.state();
+  }
+
+  async #stepsPlayed() {
+    return this.page.evaluate(() => window.__uat.steps());
   }
 
   /** Let the game go on for some seconds of its own time. Every frame is played, only the last one is drawn */
@@ -146,10 +176,10 @@ export class Game {
     this.played += ms;
   }
 
-  /** Step until the condition holds. Returns that state, or null after maxFrames */
-  async until(condition, maxFrames, every = 1) {
+  /** Step until the condition holds. Returns that state, or null after maxSteps */
+  async until(condition, maxSteps, every = 1) {
     let state = await this.state();
-    for (let f = 0; f < maxFrames && !condition(state); f += every) state = await this.step(every);
+    for (let f = 0; f < maxSteps && !condition(state); f += every) state = await this.step(every);
     return condition(state) ? state : null;
   }
 
@@ -213,6 +243,12 @@ export class Game {
       const gain = window.__ear.gains[name];
       return gain ? Number(gain.gain.value.toFixed(3)) : null;
     }, sound);
+  }
+
+  /** Wait until all sound of the page is 'running' or 'suspended'. The browser needs a moment. Returns whether it is */
+  async soundIs(state) {
+    return this.page.waitForFunction(s => window.__ear.contexts.length > 0 && window.__ear.contexts.every(c => c.state === s),
+      state, { timeout: 5000 }).then(() => true, () => false);
   }
 
   /** Files that the browser could not decode */
