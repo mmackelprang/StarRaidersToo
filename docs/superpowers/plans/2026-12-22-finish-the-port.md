@@ -320,7 +320,7 @@ The files are right since `tools/port_audio.py`; this task plays them as iOS doe
 - [ ] **Step 2:** Have a tester agent play missions 1 to 9 of `docs/uat/README.md` section 5 against `npx vite preview` for what needs no `__uat`, else the dev server. Each confirmed bug becomes a failing check, then a fix.
 - [ ] **Step 3 (owner):** Try it on a real phone and with a real gamepad. The suite only simulates both.
 - [ ] **Step 4:** Update the README's controls and difficulty order, and move D8 and D9 to `archive/FUTURE_WORK.md` with their open questions.
-- [ ] **Step 5:** `gate full`. Pushing and the pull request wait for the owner's approval, because the repository is public.
+- [ ] **Step 5:** `gate full`, push, pull request, `gate publish`, and merge when everything is green (approved by the owner on 2026-12-22).
 
 ## Order
 
