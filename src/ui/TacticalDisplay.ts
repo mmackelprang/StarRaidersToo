@@ -3,8 +3,24 @@
  * Ported from ZylonGameViewController.updateTactical() lines 1292-1329.
  *
  * Displays: Theta (pitch), Phi (yaw), Shields, Energy, Enemy count, Target distance.
- * Toggle with 'T' key (matches iOS toggleTacticalDisplay).
  */
+
+export interface TacticalValues {
+  /** From SectorObjectsNode.headingDegrees() */
+  heading: { theta: number; phi: number };
+  shieldsUp: boolean;
+  shieldStrength: number;
+  energy: number;
+  enemyCount: number;
+  /** Distance of the nearest enemy, or null without one */
+  targetDistance: number | null;
+}
+
+/** With at most two decimals and at least one, as Swift prints it. 359.999 is 0.0 */
+function degrees(angle: number): string {
+  const rounded = (Math.round(angle * 100) / 100) % 360;
+  return Number.isInteger(rounded) ? rounded.toFixed(1) : String(rounded);
+}
 
 export class TacticalDisplay {
   private container: HTMLDivElement;
@@ -14,7 +30,6 @@ export class TacticalDisplay {
   private energyLabel: HTMLSpanElement;
   private enemiesLabel: HTMLSpanElement;
   private distanceLabel: HTMLSpanElement;
-  private _engaged = false;
 
   constructor(parentElement: HTMLElement) {
     this.container = document.createElement('div');
@@ -36,58 +51,29 @@ export class TacticalDisplay {
       zIndex: '25',
     });
 
-    this.thetaLabel = this.addLine('\u0398: 0.00');      // Theta
-    this.phiLabel = this.addLine('\u0278: 0.00');         // Phi
-    this.shieldsLabel = this.addLine('Shields: DOWN');
-    this.energyLabel = this.addLine('Energy: 10000');
-    this.enemiesLabel = this.addLine('Enemies: 0');
-    this.distanceLabel = this.addLine('NO ENEMY TARGETS');
+    this.thetaLabel = this.addLine();
+    this.phiLabel = this.addLine();
+    this.shieldsLabel = this.addLine();
+    this.energyLabel = this.addLine();
+    this.enemiesLabel = this.addLine();
+    this.distanceLabel = this.addLine();
 
     parentElement.appendChild(this.container);
   }
 
-  private addLine(text: string): HTMLSpanElement {
+  private addLine(): HTMLSpanElement {
     const span = document.createElement('span');
-    span.textContent = text;
     this.container.appendChild(span);
     return span;
   }
 
-  get engaged(): boolean {
-    return this._engaged;
+  setVisible(visible: boolean): void {
+    this.container.style.display = visible ? 'flex' : 'none';
   }
 
-  toggle(): void {
-    this._engaged = !this._engaged;
-    this.container.style.display = this._engaged ? 'flex' : 'none';
-  }
-
-  show(): void {
-    this._engaged = true;
-    this.container.style.display = 'flex';
-  }
-
-  hide(): void {
-    this._engaged = false;
-    this.container.style.display = 'none';
-  }
-
-  update(
-    thetaDeg: number,
-    phiDeg: number,
-    shieldsUp: boolean,
-    shieldStrength: number,
-    energy: number,
-    enemyCount: number,
-    targetDistance: number | null,
-  ): void {
-    if (!this._engaged) return;
-
-    const roundedTheta = Math.round(thetaDeg * 100) / 100;
-    const roundedPhi = Math.round(phiDeg * 100) / 100;
-
-    this.thetaLabel.textContent = `\u0398: ${roundedTheta}`;
-    this.phiLabel.textContent = `\u0278: ${roundedPhi}`;
+  update({ heading, shieldsUp, shieldStrength, energy, enemyCount, targetDistance }: TacticalValues): void {
+    this.thetaLabel.textContent = `\u0398: ${degrees(heading.theta)}`;
+    this.phiLabel.textContent = `\u0278: ${degrees(heading.phi)}`;
     this.shieldsLabel.textContent = shieldsUp
       ? `Shields: ${shieldStrength}%`
       : 'Shields: DOWN';

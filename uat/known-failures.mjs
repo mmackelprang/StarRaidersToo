@@ -14,11 +14,6 @@ export const KNOWN_FAILURES = {
     'and draws each of them': 'Task 11: without internet the ships and the station stay invisible',
     'the game loads nothing from other servers': 'Task 11: the viewer loads its light from babylonjs.com',
   },
-  tactical: {
-    'the scanner shows the enemy': 'Task 9: updateTargets() is never called',
-    'phi follows a turn': 'Task 9: reads a rotation that is not in use',
-    'theta follows a pitch': 'Task 9: reads a rotation that is not in use',
-  },
   menu: {
     'the difficulty button goes from easy to hard: Pilot, Commander, Warrior, Zylon Lord, Cadet': 'Task 10: Warrior and Commander are swapped',
     'menu buttons beep': 'Task 10: only the game itself has sound',

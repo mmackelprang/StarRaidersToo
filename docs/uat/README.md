@@ -117,7 +117,8 @@ Turning away changes nothing. Warping away ends it without a repair. So does sho
 `alert`. That also loses the station for good, and the voice calls it a bad idea.
 
 **Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
-on the screen, yellow if not (`Scanner.swift`).
+on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too. A starbase has no dot. Both are hidden during a warp
+and behind the map, and come back afterwards.
 
 **Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again. Only P and H work meanwhile.
 Hiding the tab pauses as well, and coming back does not go on by itself. The game never pauses after its end. (`pauseGame()`)

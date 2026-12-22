@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
+import type { ScannerTarget } from '@/ui/ScannerDisplay';
 import { FakeAudioContext } from './helpers/audio';
 import { fakeEvent } from './helpers/dom';
 import { startGame, stubPage, type RunningGame } from './helpers/game';
@@ -461,6 +462,102 @@ describe('Pause', () => {
     expect(third.state().energy).toBeLessThan(energy);
     third.press('KeyP');
     expect(third.state().paused).toBe(true); // Not switched twice by keys of the older games
+  });
+});
+
+describe('The tactical display and the scanner', () => {
+  const targets = ({ game }: RunningGame) =>
+    (game as unknown as { scannerDisplay: { targets: ScannerTarget[] } }).scannerDisplay.targets;
+  const isShown = (running: RunningGame) => {
+    const { isVisible } = (running.game as unknown as { scannerDisplay: { isVisible: boolean } }).scannerDisplay;
+    expect(running.shows('Enemies In Sector')).toBe(isVisible); // Always together
+    return isVisible;
+  };
+
+  /** Two enemies in sight of the player, one ahead on the left and one behind on the right */
+  async function scan(): Promise<RunningGame> {
+    const running = await start({ 66: [0, 0] });
+    warpTo(running, 66);
+    await running.play(7.1);
+    running.press('Digit0');
+    running.press('KeyT');
+    running.uat.holdEnemy(0, [-20, 0, -45]);
+    running.uat.holdEnemy(1, [30, 0, 40]);
+    await running.play(0.1);
+    return running;
+  }
+
+  it('T shows both, with a dot for each enemy and the distance of the nearest', async () => {
+    const running = await scan();
+    expect(isShown(running)).toBe(true);
+    expect(targets(running).map((t) => t.isVisible)).toEqual([true, false]);
+    for (const text of ['Enemies In Sector: 2', 'DISTANCE TO TARGET - 49', 'Shields: DOWN', '\u0398: 0.0', '\u0278: 0.0']) {
+      expect(running.shows(text)).toBe(true);
+    }
+    running.press('KeyV');
+    await running.play(0.1);
+    expect(targets(running).map((t) => t.isVisible)).toEqual([false, true]);
+    running.press('KeyT');
+    await running.play(0.1);
+    expect(isShown(running)).toBe(false);
+  });
+
+  it('a turn shows as phi, and moves the dots', async () => {
+    const running = await scan();
+    window.dispatchEvent(fakeEvent('keydown', { code: 'ArrowRight' }));
+    await running.play(0.5);
+    window.dispatchEvent(fakeEvent('keyup', { code: 'ArrowRight' }));
+    const phi = running.page.all().find((e) => e.textContent.startsWith('\u0278'))!.textContent;
+    expect(Number(phi.slice(3))).toBeGreaterThan(10);
+    expect(Number(phi.slice(3))).toBeLessThan(17);
+    expect(running.shows('\u0398: 0.0')).toBe(true);
+    expect(targets(running)[0].worldX).toBeLessThan(-25);
+  });
+
+  it('a warp hides them, and they come back with the arrival, empty', async () => {
+    const running = await scan();
+    warpTo(running, 67);
+    await running.play(0.1);
+    expect(isShown(running)).toBe(false);
+    expect(targets(running)).toEqual([]);
+    await running.play(6.1);
+    expect(isShown(running)).toBe(true);
+    expect(targets(running)).toEqual([]);
+    expect(running.shows('NO ENEMY TARGETS')).toBe(true);
+  });
+
+  it('the open map hides them', async () => {
+    const running = await scan();
+    running.press('KeyG');
+    await running.play(0.1);
+    expect(isShown(running)).toBe(false);
+    running.press('KeyG');
+    await running.play(0.1);
+    expect(isShown(running)).toBe(true);
+  });
+
+  it('they are gone when the ship dies', async () => {
+    const running = await scan();
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.1);
+    expect(running.end()).not.toBeNull();
+    expect(isShown(running)).toBe(false);
+    expect(targets(running)).toEqual([]);
+  });
+
+  it('stand still during a pause, also behind the object viewer with its own camera', async () => {
+    const running = await scan();
+    const beam = () => (running.game as unknown as { scannerDisplay: { beamAngle: number } }).scannerDisplay.beamAngle;
+    for (const [on, off] of [['KeyP', 'KeyP'], ['F10', 'Escape']]) {
+      running.press(on);
+      const before = { angle: beam(), targets: [...targets(running)] };
+      await running.play(2);
+      expect({ angle: beam(), targets: targets(running) }).toEqual(before);
+      expect(isShown(running)).toBe(true);
+      running.press(off);
+      await running.play(0.1);
+      expect(beam()).not.toBe(before.angle);
+    }
   });
 });
 

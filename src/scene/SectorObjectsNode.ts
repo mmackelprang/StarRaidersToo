@@ -22,6 +22,10 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { Quaternion, Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { radiansToDegrees } from '@/utils/MathUtils';
+
+/** The same direction, from 0 up to but not including 360 */
+const fullCircle = (degrees: number) => ((degrees % 360) + 360) % 360;
 
 export class SectorObjectsNode {
   readonly node: TransformNode;
@@ -49,6 +53,23 @@ export class SectorObjectsNode {
   /** The rotation in the sector of something that the player sees upright */
   upright(): Quaternion {
     return Quaternion.Inverse(this.node.rotationQuaternion ?? Quaternion.Identity());
+  }
+
+  /**
+   * The heading of the ship, for the tactical display: the turn `phi` and then the pitch `theta` that lead here
+   * from the start, as with the eulerAngles y and x of iOS. Each runs from 0 to 360.
+   *
+   * Seen from the ship, `theta` is how far the "up" of the sector leans towards the player, and `phi` is the
+   * compass direction of the right wing. So straight up, straight down and loops are nothing special.
+   * After a pitch, a turn also rolls the ship. The roll is not shown, and with it both angles differ from the ones
+   * flown. When the ship lies exactly on its side they swing round by 180. No two angles can avoid that everywhere.
+   */
+  headingDegrees(): { theta: number; phi: number } {
+    const { x, y, z, w } = this.node.rotationQuaternion ?? Quaternion.Identity();
+    return {
+      theta: fullCircle(radiansToDegrees(Math.atan2(2 * (y * z + w * x), w * w + y * y - x * x - z * z))),
+      phi: fullCircle(radiansToDegrees(Math.atan2(2 * (x * z + w * y), w * w + x * x - y * y - z * z))),
+    };
   }
 
   /**

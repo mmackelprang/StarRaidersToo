@@ -3,8 +3,17 @@ import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'tactical';
 
+/** Headings run from 0 to 360, so a turn to the other side ends at 360 less that angle */
+const isATurnOf = (angle, heading) => [angle, 360 - angle].some(a => Math.abs(heading - a) < 1);
+
+/** Is there a dot of this colour in this half of the scanner? Its middle is at 70, 295 */
+const hasDot = async (game, half, colour) =>
+  (await game.colours({ x: 10, y: half === 'ahead' ? 235 : 297, width: 120, height: 58 })).filter(c => c === colour).length > 5;
+const RED = 0xff3333;
+const YELLOW = 0xffff00;
+
 export async function run(game) {
-  await game.start({ galaxy: { ...QUIET_GALAXY, 65: [SCOUT] } });
+  await game.start({ galaxy: { ...QUIET_GALAXY, 65: [SCOUT], 66: [SCOUT, SCOUT] } });
   await game.warpTo(65);
   await game.holdEnemy(0, [0, 0, -50]);
   game.expect('it is hidden at first', !await game.shows('Enemies In Sector'), await game.text());
@@ -20,12 +29,37 @@ export async function run(game) {
   await game.hold('d', 30);
   await game.step(1);
   const phi = Number((await game.text()).match(/[\u0278\u03c6]: (-?[\d.]+)/i)?.[1]);
-  game.expect('phi follows a turn', Math.abs(Math.abs(phi) - 13.75) < 1, phi);
+  game.expect('phi follows a turn', isATurnOf(13.75, phi), phi);
   await game.hold('a', 30);
   await game.hold('w', 30);
   await game.step(1);
   const theta = Number((await game.text()).match(/[\u0398\u03b8]: (-?[\d.]+)/i)?.[1]);
-  game.expect('theta follows a pitch', Math.abs(Math.abs(theta) - 13.75) < 1, theta);
+  game.expect('theta follows a pitch', isATurnOf(13.75, theta), theta);
+  await game.hold('s', 30);
+
+  await game.engageWarp(66);
+  await game.wait(1);
+  game.expect('it is hidden during a warp', !await game.shows('Enemies In Sector'), await game.text());
+  await game.wait(6.2);
+  await game.press('0');
+  await game.holdEnemy(0, [-15, 0, -45]);
+  await game.holdEnemy(1, [30, 0, 40]);
+  state = await game.step(2);
+  game.expect('and comes back with the enemies of the new sector', state.scannerBlips === 2, `${state.scannerBlips} blips`);
+  await game.screenshot('ahead-left-and-behind-right');
+  game.expect('the enemy on the screen is a red dot, up', await hasDot(game, 'ahead', RED) && !await hasDot(game, 'behind', RED), 'see the screenshot');
+  game.expect('the one behind is a yellow dot, down', await hasDot(game, 'behind', YELLOW) && !await hasDot(game, 'ahead', YELLOW), 'see the screenshot');
+  await game.hold('d', 60);
+  await game.step(1);
+  await game.screenshot('turned-right');
+  game.expect('a turn takes it off the screen: a yellow dot, still up', await hasDot(game, 'ahead', YELLOW) && !await hasDot(game, 'ahead', RED), 'see the screenshot');
+  await game.hold('a', 60);
+  await game.press('v');
+  await game.screenshot('aft-view');
+  game.expect('in the aft view ahead stays up, and the one behind is red', await hasDot(game, 'behind', RED) && await hasDot(game, 'ahead', YELLOW), 'see the screenshot');
+  await game.press('g');
+  await game.screenshot('map');
+  await game.press('g');
   await game.press('t');
   game.expect('T hides it again', !await game.shows('Enemies In Sector'), await game.text());
 }

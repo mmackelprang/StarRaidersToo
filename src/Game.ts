@@ -16,7 +16,7 @@ import { bindKeys } from '@/input/KeyBindings';
 import { ViewModeManager } from '@/ui/ViewModeManager';
 import { HudOverlay } from '@/ui/HudOverlay';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
-import { ScannerDisplay } from '@/ui/ScannerDisplay';
+import { ScannerDisplay, scannerTargets } from '@/ui/ScannerDisplay';
 import { TacticalDisplay } from '@/ui/TacticalDisplay';
 import { HelpOverlay } from '@/ui/HelpOverlay';
 import { AlertSystem } from '@/ui/AlertSystem';
@@ -42,7 +42,7 @@ import { HapticFeedback } from '@/core/HapticFeedback';
 import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
 import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
-import { radiansToDegrees, randIntRange } from '@/utils/MathUtils';
+import { randIntRange } from '@/utils/MathUtils';
 import { ObjectViewer } from '@/ui/ObjectViewer';
 import { PauseOverlay } from '@/ui/PauseOverlay';
 import { MessageDisplay } from '@/ui/MessageDisplay';
@@ -249,7 +249,9 @@ export class Game {
       toggleMap: () => this.toggleGalacticMap(),
       moveTarget: (delta) => this.galacticMapOverlay.navigateByDelta(delta),
       showTarget: () => this.updateGalacticMap(),
-      toggleTactical: () => this.toggleTactical(),
+      toggleTactical: () => {
+        this.ship.tacticalDisplayEngaged = !this.ship.tacticalDisplayEngaged;
+      },
       startWarp: () => this.startWarp(),
       pause: (on) => {
         this.pausedByPlayer = on;
@@ -321,15 +323,6 @@ export class Game {
 
   private setupPostProcessing(): void {
     this.postProcessing = new PostProcessing(this.ctx.engine.getRenderingCanvas()!);
-  }
-
-  private toggleTactical(): void {
-    this.tacticalDisplay.toggle();
-    if (this.tacticalDisplay.engaged) {
-      this.scannerDisplay.show();
-    } else {
-      this.scannerDisplay.hide();
-    }
   }
 
   /** The viewer closes itself: while it is open, it keeps all keys from the game */
@@ -506,25 +499,33 @@ export class Game {
     this.hud.setShields(this.ship.shieldsAreUp);
     this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
 
-    // Update scanner
-    this.scannerDisplay.render(playedSeconds);
+    this.updateTactical(playedSeconds);
+  }
 
-    // Update tactical display
-    if (this.tacticalDisplay.engaged) {
-      const eulerX = this.sectorObjects.node.rotationQuaternion
-        ? radiansToDegrees(this.sectorObjects.node.rotation.x) : 0;
-      const eulerY = this.sectorObjects.node.rotationQuaternion
-        ? radiansToDegrees(this.sectorObjects.node.rotation.y) : 0;
-      this.tacticalDisplay.update(
-        eulerX,
-        eulerY,
-        this.ship.shieldsAreUp,
-        this.ship.shieldStrength,
-        this.ship.energyStore,
-        this.combatManager.enemyCount,
-        this.combatManager.getNearestEnemyDistance(),
-      );
-    }
+  /** iOS: updateTactical() and updateScanner(). The display stays switched on behind the map and during a warp */
+  private updateTactical(playedSeconds: number): void {
+    const shown = this.ship.tacticalDisplayEngaged && !this.ship.isCurrentlyInWarp
+      && this.viewModeManager.currentMode !== ViewMode.GalacticMap;
+    this.showTactical(shown);
+    if (!shown) return;
+
+    this.tacticalDisplay.update({
+      heading: this.sectorObjects.headingDegrees(),
+      shieldsUp: this.ship.shieldsAreUp,
+      shieldStrength: this.ship.shieldStrength,
+      energy: this.ship.energyStore,
+      enemyCount: this.combatManager.enemyCount,
+      targetDistance: this.combatManager.getNearestEnemyDistance(),
+    });
+    this.scannerDisplay.updateTargets(
+      scannerTargets(this.combatManager.activeEnemies, this.sectorObjects, this.cameraRig.viewCamera),
+    );
+    this.scannerDisplay.render(playedSeconds);
+  }
+
+  private showTactical(visible: boolean): void {
+    this.tacticalDisplay.setVisible(visible);
+    this.scannerDisplay.setVisible(visible);
   }
 
   /**
@@ -557,6 +558,7 @@ export class Game {
     if (this.gameOver) return;
     this.gameOver = true;
     this.leaveSector();
+    this.showTactical(false);
     this.alertSystem.deactivateAlert();
     this.soundEffects.deathExplosion();
     this.engineSound.stop();
