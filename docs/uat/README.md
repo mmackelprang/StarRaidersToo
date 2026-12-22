@@ -12,7 +12,7 @@ Where iOS itself is broken or unfinished, the
 
 ```bash
 npx playwright install chromium       # once
-npm run uat                           # everything, about a minute
+npm run uat                           # everything, about 4 minutes
 npm run uat -- --only warp,kill       # some journeys
 npm run uat -- --seed 42              # other randomness (default 7)
 npm run uat -- --jobs 2               # fewer pages at once, for a small computer (default 6)

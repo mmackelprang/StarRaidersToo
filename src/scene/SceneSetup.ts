@@ -18,20 +18,8 @@ export interface SceneContext {
   dispose(): void;
 }
 
-/**
- * Babylon.js gets some shaders a moment after a material asks for them, and compiles them even if the engine has ended
- * meanwhile. All games draw on the same canvas and so in the same WebGL context, where such a program would stay for good
- */
-class TidyEngine extends Engine {
-  override createShaderProgram(...args: Parameters<Engine['createShaderProgram']>): WebGLProgram {
-    // Later, because Babylon.js still looks at it
-    if (this.isDisposed) setTimeout(() => this._deletePipelineContext(args[0]));
-    return super.createShaderProgram(...args);
-  }
-}
-
 export function createScene(canvas: HTMLCanvasElement): SceneContext {
-  const engine = new TidyEngine(canvas, true, {
+  const engine = new Engine(canvas, true, {
     preserveDrawingBuffer: true,
     stencil: true,
   });

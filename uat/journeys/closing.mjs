@@ -1,12 +1,16 @@
 /** Games that are closed while they still read the models of the ships, which come in the background */
-import { QUIET_GALAXY } from '../driver.mjs';
+import { QUIET_GALAXY, SCOUT } from '../driver.mjs';
 import { countDrawing } from '../lib/page-setup.mjs';
 
 export const name = 'closing';
 
 /** Milliseconds after which a scene is closed: from the first byte until all models are there, which takes about 700 */
 const MOMENTS = Array.from({ length: 24 }, (_, i) => 15 * i);
-const isEmpty = drawing => Object.keys(drawing.things).length === 0;
+/**
+ * Whether games left no textures, buffers and the like. Programs and their shaders may stay: Babylon.js compiles some that
+ * arrive after the end of a game, and shares them by name with the next game, so that nobody may delete them for the first
+ */
+const isTidy = ({ contexts, things }) => contexts === 1 && Object.keys(things).every(kind => ['Program', 'Shader'].includes(kind));
 
 /**
  * Scenes with models, without the rest of the game, on the clock of the browser, so that closing hits every step of reading.
@@ -37,6 +41,20 @@ const openAndClose = (page, moments) => page.evaluate(async delays => {
   return { slowest: Math.round(Math.max(...closings)), missing, loaded, ended, drawing: window.__drawing() };
 }, moments);
 
+/** Between the texts: nothing but stars and the crosshairs, unless a ship is there */
+const SKY = { x: 180, y: 70, width: 600, height: 400 };
+const isLit = p => Math.max(p >> 16, (p >> 8) & 255, p & 255) > 60;
+/** Lit pixels in the sky, without the green of the crosshairs */
+const litIn = async game => (await game.colours(SKY)).filter(p => isLit(p) && ((p >> 8) & 255) <= 1.25 * (p >> 16)).length;
+
+/** From the game that runs now, by its end, into the next one */
+async function playAgain(game, galaxy) {
+  await game.click('RETURN TO BASE');
+  await game.wait(4.1);
+  await game.click('START GAME');
+  return game.enterGame(galaxy);
+}
+
 export async function run(game) {
   const { page } = game;
   await page.addInitScript(countDrawing);
@@ -46,7 +64,40 @@ export async function run(game) {
   game.expect('and takes no time', scenes.slowest < 200, scenes.slowest);
   game.expect('the next scene gets all models', scenes.loaded === 4 && scenes.missing.length === 0, scenes);
   game.expect('every load ends with its scene', scenes.ended, scenes.ended);
-  game.expect('nothing stays on the graphics card', isEmpty(scenes.drawing) && scenes.drawing.contexts === 1, scenes.drawing);
+  game.expect('no textures and buffers stay on the graphics card', isTidy(scenes.drawing), scenes.drawing);
+
+  // Babylon.js shares compiled shaders between games. One that the first game asked for comes when the second one runs
+  let arrive;
+  const late = new Promise(done => { arrive = done; });
+  const heldFiles = new Set();
+  await page.route(/\/(default|color|pbr)\.fragment[^/]*\.js/, async route => {
+    heldFiles.add(route.request().url().match(/(\w+)\.fragment/)[1]);
+    await late;
+    return route.continue().catch(() => {});
+  });
+  await game.start();
+  await game.setShip({ energyStore: 0 });
+  await game.until(s => s.gameOver, 60);
+  await game.wait(11);
+  await playAgain(game, { ...QUIET_GALAXY, 65: [SCOUT] });
+  const dark = await litIn(game);
+  const programs = await page.evaluate(() => window.__drawing().things.Program ?? 0);
+  arrive();
+  // Both games compile it, before the clock of the page goes on: a timer of the first game must not take it from the second
+  await page.waitForFunction(count => window.__drawing().things.Program >= count, programs + 2, { timeout: 20_000 });
+  await page.waitForTimeout(500);
+  await game.modelsLoaded();
+  await game.step(30);
+  await game.screenshot('second-game');
+  const stars = await litIn(game);
+  game.expect('a shader that comes after its game has ended: the next game shows its stars', heldFiles.has('default') && dark === 0 && stars > 100,
+    { heldFiles: [...heldFiles], dark, stars });
+  await game.warpTo(65);
+  await game.holdEnemy(0, [0, 0, -40]);
+  await game.step(30);
+  await game.screenshot('second-game-ship');
+  const ship = await litIn(game);
+  game.expect('and its ships', ship > stars + 2000, { stars, ship });
 
   // Whole games, whose files come just before they close. On the stepped clock they are hardly ever caught with half a
   // model, as the scenes above are. This is about what else a game must take along
@@ -58,7 +109,9 @@ export async function run(game) {
   };
   const drawing = () => page.evaluate(() => window.__drawing());
   hold();
-  await game.start();
+  await game.reload(); // So that the models are asked for once more
+  await game.click('START GAME');
+  await game.enterGame();
   const closed = [];
   for (const pictures of [1, 5, 10]) {
     await game.setShip({ energyStore: 0 });
@@ -74,13 +127,10 @@ export async function run(game) {
     closed.push({ isReading, screen, engines: await page.evaluate(() => window.__uat.engines()), drawing: await drawing() });
     await game.wait(8); // Until the button can be reached
     hold();
-    await game.click('RETURN TO BASE');
-    await game.wait(4.1);
-    await game.click('START GAME');
-    await game.enterGame(QUIET_GALAXY);
+    await playAgain(game, QUIET_GALAXY);
   }
-  game.expect('a game that ends while its models come goes at once, with all it has drawn, three times',
-    closed.every(c => c.isReading && c.screen === 'gameOver' && c.engines === 0 && c.drawing.contexts === 1 && isEmpty(c.drawing)), closed);
+  game.expect('a game that ends while its models come goes at once, with its textures and buffers, three times',
+    closed.every(c => c.isReading && c.screen === 'gameOver' && c.engines === 0 && isTidy(c.drawing)), closed);
   send.now();
   await game.modelsLoaded();
   const engines = await page.evaluate(() => window.__uat.engines());
