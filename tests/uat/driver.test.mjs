@@ -66,21 +66,56 @@ it.each([['step', 60], ['wait', 1]])('%s() leaves drawing on when it breaks off,
 });
 
 describe('loading the page', () => {
-  /** A page on which every attempt to load it ends with this error */
-  const brokenPage = message => {
-    const load = async () => { throw new Error(message); };
-    return new Game({ clock: { install: async () => {} }, addInitScript: async () => {}, goto: load, reload: load }, { name: 'test' });
-  };
+  const MISSING = ['ERR_CONNECTION_FAILED', 'ERR_CONNECTION_REFUSED', 'ERR_CONNECTION_TIMED_OUT', 'ERR_ADDRESS_UNREACHABLE',
+    'ERR_NETWORK_CHANGED', 'ERR_SOCKET_NOT_CONNECTED', 'ERR_EMPTY_RESPONSE', 'ERR_TIMED_OUT'];
 
-  it.each(['open', 'reload'])('%s() tells a missing connection from a fault of the game', async method => {
-    for (const code of ['ERR_CONNECTION_FAILED', 'ERR_CONNECTION_REFUSED', 'ERR_ADDRESS_UNREACHABLE', 'ERR_NETWORK_CHANGED']) {
-      const attempt = brokenPage(`page.goto: net::${code} at http://127.0.0.1:1/`)[method]();
-      await expect(attempt).rejects.toBeInstanceOf(PageNotLoaded);
-      await expect(attempt).rejects.toThrow(code);
-    }
-    // The game may hang while it loads, or go to another address
-    for (const message of ['page.goto: Timeout 30000ms exceeded.', 'page.goto: net::ERR_ABORTED']) {
-      await expect(brokenPage(message)[method]()).rejects.not.toBeInstanceOf(PageNotLoaded);
-    }
+  /** A page that loads with this error, or whose requests fail as listed: [type of the file, error] */
+  function loadingPage({ error, failed = [], hook = new Promise(() => {}) }) {
+    const listeners = new Set();
+    const load = async () => {
+      for (const [type, errorText] of failed) {
+        for (const tell of listeners) tell({ resourceType: () => type, failure: () => ({ errorText }), url: () => 'http://127.0.0.1:1/file' });
+      }
+      if (error) throw new Error(error);
+    };
+    const page = {
+      clock: { install: async () => {}, pauseAt: async () => {} },
+      addInitScript: async () => {},
+      goto: load,
+      reload: load,
+      evaluate: async () => ({}),
+      waitForFunction: () => hook,
+      on: (_, listener) => listeners.add(listener),
+      off: (_, listener) => listeners.delete(listener),
+    };
+    return { game: new Game(page, { name: 'test' }), listeners };
+  }
+
+  describe.each(['open', 'reload'])('%s()', method => {
+    it.each(MISSING)('tells %s from a fault of the game, for the page and for its scripts', async code => {
+      for (const broken of [{ error: `page.goto: net::${code} at http://127.0.0.1:1/` }, { failed: [['script', `net::${code}`]] }]) {
+        const { game, listeners } = loadingPage(broken);
+        const attempt = game[method]();
+        await expect(attempt).rejects.toBeInstanceOf(PageNotLoaded);
+        await expect(attempt).rejects.toThrow(code);
+        expect(listeners.size).toBe(0);
+      }
+    });
+
+    it('leaves everything else to the game', async () => {
+      // It may hang while it loads, or go to another address
+      for (const error of ['page.goto: Timeout 30000ms exceeded.', 'page.goto: net::ERR_ABORTED']) {
+        await expect(loadingPage({ error }).game[method]()).rejects.not.toBeInstanceOf(PageNotLoaded);
+      }
+      // A script that is not there (404) fails no request, and the game never starts
+      const hook = Promise.reject(new Error('page.waitForFunction: Timeout 30000ms exceeded.'));
+      await expect(loadingPage({ failed: [['script', 'net::ERR_ABORTED']], hook }).game[method]()).rejects.not.toBeInstanceOf(PageNotLoaded);
+    });
+
+    it('goes on without a picture or a sound', async () => {
+      const { game, listeners } = loadingPage({ failed: [['image', 'net::ERR_CONNECTION_FAILED']], hook: Promise.resolve() });
+      await expect(game[method]()).resolves.toEqual({});
+      expect(listeners.size).toBe(0);
+    });
   });
 });

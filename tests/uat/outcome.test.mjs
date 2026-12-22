@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exitCode, isFromDevServer, judge, PageNotLoaded } from '../../uat/lib/outcome.mjs';
+import { errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from '../../uat/lib/outcome.mjs';
 
 const pass = label => ({ label, status: 'pass' });
 const fail = label => ({ label, status: 'fail' });
@@ -54,6 +54,13 @@ describe('judging a journey', () => {
   it('still reports what failed before a page could not be loaded again', () => {
     expect(judge([fail('a')], {}, new PageNotLoaded('net::ERR_CONNECTION_FAILED')).status).toBe('fail');
   });
+});
+
+it('does not blame the game for what a missing connection made the page report', () => {
+  const reported = ['Failed to load resource: net::ERR_CONNECTION_REFUSED', 'Failed to fetch dynamically imported module: http://127.0.0.1:1/x.ts', 'x is undefined'];
+  expect(errorsOfTheGame(reported, new PageNotLoaded('net::ERR_CONNECTION_REFUSED'))).toEqual(['x is undefined']);
+  expect(errorsOfTheGame(reported, null)).toEqual(reported);
+  expect(errorsOfTheGame(reported, new Error('boom'))).toEqual(reported);
 });
 
 describe('the exit code', () => {

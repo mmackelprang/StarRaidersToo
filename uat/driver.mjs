@@ -8,7 +8,7 @@
  */
 
 import { join } from 'node:path';
-import { PageNotLoaded } from './lib/outcome.mjs';
+import { isNoConnection, PageNotLoaded } from './lib/outcome.mjs';
 import { countListeners, installEar, seedRandom } from './lib/page-setup.mjs';
 
 /** Time between two animation frames of the stepped clock */
@@ -66,13 +66,25 @@ export class Game {
     return this.state();
   }
 
+  /** Until the game is there. Without a connection for the page or one of its scripts it will never be */
   async #load(go) {
-    await go().catch(error => {
-      // Only without a connection. A page that hangs or answers with an error may be a fault of the game
-      if (/net::ERR_(CONNECTION|ADDRESS|NETWORK)_/.test(error.message)) throw new PageNotLoaded(error.message, { cause: error });
-      throw error;
+    let onFailed;
+    const scriptMissing = new Promise((_, reject) => {
+      onFailed = request => {
+        const why = request.failure()?.errorText ?? '';
+        if (request.resourceType() === 'script' && isNoConnection(why)) reject(new PageNotLoaded(`${why} at ${request.url()}`));
+      };
     });
-    await this.page.waitForFunction(() => window.__uat);
+    this.page.on('requestfailed', onFailed);
+    try {
+      await Promise.race([scriptMissing, go().then(() => this.page.waitForFunction(() => window.__uat))]);
+    } catch (error) {
+      // A page that hangs or answers with an error may be a fault of the game
+      if (error instanceof PageNotLoaded || !isNoConnection(error.message)) throw error;
+      throw new PageNotLoaded(error.message, { cause: error });
+    } finally {
+      this.page.off('requestfailed', onFailed);
+    }
   }
 
   /** From a fresh page into a game, the way a player does it. Difficulty as the menu names it */

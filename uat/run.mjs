@@ -18,7 +18,7 @@ import { chromium } from 'playwright';
 import { Game } from './driver.mjs';
 import { KNOWN_FAILURES } from './known-failures.mjs';
 import { createNetLog } from './lib/net-log.mjs';
-import { exitCode, isFromDevServer, judge, PageNotLoaded } from './lib/outcome.mjs';
+import { errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from './lib/outcome.mjs';
 import { untilStuck } from './lib/patience.mjs';
 import { markdown } from './lib/report.mjs';
 import { startServer } from './lib/server.mjs';
@@ -72,9 +72,10 @@ async function runJourney(browser, url, journey, seed) {
   const pageNotLoaded = error instanceof PageNotLoaded;
   const surprised = error || game.checks.some(c => c.status === 'fail' && !known[c.label]);
   if (surprised && !pageNotLoaded) await orGiveUp(game.screenshot('failed'));
-  // Without a page there was nothing that could have reported errors
-  if (!pageNotLoaded || game.checks.length > 0) {
-    game.expect(NO_ERRORS, pageErrors.length === 0, pageErrors.slice(0, 5));
+  const errors = errorsOfTheGame(pageErrors, error);
+  // Without a page there was nothing to check
+  if (!pageNotLoaded || game.checks.length > 0 || errors.length > 0) {
+    game.expect(NO_ERRORS, errors.length === 0, errors.slice(0, 5));
     game.expect(NO_OUTSIDE, outsideRequests.length === 0, outsideRequests.slice(0, 5));
   }
   await orGiveUp(context.close());

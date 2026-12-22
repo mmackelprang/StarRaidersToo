@@ -36,7 +36,7 @@ both runs write to `uat/results/`. Every run first deletes the old results.
 | not checked | Something could not be checked | Find out why. Never report it as a pass |
 | fail | A check failed | Section 6 |
 | error | The journey stopped early | The game threw or hung, or the journey is broken |
-| not run | The browser got no connection to the test server, so there was no page to check | Run the suite again. If it comes back, open `uat/results/net-log.json` in <https://netlog-viewer.appspot.com>: Chrome's network log, kept only in this case |
+| not run | The browser got no connection to the test server for the page or one of its scripts, so there was no game to check | Run the suite again. If it comes back, open `uat/results/net-log.json` in <https://netlog-viewer.appspot.com>: Chrome's network log, kept only in this case |
 
 Always read "This suite does not check" at the end of the report, and look at the screenshots: the suite
 knows that something was drawn, not that it looks right.

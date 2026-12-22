@@ -15,6 +15,17 @@ export class PageNotLoaded extends Error {
   name = 'PageNotLoaded';
 }
 
+/** Is this an error of Chrome that means "no connection"? Not ERR_ABORTED or an answer such as 404: the game can cause those */
+export function isNoConnection(text) {
+  return /net::ERR_(CONNECTION_\w+|ADDRESS_\w+|NETWORK_\w+|SOCKET_NOT_CONNECTED|EMPTY_RESPONSE|TIMED_OUT)\b/.test(text);
+}
+
+/** What the page reported, without what follows from a missing connection if the journey stopped for that */
+export function errorsOfTheGame(pageErrors, error) {
+  if (!(error instanceof PageNotLoaded)) return pageErrors;
+  return pageErrors.filter(text => !isNoConnection(text) && !text.includes('Failed to fetch dynamically imported module'));
+}
+
 /**
  * @param checks {label, status: 'pass'|'fail'|'not checked', because?}[]
  * @param known {[label]: reason} for this journey
