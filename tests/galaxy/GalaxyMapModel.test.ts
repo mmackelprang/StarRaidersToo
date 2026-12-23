@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { SectorGridType, ShipType } from '@/core/types';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('GalaxyMapModel generation', () => {
   it('creates exactly 128 sectors', () => {
@@ -189,13 +191,21 @@ describe('The enemies of a new galaxy', () => {
     expect([...new Set(found)].sort()).toEqual(ships);
   });
 
-  // Each draws a sector at random. A starbase or a sector drawn before makes it one less
+  // iOS: init(difficulty:). A starbase in the way, or a sector drawn before, makes it one less, so here every draw hits a new one
   it.each([[1, 12, 3], [2, 15, 3], [3, 18, 4], [4, 25, 5], [5, 40, 7]])(
-    'at difficulty %i: up to %i sectors with up to %i ships', (difficulty, sectors, ships) => {
-      const counts = Array.from({ length: 50 }, () => new GalaxyMapModel(difficulty).currentNumberOfOccupiedSectors);
-      expect(Math.max(...counts)).toBeLessThanOrEqual(sectors);
-      expect(Math.max(...counts)).toBeGreaterThan(sectors * 0.75);
-      expect(Math.max(...sectorsOf(difficulty, 50).map((s) => s.numberOfSectorObjects))).toBe(ships);
+    'at difficulty %i: %i sectors drawn, with up to %i ships', (difficulty, sectors, ships) => {
+      const draws = [0, 0, 0, 0]; // The starbases come first, and take 0, 32, 64 and 96
+      const free = Array.from({ length: 128 }, (_, i) => i).filter((i) => i % 32 !== 0);
+      const most = 1 - 1e-9;
+      vi.spyOn(Math, 'random').mockImplementation(() => {
+        // Sector, number of ships, type of the sector, type of each ship
+        if (draws.length === 0) draws.push((free.shift()! + 0.5) / 128, most, 0, ...Array<number>(ships).fill(0));
+        return draws.shift()!;
+      });
+      const galaxy = new GalaxyMapModel(difficulty);
+      expect(galaxy.map.filter((s) => s.sectorType === SectorGridType.Starbase)).toHaveLength(4);
+      expect(galaxy.currentNumberOfOccupiedSectors).toBe(sectors);
+      expect(galaxy.map.filter((s) => s.enemyTypes).every((s) => s.numberOfSectorObjects === ships)).toBe(true);
     });
 });
 

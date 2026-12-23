@@ -46,10 +46,10 @@ describe('RankCalculator', () => {
   });
 });
 
-it('the best game is a rank lower below difficulty 3', () => {
-  expect(calculateRank(0, 5)).toBe('ZYLON HERO');
-  expect(calculateRank(0, 1)).toBe('SPACE ACE');
-});
+it.each([[1, 'SPACE ACE'], [2, 'SPACE ACE'], [3, 'ZYLON HERO'], [4, 'ZYLON HERO'], [5, 'ZYLON HERO']])(
+  'the best game at difficulty %i makes a %s: a rank lower for Cadet and Pilot', (difficulty, rank) => {
+    expect(calculateRank(0, difficulty)).toBe(rank);
+  });
 
 describe('Rank array', () => {
   it('has 13 ranks (matches iOS rankArray)', () => {
