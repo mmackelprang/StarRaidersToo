@@ -84,13 +84,6 @@ export class AlertSystem {
     this.sound = null;
   }
 
-  /** Update status text without alert (non-blinking) */
-  setStatusText(text: string): void {
-    if (this.active) return; // Don't overwrite active alert
-    this.alertText.textContent = text;
-    this.alertText.style.visibility = 'visible';
-  }
-
   dispose(): void {
     this.deactivateAlert();
     this.container.remove();

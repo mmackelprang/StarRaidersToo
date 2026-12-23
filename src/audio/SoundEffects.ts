@@ -55,11 +55,6 @@ export class SoundEffects {
     this.audioManager.playOneShot('hullHit');
   }
 
-  /** Ship hull impact */
-  shipHullHit(): void {
-    this.audioManager.playOneShot('shipHullHit');
-  }
-
   /** Alert sound */
   alert(): void {
     this.audioManager.playOneShot('alert');

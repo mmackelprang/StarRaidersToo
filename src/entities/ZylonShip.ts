@@ -15,14 +15,11 @@ export class ZylonShip extends SectorObject {
   currentSectorNumber = 64;
   targetSectorNumber = 68;
   tacticalDisplayEngaged = false;
-  isInAlertMode = false;
   isCurrentlyInWarp = false;
   shieldsAreUp = false;
   currentSpeed = 0;
-  engineHealth = 100;
   shieldStrength = 100;
   energyStore = 10000;
-  currentTorpedoBay: 1 | 2 = 1;
   /** No hit harms it, and its energy never falls. See Game.toggleGodMode() */
   godMode = false;
 

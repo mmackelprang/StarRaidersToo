@@ -89,8 +89,5 @@ describe('An alert', () => {
     expect(shown()).toBe('two');
     play(1);
     expect([shown(), sounds()]).toEqual(['', 0]);
-    alerts.deactivateAlert();
-    alerts.setStatusText('status');
-    expect(shown()).toBe('status');
   });
 });

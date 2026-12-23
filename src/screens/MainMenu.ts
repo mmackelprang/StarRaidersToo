@@ -176,14 +176,6 @@ export class MainMenu implements Screen {
     this.callbacks.onSettingsChanged(this.settings);
   }
 
-  /** Update button labels to match external settings */
-  updateSettings(settings: GameSettings): void {
-    this.settings = { ...settings };
-    this.difficultyButton.textContent = this.difficultyLabel();
-    this.prologueButton.textContent = this.prologueLabel();
-    this.invertedButton.textContent = this.invertedLabel();
-  }
-
   show(): void {
     this.container.style.display = 'flex';
     this.creditsDisplay.start();
