@@ -7,7 +7,7 @@ import { onAnyPress } from '@/input/AnyPress';
 
 const SECONDS_UNTIL_RESULT = 2;
 /** At the end the player may still be tapping FIRE or the joystick */
-export const GUARD_SECONDS = 0.5;
+const GUARD_SECONDS = 0.5;
 
 /** Calls `showResult` once, and before it `onSkip` if the player did not wait. Returns how to give up */
 export function waitForResult(showResult: () => void, onSkip: () => void): () => void {

@@ -202,6 +202,36 @@ describe('The letters', () => {
   });
 });
 
+it('a message after an interrupted one follows what was typed of it, without the rest', async () => {
+  const { display, typed, ahead } = setUp();
+  display.appendMessage('Standby for repairs', 0.1);
+  await play(0.75);
+  display.abort();
+  const before = typed();
+  expect(before).toBe('Standby');
+  display.appendMessage(' aborted', 0.1);
+  expect(typed() + ahead()).toBe('Standby aborted');
+  await play(2);
+  expect([typed(), ahead()]).toEqual(['Standby aborted', '']);
+  display.dispose();
+});
+
+it('a text of the same length can take the place of the whole one while it is typed', async () => {
+  const { display, typed, ahead } = setUp();
+  display.reserve('One\ntwo. Three\nfour.');
+  display.appendMessage('One\ntwo.', 0.05);
+  await play(2);
+  display.appendMessage(' Three\nfour.', 0.05);
+  await play(0.37);
+  const { length } = typed();
+  display.replace('One two. Three four.');
+  expect(typed() + ahead()).toBe('One two. Three four.');
+  expect(typed()).toHaveLength(length);
+  await play(2);
+  expect(typed()).toBe('One two. Three four.');
+  display.dispose();
+});
+
 it('the cursor blinks after the end, beside the text and not as a part of it', async () => {
   const { display, box, cursorIsShown } = setUp();
   display.appendMessage('Hi', 0.05);

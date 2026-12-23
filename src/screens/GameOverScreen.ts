@@ -11,7 +11,9 @@ import { TelemetryDisplay, GAME_OVER_CHAR_SPEED } from '@/ui/TelemetryDisplay';
 import { onAnyPress } from '@/input/AnyPress';
 import { calculateRank } from '@/core/RankCalculator';
 import type { Screen } from '@/core/ScreenManager';
-import { GUARD_SECONDS } from '@/screens/ResultWait';
+
+/** Whoever tapped to get here, or still fires, must not tap the result away before reading it */
+const GUARD_SECONDS = 1.5;
 
 /** Delay before showing restart button (seconds) */
 const RESTART_BUTTON_DELAY = 6.0;

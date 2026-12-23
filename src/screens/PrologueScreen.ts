@@ -88,11 +88,14 @@ export class PrologueScreen implements Screen {
     this.telemetry.show();
     this.telemetry.clear();
     this.messageIndex = 0;
-    // The lines of iOS are longer than the screen of a phone is wide, and would break twice
-    const isNarrow = window.matchMedia('(max-width: 800px)').matches;
-    this.texts = PROLOGUE_MESSAGES.map(({ text }) => (isNarrow ? text.replace(/([^\n])\n([^\n])/g, '$1 $2') : text));
-    this.telemetry.reserve(this.texts.join('')); // So that nothing moves while it is typed
     this.presses = new AbortController();
+    const narrow = window.matchMedia('(max-width: 800px)');
+    this.breakLines(narrow.matches);
+    this.telemetry.reserve(this.texts.join('')); // So that nothing moves while it is typed
+    narrow.addEventListener('change', () => {
+      this.breakLines(narrow.matches);
+      this.telemetry.replace(this.texts.join(''));
+    }, { signal: this.presses.signal });
     onAnyPress(() => this.skip(), this.presses.signal);
     this.music.play('zylonHope');
 
@@ -104,6 +107,11 @@ export class PrologueScreen implements Screen {
 
     // Start first message
     this.scheduleNextMessage();
+  }
+
+  /** The lines of iOS are longer than the screen of a phone is wide, and would break twice. The texts keep their length */
+  private breakLines(isNarrow: boolean): void {
+    this.texts = PROLOGUE_MESSAGES.map(({ text }) => (isNarrow ? text.replace(/([^\n])\n([^\n])/g, '$1 $2') : text));
   }
 
   /** The music may still be fading */

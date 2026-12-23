@@ -192,3 +192,25 @@ it('the prologue has the lines of iOS on a wide screen, and lets a narrow one br
   expect(narrow).toContain('peaceful Zylon systems like an unstoppable virus.\n\nThe STAR RAIDERS.\n\nWith');
   expect(narrow).toContain('In just four cycles, a single raider');
 });
+
+it('and breaks them anew when the screen is turned while they are typed', async () => {
+  const prologue = new PrologueScreen(page.asHtml(), () => {}, audio);
+  const story = () => {
+    const text = page.all().find((e) => e.className === 'telemetry-text')!;
+    return text.visibleText() + text.all().map((e) => e.attributes['data-text'] ?? '').join('');
+  };
+  prologue.show();
+  await play(5);
+  const typed = () => page.all().find((e) => e.className === 'telemetry-text')!.visibleText().length;
+  const before = typed();
+  media.set('(max-width: 800px)');
+  expect(typed()).toBe(before);
+  expect(story()).toContain('peaceful Zylon systems like');
+  expect(story()).toContain('In just four cycles, a single raider');
+  await play(15);
+  expect(story()).toContain('peaceful Zylon systems like an unstoppable virus.\n\nThe STAR RAIDERS.\n\nWith');
+  media.set();
+  expect(story()).toContain('peaceful Zylon\nsystems like');
+  prologue.dispose();
+  media.set('(max-width: 800px)');
+});

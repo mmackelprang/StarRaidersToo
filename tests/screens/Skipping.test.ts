@@ -127,12 +127,12 @@ describe('The result', () => {
     return { screen, leave };
   };
 
-  it('is left by a press while it is typed, but not by one before it is there or right after', async () => {
+  it('is left by a press while it is typed, but not by one before it is there or in the 1.5 seconds after', async () => {
     const { screen, leave } = open();
     await play(0.9);
     enter();
     screen.show(); // The change of the screens is over
-    await play(0.4);
+    await play(1.4);
     click();
     expect(leave).not.toHaveBeenCalled();
     expect(FakeAudioContext.looping).toEqual(new Set(['wopr']));

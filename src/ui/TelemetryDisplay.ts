@@ -134,6 +134,14 @@ export class TelemetryDisplay {
     this.draw();
   }
 
+  /** Everything there is, typed or not, becomes this text of the same length, as when other lines fit a turned screen */
+  replace(text: string): void {
+    const typed = this.before.length;
+    const end = typed + this.message.length;
+    [this.before, this.message, this.later] = [text.slice(0, typed), text.slice(typed, end), text.slice(end)];
+    this.draw();
+  }
+
   /** Append text to existing content, then write character by character */
   appendMessage(
     message: string,
@@ -141,7 +149,7 @@ export class TelemetryDisplay {
     onComplete?: () => void,
   ): void {
     this.abort();
-    this.before += this.message;
+    this.before += this.message.slice(0, this.letters); // It may have been interrupted
     this.message = message;
     this.later = this.later.startsWith(message) ? this.later.slice(message.length) : '';
     this.elapsed = 0;
