@@ -35,7 +35,7 @@ describe('An alert', () => {
     };
   }
 
-  it('blinks every second, and sounds each time the text comes back, until told to end', async () => {
+  it('blinks every second until told to end, and sounds once, when the text first comes back', async () => {
     const { alerts, play, shown, sounds } = await setUp();
     alerts.activateAlert('SHIELD FAILURE!');
     const seen: [string, number][] = [];
@@ -43,7 +43,7 @@ describe('An alert', () => {
       seen.push([shown(), sounds()]);
       play(1);
     }
-    expect(seen).toEqual(Array.from({ length: 20 }, (_, i) => [i % 2 === 0 ? 'SHIELD FAILURE!' : '', Math.floor(i / 2)]));
+    expect(seen).toEqual(Array.from({ length: 20 }, (_, i) => [i % 2 === 0 ? 'SHIELD FAILURE!' : '', i < 2 ? 0 : 1]));
     expect(FakeAudioContext.gainOf('alert')).toBe(0.5);
     expect(new Set(FakeAudioContext.started)).toEqual(new Set(['alert']));
     alerts.deactivateAlert();
@@ -54,11 +54,12 @@ describe('An alert', () => {
 
   it('is quieter while the voice speaks, so that it can be understood', async () => {
     const { alerts, voice, play } = await setUp();
-    alerts.activateAlert('SHIELD FAILURE!');
     voice.speaks = true;
+    alerts.activateAlert('SHIELD FAILURE!');
     play(2);
     expect(FakeAudioContext.gainOf('alert')).toBeCloseTo(0.15);
     voice.speaks = false;
+    alerts.activateAlert('SHIELD FAILURE!');
     play(2);
     expect(FakeAudioContext.gainOf('alert')).toBe(0.5);
   });

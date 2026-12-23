@@ -3,6 +3,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { ShipType, ViewMode } from '@/core/types';
 import { HumonShip } from '@/entities/HumonShip';
+import { ZylonStation } from '@/entities/ZylonStation';
 import { CameraRig } from '@/scene/CameraRig';
 import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { ScannerDisplay, scannerTargets, type ScannerTarget } from '@/ui/ScannerDisplay';
@@ -23,7 +24,14 @@ function setUp() {
       placeAsSeen(sector, enemy, new Vector3(x, y, z));
       return enemy;
     },
-    scan: (...enemies: HumonShip[]) => scannerTargets(enemies, sector, rig.viewCamera),
+    scan: (...enemies: HumonShip[]) => scannerTargets(enemies, null, sector, rig.viewCamera),
+    /** With a starbase where the player sees it now */
+    scanStation(x: number, y: number, z: number): ScannerTarget[] {
+      const station = new ZylonStation(scene);
+      station.parent = sector.node;
+      placeAsSeen(sector, station, new Vector3(x, y, z));
+      return scannerTargets([], station, sector, rig.viewCamera);
+    },
   };
 }
 
@@ -36,6 +44,16 @@ describe('scannerTargets', () => {
     expect(ahead.isVisible).toBe(true);
     expect(behind.worldZ).toBeCloseTo(45, 4);
     expect(behind.isVisible).toBe(false);
+  });
+
+  it('knows a starbase from an enemy, and where it is after a turn', () => {
+    const { sector, scan, scanStation, enemyAt } = setUp();
+    sector.applyJoystickInput(0.3, 2);
+    const [station, ...others] = scanStation(10, 0, -50);
+    expect(others).toEqual([]);
+    expect(station).toMatchObject({ isStarbase: true, isVisible: true });
+    expect([station.worldX, station.worldZ].map(Math.round)).toEqual([10, -50]);
+    expect(scan(enemyAt(0, 0, -45))[0].isStarbase).toBeFalsy();
   });
 
   it('follows turns at once, without a picture being drawn between', () => {
@@ -79,19 +97,24 @@ describe('ScannerDisplay', () => {
   let dots: Dot[];
   /** The ends of the lines drawn, the beam last */
   let lines: [number, number][];
+  let corners: [number, number][];
+  let diamonds: { corners: [number, number][]; colour: string }[];
 
   beforeEach(() => {
     stubBrowser();
     dots = [];
     lines = [];
+    corners = [];
+    diamonds = [];
     let at = { x: 0, y: 0, r: 0 };
     const context = {
       fillStyle: '',
       clearRect() { dots = []; lines = []; },
-      beginPath() {}, moveTo() {}, stroke() {},
-      lineTo(x: number, y: number) { lines.push([x, y]); },
+      beginPath() { at = { x: 0, y: 0, r: 99 }; corners = []; }, stroke() {},
+      moveTo(x: number, y: number) { corners.push([x, y]); },
+      lineTo(x: number, y: number) { lines.push([x, y]); corners.push([x, y]); },
       arc(x: number, y: number, r: number) { at = { x, y, r }; },
-      fill() { if (at.r < 10) dots.push({ x: at.x, y: at.y, colour: context.fillStyle }); },
+      fill() { if (corners.length === 4) diamonds.push({ corners, colour: context.fillStyle }); if (at.r < 10) dots.push({ x: at.x, y: at.y, colour: context.fillStyle }); },
     };
     vi.spyOn(FakeElement.prototype, 'getContext').mockReturnValue(context);
   });
@@ -119,6 +142,16 @@ describe('ScannerDisplay', () => {
       { x: CENTRE + RADIUS / 2, y: CENTRE, colour: '#ffff00' },
       { x: CENTRE, y: CENTRE + RADIUS / 2, colour: '#ffff00' },
     ]);
+  });
+
+  it('a starbase is a blue diamond, larger than the dot of an enemy, and on the rim when it is out of range', () => {
+    show({ ...target(0, -45, true), isStarbase: true }, target(50, 0));
+    const y = CENTRE - RADIUS / 2;
+    expect(diamonds).toEqual([{ corners: [[CENTRE, y - 5], [CENTRE + 5, y], [CENTRE, y + 5], [CENTRE - 5, y]], colour: '#3399ff' }]);
+    expect(dots).toHaveLength(1);
+    diamonds = [];
+    show({ ...target(0, -500), isStarbase: true });
+    expect(diamonds[0].corners[1][1]).toBeCloseTo(CENTRE - RADIUS);
   });
 
   it('an enemy out of range is on the rim, in its direction', () => {

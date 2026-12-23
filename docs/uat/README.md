@@ -99,9 +99,10 @@ without it. No file comes from another server. (Not on iOS)
 A click, a tap or Enter leads back to the menu. (Not on iOS. Journey `no-webgl`)
 
 **Flying.** Turning right moves everything on the screen to the left. W and up arrow move the view **up**. Speed 0 to 9; stars
-stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Speed hardly
-moves enemies: a fifth of it per frame, but only between two maneuvers. A maneuver ends at the place chosen at its start
-(`SCNAction.move(to:)` in `HumonShip.swift`).
+stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Flying
+at enemies brings the ship closer to them, the faster the sooner, also while they fly a maneuver. They give way at about 20 units, and one
+behind the ship keeps up with it (`GAIN` in `src/combat/CombatManager.ts`). On iOS a maneuver ends at the place chosen at its start, whatever
+the ship does (`SCNAction.move(to:)` in `HumonShip.swift`), so speed hardly counts there. Changing the speed makes no beep, unlike on iOS.
 
 **Energy.** 10000 at the start. One point goes every 60 frames as Cadet, every 20 with shields; higher speed and difficulty cost
 more (`ZylonShip.swift`). Below 1 the game is over.
@@ -127,13 +128,15 @@ looks like a Scout. All show the player their nose; on iOS the Scout lies on its
 come in the background (`src/models/ModelLibrary.ts`). A ship or station that appears earlier has a simple shape, red or blue-grey, and
 keeps it until it is gone. Without the files everything has simple shapes, and the console names them. The hit boxes are the same for both.
 
-**Shields (F).** Blue tint while up. A hit flashes them and takes 5 times the difficulty off their strength (`zylonShipHitBy()`),
-and the voice says what is left (iOS has the files, but never plays them). At 0: SHIELD FAILURE!, blinking, with `alert` every 2 seconds, until
-a warp, and they are destroyed until a starbase repairs them. A hit without shields ends the game.
+**Shields (F).** Blue tint while up. A hit flashes them, bursts into blue sparks where the torpedo came from
+(iOS has `zylonSurvivableBoom()` for that, but never calls it), and takes 5 times the difficulty off their strength (`zylonShipHitBy()`),
+and the voice says what is left (iOS has the files, but never plays them). At 0: SHIELD FAILURE!, blinking until a warp, with `alert` once (on iOS every 2 seconds),
+ and they are destroyed until a starbase repairs them. A hit without shields ends the game.
 
 **Galactic map (G).** Quadrant buttons, slider, click or arrow keys choose the target; Enter or ENGAGE WARP goes there.
 A warp costs the distance in sectors times the difficulty; one to the own sector is refused with `torpedo_fail`. The game
-goes on behind the map: shields still work there, but not fire, speed, view and steering. ALL says "galactic map" without a beep.
+goes on behind the map: shields still work there, but not fire, speed, view and steering. The quadrant buttons and ALL only speak, without a beep (on iOS the
+quadrants also beep).
 It opens as the disc of iOS (`GalaxyMapDisplay.swift`), and 2D swaps it for the flat grid, with the same target, quadrant and colours.
 The game remembers the choice until it ends. Alpha is the outer arc, in front, and column 1 is on the left. Dragging turns it a
 degree per pixel, so that the near side follows the finger, and tilts it a little; pinching or the wheel zooms from 0.75 to 1.2.
@@ -151,7 +154,8 @@ checks each of these screens at the same sizes: letters of at least 14 px, butto
 prologue scrolls by itself while it is typed, and by finger; help scrolls too. In a desktop window from 1280 x 720 on, letters and
 buttons follow the width of the window as before (`src/ui/layout.css`).
 
-**Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Then the voice names the sector as the HUD does:
+**Warp.** Speed 9 and a tunnel for 6 seconds, no steering and no firing. Blue and white streaks rush past inside the tunnel, unless the player
+wants less motion (`src/scene/WarpStreaks.ts`; not on iOS). Then the voice names the sector as the HUD does:
 "entering sector, gamma, zero, two" (`enterSector()`).
 
 **Starbase.** Straight ahead and upright, speed 0. "Standby for repairs" after 2 seconds, typed with a rattle, a beam in red and blue after
@@ -163,7 +167,7 @@ Turning away changes nothing. Warping away ends it without a repair. So does sho
 fire some hits do not flash. With reduced motion each is one soft change. The journey `page-flicker` films them together with torpedoes and an explosion.
 
 **Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
-on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too. A starbase has no dot. Both are hidden during a warp
+on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too. A starbase is a blue diamond (not on iOS). Both are hidden during a warp
 and behind the map, and come back afterwards.
 
 **Pause (P).** Everything stands still, sound too, and PAUSED is shown, until P is pressed again, or RESUME, or Start on a gamepad. Only these and H work meanwhile.
@@ -183,8 +187,9 @@ explosion. The screen flashes white four times (`finalFlash()`), or fades once w
 result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
 
 **Going on.** A click or a tap anywhere, or Enter, goes one screen on: from the prologue to the game, from the 2 seconds after the end
-to the result, and from the result to the menu. Not in the first half second after the end nor in the first 1.5 seconds of the result,
-because the player may still be firing or tap once too often, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
+to the result, and from the result to the menu. While the result is typed, the first press shows all of it, and the next one leaves.
+Not in the first half second after the end, nor by a press less than half a second after another on the result,
+because the player may still be firing, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
 what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
 
 **God mode.** Hidden: neither the help, nor the main README, nor any text of the game may name it. (Not on iOS. Journeys `god-mode` and

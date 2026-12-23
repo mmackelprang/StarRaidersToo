@@ -55,4 +55,10 @@ export async function run(game) {
   game.expect('and stays for 4 seconds, with the beam', (await at(11.9)).repairBeam && await game.shows('Repairs completed'), await game.text());
   state = await at(12.1);
   game.expect('after 12 seconds message and beam are gone', !await game.shows('Repairs') && !state.repairBeam, [await game.text(), state.repairBeam]);
+  await game.press('t');
+  await game.step(2);
+  await game.screenshot('scanner');
+  // The upper half of the scanner, whose middle is at 70, 295
+  const diamond = (await game.colours({ x: 10, y: 235, width: 120, height: 58 })).filter(c => c === 0x3399ff).length;
+  game.expect('the scanner shows the starbase ahead, as blue as the map', state.station && diamond > 25, `${diamond} blue pixels`);
 }

@@ -35,7 +35,7 @@ describe('Keys', () => {
   it.each([
     ['Space', 'fire'], ['KeyF', 'shields'], ['KeyV', 'view'], ['KeyG', 'map'], ['KeyT', 'tactical'], ['KeyH', 'help'], ['KeyP', 'pause'],
     ['F10', 'viewer'], ['Enter', 'warp'], ['NumpadEnter', 'warp'], ['Digit0', 'speed 0'], ['Digit9', 'speed 9'], ['Numpad3', 'speed 3'],
-    ['Equal', 'change 1 false'], ['NumpadAdd', 'change 1 false'], ['Minus', 'change -1 false'], ['NumpadSubtract', 'change -1 false'],
+    ['Equal', 'change 1'], ['NumpadAdd', 'change 1'], ['Minus', 'change -1'], ['NumpadSubtract', 'change -1'],
     ['ArrowLeft', 'target -1'], ['ArrowRight', 'target 1'], ['ArrowUp', 'target -16'], ['ArrowDown', 'target 16'],
   ])('%s calls %s', (code, call) => {
     const { log } = setUp();
@@ -49,8 +49,8 @@ describe('Keys', () => {
     expect(log).toEqual([]);
     press('Space', true);
     press('ArrowRight', true);
-    press('Equal', true); // Says so, because only the first change beeps
-    expect(log).toEqual(['fire', 'target 1', 'change 1 true']);
+    press('Equal', true);
+    expect(log).toEqual(['fire', 'target 1', 'change 1']);
   });
 
   it.each(['Enter', 'NumpadEnter'])('%s does not also press the map button that was clicked last', (code) => {
@@ -92,7 +92,7 @@ describe('Keys', () => {
     const { log } = setUp();
     press('Equal', false, { shiftKey: true });
     press('KeyF', false, { shiftKey: true });
-    expect(log).toEqual(['change 1 false', 'shields']);
+    expect(log).toEqual(['change 1', 'shields']);
   });
 
   it('a new game does not double them, and the old one no longer acts', () => {

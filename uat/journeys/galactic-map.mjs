@@ -33,7 +33,7 @@ export async function run(game) {
   await game.click('ALPHA');
   state = await game.step(1);
   const said = (await game.sounds()).join();
-  game.expect('a quadrant button goes to that quadrant, beeps and names it', state.target < 32 && said === 'beep,AlphaSector', [state.target, said]);
+  game.expect('a quadrant button goes to that quadrant and names it, without a beep', state.target < 32 && said === 'AlphaSector', [state.target, said]);
   await game.click('ALL');
   const announced = (await game.sounds()).join();
   game.expect('ALL says "galactic map"', announced === 'galacticMap', announced);

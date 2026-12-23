@@ -114,7 +114,7 @@ describe.each([
     return { ...parts, enemy };
   }
 
-  it.each([0, 9])('a maneuver ends at the target chosen at its start, at speed %i', (speed) => {
+  it.each([[0, 0], [2, 9], [5, 22.5]])('a maneuver ends at the target chosen at its start, and the ship gains a part of its speed on it: %i', (speed, gained) => {
     const { combat, ship, enemy } = setUpPredictableEnemy();
     ship.currentSpeed = speed;
     // The first frame still moves it by speed, then chooses the target
@@ -122,7 +122,60 @@ describe.each([
     const start = seenAt(enemy);
     expectClose(start, new Vector3(5, 0, -75 + speed / 5));
     for (let i = 0; i < 150; i++) combat.update(ship, 1, 1 / 60);
-    expectClose(seenAt(enemy), start.add(new Vector3(-30, 0, 7.5)));
+    expectClose(seenAt(enemy), start.add(new Vector3(-30, 0, 7.5 + gained)));
+  });
+
+  it('a change of the speed counts at once, also during a maneuver', () => {
+    const { combat, ship, enemy } = setUpPredictableEnemy();
+    ship.currentSpeed = 0;
+    for (let i = 0; i < 76; i++) combat.update(ship, 1, 1 / 60);
+    const before = seenAt(enemy).z;
+    ship.currentSpeed = 5;
+    for (let i = 0; i < 75; i++) combat.update(ship, 1, 1 / 60);
+    expect(seenAt(enemy).z - before).toBeCloseTo(3.75 + 75 * 0.15, 3);
+  });
+
+  /** Steps until an enemy that starts far ahead is within 25 */
+  function stepsUntilNear(speed: number, seed: number): number {
+    vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed));
+    const { combat, sector, ship } = setUp();
+    combat.spawnEnemies([ShipType.Scout]);
+    placeAsSeen(sector, combat.activeEnemies[0], new Vector3(0, 0, -90));
+    ship.currentSpeed = speed;
+    let steps = 0;
+    while (seenAt(combat.activeEnemies[0]).z < -25 && steps < 5000) {
+      combat.update(ship, 1, 1 / 60);
+      steps += 1;
+    }
+    return steps;
+  }
+
+  it('flying at enemies helps: the faster, the sooner the ship is near them', () => {
+    const mean = (speed: number) => [1, 2, 3, 4, 5, 6].reduce((sum, seed) => sum + stepsUntilNear(speed, seed) / 6, 0);
+    const [still, slow, fast] = [0, 2, 9].map(mean);
+    expect(slow).toBeLessThan(0.8 * still);
+    expect(fast).toBeLessThan(0.4 * still);
+  });
+
+  it.each([1, 2, 3, 4])('and at full speed they give way before the ship runs into them, seed %i', (seed) => {
+    vi.spyOn(Math, 'random').mockImplementation(seededRandom(seed));
+    const { combat, ship } = setUp();
+    combat.spawnEnemies([ShipType.Scout]);
+    ship.currentSpeed = 9;
+    let ahead = 0;
+    for (let i = 0; i < 3600; i++) {
+      combat.update(ship, 1, 1 / 60);
+      if (seenAt(combat.activeEnemies[0]).z < 0) ahead += 1;
+    }
+    expect(ahead).toBeGreaterThanOrEqual(3600 * 0.95);
+  });
+
+  it('nobody loses an enemy behind the ship by flying away', () => {
+    const { combat, sector, ship, enemy } = setUpPredictableEnemy();
+    placeAsSeen(sector, enemy, new Vector3(5, 0, 60));
+    ship.currentSpeed = 9;
+    for (let i = 0; i < 152; i++) combat.update(ship, 1, 1 / 60);
+    expect(seenAt(enemy).z).toBeLessThan(60);
   });
 
   it('an enemy maneuvers and counts down to its first shot while it still grows', () => {

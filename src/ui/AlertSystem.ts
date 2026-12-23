@@ -2,8 +2,8 @@
  * Alert system — blinking text with a sound.
  * iOS: activateAlert(), alert() and deactivateAlert() in HUD.swift
  *
- * Every second the text goes or comes back, and each time it comes back `alert` plays.
- * The seconds are those of the game, so a pause stops both.
+ * Every second the text goes or comes back. `alert` plays once, the first time it comes back. On iOS it goes on
+ * every 2 seconds until the end, and the owner does not want that. The seconds are those of the game, so a pause stops both.
  */
 
 import { AudioManager } from '@/audio/AudioManager';
@@ -52,7 +52,7 @@ export class AlertSystem {
     parentElement.appendChild(this.container);
   }
 
-  /** Show a text that blinks, with the sound from its first return on */
+  /** Show a text that blinks, with one sound at its first return */
   activateAlert(message: string): void {
     this.active = true;
     this.steps = 0;
@@ -66,9 +66,9 @@ export class AlertSystem {
     this.steps += 1;
     if (this.steps % STEPS_PER_CHANGE !== 0) return;
 
-    const isBack = (this.steps / STEPS_PER_CHANGE) % 2 === 0;
-    this.alertText.style.visibility = isBack ? 'visible' : 'hidden';
-    if (isBack) this.playSound();
+    const changes = this.steps / STEPS_PER_CHANGE;
+    this.alertText.style.visibility = changes % 2 === 0 ? 'visible' : 'hidden';
+    if (changes === 2) this.playSound();
   }
 
   private playSound(): void {

@@ -108,6 +108,31 @@ describe('An explosion', () => {
   });
 });
 
+describe('A torpedo on the shields', () => {
+  it('bursts in its direction, and stays there on the ship while that turns and flies', () => {
+    const { sector, explosions, systems, seen } = setUp();
+    sector.applyJoystickInput(0.4, 1);
+    explosions.shield(new Vector3(0, 3, -4));
+    expect(systems().map(({ name }) => name)).toEqual(['shieldExplosion']);
+    expectNear(seen(), new Vector3(0, 7.2, -9.6));
+    sector.applyJoystickInput(0.4, 1);
+    for (let i = 0; i < 20; i++) explosions.update(9);
+    expectNear(seen(), new Vector3(0, 7.2, -9.6));
+  });
+
+  it('is seen, blue, and over within a second and a half', () => {
+    const { explosions, systems } = setUp();
+    explosions.shield(new Vector3(0, 0, -5));
+    for (let i = 0; i < 20; i++) explosions.update(0);
+    const { particles } = systems()[0];
+    expect(particles.length).toBeGreaterThan(20);
+    for (const { color } of particles) expect(color.b).toBeGreaterThanOrEqual(2 * color.r);
+    expect(Math.max(...particles.map(({ color }) => color.b))).toBeGreaterThan(0.15);
+    for (let i = 20; i < 90; i++) explosions.update(0);
+    expect(systems()).toEqual([]);
+  });
+});
+
 describe('The time of an explosion', () => {
   /** Draws at some frame rate, and tells after how many seconds of the game nothing is left */
   async function lasts(framesPerSecond: number, pauseFrames = 0) {

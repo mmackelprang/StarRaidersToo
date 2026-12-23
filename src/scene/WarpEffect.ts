@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController.resetWarpgrid() and performWarp().
  *
  * Creates a tube/cylinder with a grid texture that rushes toward the camera
- * to simulate a warp tunnel. PostProcessing blurs the picture meanwhile.
+ * to simulate a warp tunnel, with streaks of light. PostProcessing blurs the picture meanwhile.
  *
  * Game decides when a warp starts and ends, and feeds the time with update().
  */
@@ -15,6 +15,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { WarpStreaks } from '@/scene/WarpStreaks';
+import { prefersReducedMotion } from '@/ui/FlashLimit';
 
 /** The tunnel flies past the camera from one end to the other, again and again */
 const START_Z = -300;
@@ -24,6 +26,7 @@ const SECONDS_TO_PASS = 3;
 export class WarpEffect {
   private tunnel: Mesh;
   private material: StandardMaterial;
+  private streaks: WarpStreaks;
   private isActive = false;
   private seconds = 0;
 
@@ -59,6 +62,7 @@ export class WarpEffect {
     this.tunnel.position = new Vector3(0, 0, START_Z);
     this.tunnel.rotation.x = Math.PI / 2; // Align tube along Z-axis
     this.tunnel.isVisible = false;
+    this.streaks = new WarpStreaks(scene);
   }
 
   start(): void {
@@ -66,6 +70,8 @@ export class WarpEffect {
     this.seconds = 0;
     this.tunnel.position.z = START_Z;
     this.tunnel.isVisible = true;
+    this.streaks.show(0);
+    this.streaks.visible = !prefersReducedMotion();
   }
 
   /** Per-step update. Does nothing unless a warp was started */
@@ -74,11 +80,13 @@ export class WarpEffect {
     this.seconds += deltaSeconds;
     const passed = (this.seconds % SECONDS_TO_PASS) / SECONDS_TO_PASS;
     this.tunnel.position.z = START_Z + (END_Z - START_Z) * passed;
+    this.streaks.show(this.seconds);
   }
 
   stop(): void {
     this.isActive = false;
     this.tunnel.isVisible = false;
+    this.streaks.visible = false;
   }
 
   get active(): boolean {
@@ -88,6 +96,7 @@ export class WarpEffect {
   dispose(): void {
     this.stop();
     this.tunnel.dispose();
+    this.streaks.dispose();
     this.material.dispose();
   }
 }

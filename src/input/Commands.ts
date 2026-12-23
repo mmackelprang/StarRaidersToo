@@ -104,17 +104,16 @@ export class Commands {
     this.targets.sounds.beep();
   }
 
-  /** iOS: speedChanged(). `held` is for the repeats of a held key: they change the speed without a beep */
-  setSpeed(speed: number, held = false): void {
-    const { ship, sounds } = this.targets;
+  /** iOS: speedChanged(), which also beeps. The owner does not want that: the engine is heard */
+  setSpeed(speed: number): void {
+    const { ship } = this.targets;
     const wanted = Math.max(0, Math.min(MAX_SPEED, speed));
     if (!this.allowed.fly || wanted === ship.currentSpeed) return;
     ship.currentSpeed = wanted;
-    if (!held) sounds.beep();
   }
 
-  changeSpeed(delta: 1 | -1, held = false): void {
-    this.setSpeed(this.targets.ship.currentSpeed + delta, held);
+  changeSpeed(delta: 1 | -1): void {
+    this.setSpeed(this.targets.ship.currentSpeed + delta);
   }
 
   /** Warp to the target chosen on the open map */

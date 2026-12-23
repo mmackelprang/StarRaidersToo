@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController combat methods.
  *
  * Each frame:
- *   1. Move enemies between maneuvers by the ship's speed, update their AI (maneuver + fire decision)
+ *   1. Move enemies by the ship's speed, during a maneuver by a part of it, update their AI (maneuver + fire decision)
  *   2. Update torpedo positions
  *   3. Check collisions
  *   4. Process hits (damage, explosions, cleanup)
@@ -23,13 +23,21 @@ import type { Sighting } from '@/scene/Sight';
 import { Constants } from '@/core/Constants';
 import { ShipType, ViewMode } from '@/core/types';
 
+/**
+ * Enemies see the player coming and give way: during a maneuver the ship gains only this part of its speed on them.
+ * On iOS it gains nothing at all, so flying at them is of no use.
+ */
+const GAIN = 0.15;
+/** Nearer than this they no longer let the ship gain on them. From here on their maneuvers lead away, see HumonShip */
+const NEAREST_Z = -20;
+
 export interface CombatCallbacks {
   onPlayerDestroyed: (cause: string) => void;
   /** `at` is where the player sees it */
   onEnemyDestroyed: (enemy: HumonShip, at: Vector3) => void;
   onStationDestroyed: (station: ZylonStation, at: Vector3) => void;
-  /** In god mode also without shields */
-  onPlayerShieldHit: () => void;
+  /** In god mode also without shields. `at` is where the player sees the torpedo */
+  onPlayerShieldHit: (at: Vector3) => void;
   /** The hit just reported by onPlayerShieldHit destroyed the shields */
   onShieldsFailed: () => void;
   onSectorCleared: () => void;
@@ -149,13 +157,15 @@ export class CombatManager {
       this.station.update(deltaSeconds, this.sector.upright());
     }
 
-    // The ship stays at the origin, so its speed brings the enemies closer. Not during a
-    // maneuver: that ends at a fixed target, as SCNAction.move(to:) does
+    // The ship stays at the origin, so its speed brings the enemies closer, and those ahead also during a maneuver.
+    // An enemy behind keeps up with the ship. So nobody can lose one by flying away
     const approach = this.sector.toLocal(new Vector3(0, 0, ship.currentSpeed / 5));
+    const gain = approach.scale(GAIN);
 
     // Update enemy AI
     for (const enemy of this.enemies) {
-      if (enemy.currentManeuverType === ManeuverType.FullStop) enemy.position.addInPlace(approach);
+      if (enemy.currentManeuverType === ManeuverType.FullStop) enemy.carry(approach);
+      else if (this.sector.toWorld(enemy.position).z < NEAREST_Z) enemy.carry(gain);
       const wantsToFire = enemy.maneuver(this.sector);
       enemy.lookAtPlayer();
 
@@ -208,10 +218,11 @@ export class CombatManager {
     event: CollisionEvent,
     difficultyScalar: number,
   ): boolean {
+    const at = event.torpedo.position.clone();
     this.torpedoPool.remove(event.torpedo);
 
     if (ship.godMode) {
-      this.callbacks.onPlayerShieldHit();
+      this.callbacks.onPlayerShieldHit(at);
       return false;
     }
 
@@ -228,7 +239,7 @@ export class CombatManager {
 
     ship.takeDamage();
 
-    this.callbacks.onPlayerShieldHit();
+    this.callbacks.onPlayerShieldHit(at);
     if (!ship.shieldsAreUp) this.callbacks.onShieldsFailed();
     return false;
   }

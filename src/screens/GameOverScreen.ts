@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController.endGame().
  *
  * Shows cause message + rank at 0.05s/char speed.
- * Restart button appears after 6 seconds. A click or tap anywhere, or Enter, does the same, and earlier.
+ * Restart button appears after 6 seconds. A click or tap anywhere, or Enter, shows all of it at once, and the next one leaves.
  */
 
 import type { AudioManager } from '@/audio/AudioManager';
@@ -12,8 +12,8 @@ import { onAnyPress } from '@/input/AnyPress';
 import { calculateRank } from '@/core/RankCalculator';
 import type { Screen } from '@/core/ScreenManager';
 
-/** Whoever tapped to get here, or still fires, must not tap the result away before reading it */
-const GUARD_SECONDS = 1.5;
+/** Whoever still fires must not tap the result away before reading it. A press so soon after another does not leave */
+const HAMMERING_SECONDS = 0.5;
 
 /** Delay before showing restart button (seconds) */
 const RESTART_BUTTON_DELAY = 6.0;
@@ -31,6 +31,9 @@ export class GameOverScreen implements Screen {
   private presses: AbortController | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private startTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Begin to type. Null once that has happened */
+  private type: (() => void) | null = null;
+  private lastPress = -Infinity;
 
   constructor(parent: HTMLElement, onRestart: () => void, audioManager: AudioManager) {
     this.onRestart = onRestart;
@@ -49,7 +52,7 @@ export class GameOverScreen implements Screen {
       'font-family:"Courier New",monospace;font-size:max(var(--text-min),1.5vw);min-height:var(--button-min);' +
       'padding:1vh 3vw;cursor:pointer;opacity:0;' +
       'transition:opacity 1s ease;pointer-events:none;z-index:110;';
-    this.restartButton.addEventListener('click', () => this.leave());
+    this.restartButton.addEventListener('click', () => this.pressButton());
     this.container.appendChild(this.restartButton);
 
     this.hint = document.createElement('div');
@@ -80,15 +83,37 @@ export class GameOverScreen implements Screen {
       `Posthumous Rank: ${rank}`;
 
     // Start typewriter after brief delay
-    this.startTimer = setTimeout(() => {
+    this.type = () => {
+      this.type = null;
       this.telemetry.writeMessage(message, GAME_OVER_CHAR_SPEED);
-    }, TYPEWRITER_START_DELAY * 1000);
+    };
+    this.startTimer = setTimeout(() => this.type?.(), TYPEWRITER_START_DELAY * 1000);
 
     // Show restart button after delay
-    this.restartTimer = setTimeout(() => {
-      this.restartButton.style.opacity = '1';
-      this.restartButton.style.pointerEvents = 'auto';
-    }, RESTART_BUTTON_DELAY * 1000);
+    this.restartTimer = setTimeout(() => this.showButton(), RESTART_BUTTON_DELAY * 1000);
+  }
+
+  private showButton(): void {
+    this.restartButton.style.opacity = '1';
+    this.restartButton.style.pointerEvents = 'auto';
+  }
+
+  private press(): void {
+    const now = performance.now();
+    const isHammering = now - this.lastPress < HAMMERING_SECONDS * 1000;
+    this.lastPress = now;
+    if (this.type || this.telemetry.isWriting) {
+      this.type?.();
+      this.telemetry.complete();
+      this.showButton();
+    } else if (!isHammering) {
+      this.leave();
+    }
+  }
+
+  /** A click or tap on it has just gone through press(), which decides. Space or a screen reader makes only a click */
+  private pressButton(): void {
+    if (performance.now() - this.lastPress >= HAMMERING_SECONDS * 1000) this.leave();
   }
 
   /** The change of the screens is over. Before that, showWithResults() has begun to type */
@@ -98,10 +123,11 @@ export class GameOverScreen implements Screen {
     this.hint.textContent = window.matchMedia('(pointer: coarse)').matches ? 'TAP TO CONTINUE' : 'ENTER OR CLICK TO CONTINUE';
     this.presses?.abort();
     this.presses = new AbortController();
-    onAnyPress(() => this.leave(), this.presses.signal, GUARD_SECONDS);
+    this.lastPress = -Infinity;
+    onAnyPress(() => this.press(), this.presses.signal);
   }
 
-  /** Once: a click on the button is also a click on the page */
+  /** Once */
   private leave(): void {
     if (!this.presses) return;
     this.stop();
@@ -121,6 +147,7 @@ export class GameOverScreen implements Screen {
   private stop(): void {
     this.presses?.abort();
     this.presses = null;
+    this.type = null;
     this.telemetry.abort();
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
