@@ -205,7 +205,7 @@ down instead of jumping ahead.
 
 **The end.** No enemies left is a victory; no starbases, no energy or a hit without shields is a defeat, with a last
 explosion. The screen flashes white four times (`finalFlash()`), or fades once with reduced motion. After 2 seconds the
-result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
+result is typed with a rank, which is called posthumous only if the ship was destroyed (on iOS always). RETURN TO BASE appears after 6 seconds, and a new game starts clean.
 
 **Going on.** A click or a tap anywhere, or Enter, goes one screen on: from the prologue to the game, from the 2 seconds after the end
 to the result, and from the result to the menu. While the result is typed, the first press shows all of it, and the next one leaves.

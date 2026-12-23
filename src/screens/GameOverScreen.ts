@@ -9,7 +9,7 @@
 import type { AudioManager } from '@/audio/AudioManager';
 import { TelemetryDisplay, GAME_OVER_CHAR_SPEED } from '@/ui/TelemetryDisplay';
 import { onAnyPress } from '@/input/AnyPress';
-import { calculateRank } from '@/core/RankCalculator';
+import { calculateRank, rankLabel } from '@/core/RankCalculator';
 import type { Screen } from '@/core/ScreenManager';
 
 /** Whoever still fires must not tap the result away before reading it. A press so soon after another does not leave */
@@ -80,7 +80,7 @@ export class GameOverScreen implements Screen {
     const rank = calculateRank(occupiedSectorRatio, difficultyScalar);
     const message =
       `Zylon Command to all sectors. ${cause}\n\n` +
-      `Posthumous Rank: ${rank}`;
+      `${rankLabel(cause)}: ${rank}`;
 
     // Start typewriter after brief delay
     this.type = () => {

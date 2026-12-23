@@ -38,3 +38,9 @@ export const END_GAME_CAUSES = {
   playerDestroyed: 'Prototype defense ship destroyed by Humon Fire',
   energyDepleted: 'Prototype defense ship destroyed due to GridWarp core containment failure',
 } as const;
+
+/** What the rank is called. On iOS it is posthumous after a victory too, and after the loss of the last starbase */
+export function rankLabel(cause: string): string {
+  const isShipLost = cause === END_GAME_CAUSES.playerDestroyed || cause === END_GAME_CAUSES.energyDepleted;
+  return isShipLost ? 'Posthumous Rank' : 'Rank';
+}
