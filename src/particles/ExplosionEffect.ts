@@ -4,13 +4,15 @@
  * Explosion.scnp and StationExplosion.scnp. Their sizes and order of colours are not: drawn like that here, the end
  * of a ship is a few dark red dots that nobody notices.
  *
- * They are part of the sector: they turn with it, and come closer with the speed of the ship.
+ * They are part of the sector: they turn with it, and come closer with the speed of the ship. Sparks near the camera are
+ * dim, see CloseUp.
  */
 
 import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { CloseUp } from '@/particles/CloseUp';
 import { GameParticles } from '@/particles/GameParticles';
 import type { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { randRange } from '@/utils/MathUtils';
@@ -50,7 +52,7 @@ class Explosion {
   private readonly middle: Mesh;
   private readonly particles: GameParticles;
 
-  constructor(scene: Scene, sector: SectorObjectsNode, at: Vector3, look: Look) {
+  constructor(scene: Scene, sector: SectorObjectsNode, at: Vector3, look: Look, closeUp: CloseUp) {
     this.middle = new Mesh(look.name, scene); // Without a shape
     this.middle.parent = sector.node;
     this.middle.position = sector.toLocal(at);
@@ -66,6 +68,12 @@ class Explosion {
     particles.maxEmitPower = SPEED;
     for (const [life, red, green, blue] of FIRE) particles.addColorGradient(life, new Color4(red, green, blue, 1));
     for (const [life, part] of SHRINKING) particles.addSizeGradient(life, part * look.size);
+    // Babylon.js sets light and size with this, in every step and once more when it draws
+    const setAnew = particles.updateFunction;
+    particles.updateFunction = (sparks) => {
+      setAnew(sparks);
+      closeUp.dim(sparks);
+    };
     particles.start();
     this.particles = particles;
   }
@@ -87,6 +95,7 @@ class Explosion {
 /** All explosions of the sector. Positions are where the player sees them */
 export class Explosions {
   private running: Explosion[] = [];
+  private readonly closeUp = new CloseUp();
 
   constructor(private readonly scene: Scene, private readonly sector: SectorObjectsNode) {}
 
@@ -100,8 +109,9 @@ export class Explosions {
     }
   }
 
-  /** Call it in every step of the game, after the ship has turned */
-  update(shipSpeed: number): void {
+  /** Call it in every step of the game, after the ship has turned. Torpedoes of enemies flash too */
+  update(shipSpeed: number, enemyTorpedoes = 0): void {
+    this.closeUp.update(shipSpeed, this.sector.node.rotationQuaternion!, this.running.length, enemyTorpedoes);
     const movement = this.sector.toLocal(new Vector3(0, 0, shipSpeed / 10));
     this.running = this.running.filter((explosion) => {
       const goesOn = explosion.step(movement);
@@ -117,6 +127,6 @@ export class Explosions {
   }
 
   private start(at: Vector3, look: Look): void {
-    this.running.push(new Explosion(this.scene, this.sector, at, look));
+    this.running.push(new Explosion(this.scene, this.sector, at, look, this.closeUp));
   }
 }

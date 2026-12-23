@@ -258,6 +258,11 @@ export class CombatManager {
     return this.enemies.length;
   }
 
+  /** Torpedoes of enemies in flight */
+  get enemyTorpedoCount(): number {
+    return this.torpedoPool.humonCount;
+  }
+
   get activeEnemies(): readonly HumonShip[] {
     return this.enemies;
   }

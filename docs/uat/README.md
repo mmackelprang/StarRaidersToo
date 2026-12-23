@@ -109,6 +109,9 @@ When several enemy torpedoes hit within about a second, the flames of each one a
 **Enemies.** They appear ahead one second after arrival and grow for 1.5 seconds. From the first frame, while still growing, they
 weave and count down to their first shot. Their torpedoes home in on you.
 A hit destroys one with an explosion, and the galaxy has one ship less. After the last one SECTOR CLEARED appears.
+From a distance an explosion is bright. Sparks near the ship are dim and small, and right at the window they vanish: they must not flash
+more than three times a second in an area that is not safe. That begins farther away at a high speed, in a turn and when several explode,
+and with reduced motion (`src/particles/CloseUp.ts`; not on iOS).
 
 **Shapes.** Scout, Destroyer and station are the models of iOS. The Fighter has the model that iOS has for it but never shows: there it
 looks like a Scout. All show the player their nose; on iOS the Scout lies on its face, because its file has another axis for up. The models

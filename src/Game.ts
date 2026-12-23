@@ -536,7 +536,7 @@ export class Game {
       // Phase 4: Combat update
       this.combatManager.update(this.ship, difficultyScalar(this.difficulty), GameClock.STEP);
       this.repairBeam?.update(GameClock.STEP);
-      this.explosions.update(this.ship.currentSpeed);
+      this.explosions.update(this.ship.currentSpeed, this.combatManager.enemyTorpedoCount);
     }
     this.ship.updateShipSystems(difficultyScalar(this.difficulty));
     this.alertSystem.update();

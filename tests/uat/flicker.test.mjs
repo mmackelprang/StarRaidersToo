@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELLS, change, flickerOf, isCalm } from '../../uat/lib/flicker.mjs';
+import { CELLS, change, flickerOf, isCalm, screenFlickerOf } from '../../uat/lib/flicker.mjs';
 
 const ORANGE_RED = [255, 60, 5];
 const [ORANGE, CYAN, BLACK] = [[255, 140, 20], [60, 200, 255], [0, 0, 0]];
@@ -40,5 +40,35 @@ describe('The check for flicker', () => {
   it('sees whether two pictures differ', () => {
     expect(change(disc(CYAN), disc(CYAN))).toBe(0);
     expect(change(disc(CYAN), disc(BLACK))).toBeGreaterThan(0.5);
+  });
+});
+
+describe('The check of the whole screen', () => {
+  const SCREEN = { width: 240, height: 180 };
+  /** 60 x 45 cells of black, with a square of so many cells in the lower right corner */
+  const corner = (edge, colour) => Buffer.from(Array.from({ length: 60 * 45 }, (_, i) =>
+    (i % 60 >= 60 - edge && Math.floor(i / 60) >= 45 - edge ? colour : BLACK)).flat());
+  const film = (perSecond, edge, on, off = BLACK) => {
+    const [bright, dark] = [corner(edge, on), corner(edge, off)];
+    return Array.from({ length: 90 }, (_, i) => ((i * perSecond / 60) % 1 < 0.5 ? bright : dark));
+  };
+  // A field is 20 x 15 cells, and a quarter of it may flash: 75 cells
+  it('finds what flashes in a corner, and tells how large it is', () => {
+    expect(screenFlickerOf(film(5, 10, ORANGE), SCREEN).general).toBeCloseTo(100 / 75, 1);
+    expect(screenFlickerOf(film(5, 5, ORANGE), SCREEN).general).toBeCloseTo(25 / 75, 1);
+  });
+
+  it('counts no more than a field at once', () => {
+    expect(screenFlickerOf(film(5, 45, ORANGE), SCREEN).general).toBe(4);
+  });
+
+  it('finds saturated red that hardly changes in brightness', () => {
+    const { general, red } = screenFlickerOf(film(5, 10, [150, 0, 0], [60, 0, 0]), SCREEN);
+    expect(general).toBe(0);
+    expect(red).toBeGreaterThan(1);
+  });
+
+  it('lets three flashes per second pass', () => {
+    expect(screenFlickerOf(film(3, 45, ORANGE_RED), SCREEN)).toEqual({ general: 0, red: 0 });
   });
 });
