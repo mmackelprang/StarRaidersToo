@@ -99,6 +99,8 @@ class SharingMesh extends Mesh {
 }
 
 class Glow extends SharingMesh {
+  /** See TorpedoModel */
+  quiet = 0;
   readonly moment: Moment = { flight: new Vector3(0, 0, -1), drift: [0, 0, 0, 0], phases: [0, 0], arcs: [], bends: [] };
 
   constructor(parent: TransformNode, material: Material) {
@@ -121,6 +123,7 @@ class Glow extends SharingMesh {
     effect.setFloat2('phases', ...phases);
     effect.setArray4('arcs', arcs);
     effect.setArray2('bends', bends);
+    effect.setFloat('quiet', this.quiet);
     effect.setFloat('pictureHeight', this.getScene().getEngine().getRenderHeight());
   }
 }
@@ -135,7 +138,7 @@ class Paint {
     this.plain = createTorpedoMaterial(scene, isHumon);
     const material = new ShaderMaterial(isHumon ? 'torpedoFire' : 'torpedoElectricity', scene, 'torpedo', {
       attributes: ['position'],
-      uniforms: ['world', 'view', 'projection', 'flight', 'drift', 'phases', 'arcs', 'bends', 'pictureHeight'],
+      uniforms: ['world', 'view', 'projection', 'flight', 'drift', 'phases', 'arcs', 'bends', 'quiet', 'pictureHeight'],
       samplers: ['noise'],
       defines: isHumon ? ['FIRE'] : [],
       needAlphaBlending: true,
@@ -202,6 +205,15 @@ export class TorpedoModel {
     this.ball = new SharingMesh('torpedoBall', parent, this.paint.plain);
     CreateSphereVertexData({ diameter: 2 * RADIUS, segments: 6 }).applyToMesh(this.ball);
     this.glow = new Glow(parent, this.paint.glowing);
+  }
+
+  /** From 0 to 1: how far flames are drawn in to the ball, so that many torpedoes flash less. See TorpedoPool */
+  get quiet(): number {
+    return this.glow.quiet;
+  }
+
+  set quiet(quiet: number) {
+    this.glow.quiet = quiet;
   }
 
   /** As it looks after so many steps of 1/60 s, flying in this direction of the world */

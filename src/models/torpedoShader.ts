@@ -61,6 +61,8 @@ varying float vPixel;
 
 #ifdef FIRE
 
+uniform float quiet;
+
 /** The flames at one moment of their way: they move back, and away from the ball when we see it from ahead */
 float flames(float phase) {
   vec2 from = vPlace * mix(1.3 - .8 * phase, 1., vBack.z) - vBack.xy * (vBack.z * 6. * phase);
@@ -77,6 +79,7 @@ void main() {
   vec2 beside = vPlace - vBack.xy * clamp(along, 0., tail);
   beside += vBack.xy * (min(along, 0.) * vBack.z * .8); // The flight presses the flames in front against the ball
   float away = sqrt(dot(beside, beside) + .1) / mix(mix(2.9, 1.9, vBack.z), .8, burnt);
+  away *= 1. + .8 * quiet; // Close to the ball, and all in all smaller
 
   float turbulence = mix(flames(phases.x), flames(phases.y), abs(2. * phases.x - 1.)) - .5;
   float heat = 1. - away - .4 * burnt + turbulence * (1.3 + 1.7 * min(1., away + burnt));
@@ -90,7 +93,7 @@ void main() {
   colour = mix(colour, vec3(1., .98, .86), smoothstep(.72, 1., hot));
 
   float glow = max(0., 1. - away * .62) * (1. - burnt);
-  gl_FragColor = vec4(colour * flame + vec3(1., .2, .02) * glow * glow * .4, flame * .85);
+  gl_FragColor = vec4(colour * flame + vec3(1., .2, .02) * glow * glow * .4 * (1. - quiet), flame * .85);
 }
 
 #else

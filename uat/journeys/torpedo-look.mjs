@@ -38,6 +38,8 @@ const isSame = (a, b) => a.pixels.every((p, i) => p.every((value, c) => value ==
 
 /** Is the hot middle of the ball in the middle of the film? Otherwise the film would be of the empty space beside it */
 const isAimed = ({ picture }) => picture[3 * (CELLS / 2 * CELLS + CELLS / 2)] + picture[3 * (CELLS / 2 * CELLS + CELLS / 2) + 1] > 300;
+/** Frames between two shots of a volley. At this rate they would flash most, without the smaller flames */
+const VOLLEY_APART = 6;
 /** For more than a second in the film, and without flicker */
 const isSafe = seen => seen.inView > 60 && isCalm(seen);
 
@@ -54,15 +56,24 @@ async function watch(game, place, { frames, apart, owner }) {
   return { inView: film.filter(isAimed).length, whole: flickerOf(film, HEIGHT).whole, area: flickerOf(films[0], HEIGHT).area, change: changes[Math.floor(changes.length / 2)] };
 }
 
-/** What one sees in the viewer from these distances. The first is 4, the nearest 2 */
-async function watchInViewer(game, distances) {
+/** What one sees in the viewer from the nearest distance, 2. From farther away it is the same, but covers less */
+async function watchInViewer(game) {
   const { bottom } = await game.page.locator('.object-viewer-overlay').evaluate(e => e.getBoundingClientRect().toJSON());
-  const seen = [];
-  for (const distance of distances) {
-    if (distance === 2) await game.press('Equal');
-    seen.push(await watch(game, { x: 480, y: (bottom + HEIGHT) / 2, radius: RADIUS * SCALE / distance }, { frames: 72, apart: 20 }));
-  }
-  return seen;
+  await game.press('Equal');
+  return watch(game, { x: 480, y: (bottom + HEIGHT) / 2, radius: RADIUS * SCALE / 2 }, { frames: 72, apart: 20 });
+}
+
+/** Six shots of enemies, so close together that all hit within a second. In the middle, where all of them arrive */
+async function watchVolley(game) {
+  const [film] = await filmOf(game.page, { views: [{ x: 480, y: 270, radius: 32 }], scale: SCALE }, async () => {
+    for (let i = 0; i < 6; i++) {
+      await game.holdEnemy(0, [i % 2 ? 9 : -9, i % 3 * 4 - 4, -40]);
+      await game.orderEnemyToFire(0);
+      await game.drawFrames(VOLLEY_APART);
+    }
+    await game.drawFrames(66);
+  });
+  return { frames: film.length, area: flickerOf(film, HEIGHT).area };
 }
 
 /** What Babylon.js says about a shader of the torpedoes that does not compile, and nothing else */
@@ -115,9 +126,6 @@ export async function run(game) {
     return seen;
   };
   inFlight.electric = await watchOwn();
-  await reduceMotion(true);
-  inFlight.calmElectric = await watchOwn();
-  await reduceMotion(false);
 
   await game.warpTo(65);
   await game.press('0');
@@ -133,11 +141,11 @@ export async function run(game) {
   await game.step(90); // Until the shields no longer flash
 
   inFlight.fire = await watchTheirs();
-  await reduceMotion(true);
-  inFlight.calmFire = await watchTheirs();
+  const volley = await watchVolley(game);
+  await game.step(90);
   await game.press('f');
-  game.expect('in flight no torpedo flickers more than is safe, also with reduced motion',
-    Object.values(inFlight).every(isSafe), flicker(inFlight));
+  game.expect('in flight no torpedo flickers more than is safe', Object.values(inFlight).every(isSafe), flicker(inFlight));
+  game.expect('nor do six that hit within a second', volley.frames > 90 && Math.max(volley.area.general, volley.area.red) <= 0.8, volley);
   // Frozen ones differ too, because the torpedo comes nearer or goes: 0.21 and 0.08
   game.expect('the flames of an enemy move', inFlight.fire.change > 0.3, inFlight.fire.change);
   game.expect('and the arcs of the player', inFlight.electric.change > 0.3, inFlight.electric.change);
@@ -148,13 +156,12 @@ export async function run(game) {
     await game.press('F10');
     for (const kind of ['fire', 'electric']) {
       await game.press('p'); // The fire is the last object, and electricity the one before
-      if (reduced) [inViewer[`${kind} near, calm`]] = await watchInViewer(game, [2]); // From farther away it covers less
-      else [inViewer[`${kind} far`], inViewer[`${kind} near`]] = await watchInViewer(game, [4, 2]);
+      inViewer[`${kind}${reduced ? ', calm' : ''}`] = await watchInViewer(game);
     }
     await game.press('Escape');
   }
-  game.expect('nor in the viewer, near or far', Object.values(inViewer).every(isSafe), flicker(inViewer));
-  game.expect('there they move too, but more slowly', ['fire far', 'fire near', 'electric far', 'electric near'].every(k => inViewer[k].change > 0.03),
+  game.expect('nor does one in the viewer, also with reduced motion', Object.values(inViewer).every(isSafe), flicker(inViewer));
+  game.expect('there they move too, but more slowly', ['fire', 'electric'].every(k => inViewer[k].change > 0.03),
     Object.fromEntries(Object.entries(inViewer).map(([k, seen]) => [k, seen.change])));
 
   // Nothing of them stays

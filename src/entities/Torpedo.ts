@@ -41,6 +41,15 @@ export class Torpedo extends TransformNode {
     this.trail = createTrail(scene, this.model.ball);
   }
 
+  /** From 0 to 1: how small the flames are */
+  get quiet(): number {
+    return this.model.quiet;
+  }
+
+  set quiet(quiet: number) {
+    this.model.quiet = quiet;
+  }
+
   /** Where it goes in the next step */
   private nextMove(): Vector3 {
     if (this.torpType === TorpType.Zylon) return this.velocity; // Ballistic

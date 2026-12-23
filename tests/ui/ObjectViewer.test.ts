@@ -94,20 +94,29 @@ describe('The object viewer', () => {
     expect(scene.onBeforeRenderObservable.observers).toHaveLength(length);
   });
 
-  it('burns so slowly that it does not flicker: in a second not even half of what the flames do in one turn', () => {
+  /** In flight the pattern of a torpedo turns 2.3 times in a second. Seen for long and as large as here, that would flicker */
+  it.each([
+    { kind: 'fire', keys: ['KeyP'], least: 0.1, most: 0.35 },
+    { kind: 'electricity', keys: ['KeyP', 'KeyP'], least: 0.5, most: 1.3 },
+  ])('changes $kind more slowly than in flight', ({ keys, least, most }) => {
     vi.useFakeTimers();
     viewer.enter();
-    press('KeyP');
+    keys.forEach(press);
     const phase = () => {
       scene.render();
       const glow = scene.getTransformNodeByName('objectViewerContainer')!.getChildMeshes().find(({ name }) => name === 'torpedoGlow');
       return (glow as unknown as { moment: { phases: number[] } }).moment.phases[0];
     };
-    const before = phase();
-    vi.advanceTimersByTime(1000);
-    const moved = (phase() - before + 1) % 1;
-    expect(moved).toBeGreaterThan(0.05);
-    expect(moved).toBeLessThan(0.5);
+    // In small steps, because the phase begins again at 0 after each turn
+    let turns = 0;
+    for (let ms = 0, before = phase(); ms < 1000; ms += 50) {
+      vi.advanceTimersByTime(50);
+      const now = phase();
+      turns += (now - before + 1) % 1;
+      before = now;
+    }
+    expect(turns).toBeGreaterThan(least);
+    expect(turns).toBeLessThan(most);
   });
 
   it('shows nothing of the game, such as torpedoes and their trails, and leaves it as it was', () => {
