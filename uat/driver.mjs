@@ -370,6 +370,11 @@ export class Game {
     await this.page.evaluate(s => window.__uat.setGalaxy(s), sectors);
   }
 
+  /** Send the fleet in one sector to the starbase in another. Then it moves and attacks at the pace of the game */
+  async beginRaid(fleet, starbase) {
+    await this.page.evaluate(([f, s]) => window.__uat.beginRaid(f, s), [fleet, starbase]);
+  }
+
   /** Put an enemy at a place as the player sees it ([x, y, z], z negative is ahead). At speed 0 it stays there */
   async holdEnemy(index, position) {
     await this.page.evaluate(([i, p]) => window.__uat.holdEnemy(i, p), [index, position]);
@@ -394,6 +399,12 @@ export class Game {
     const found = this.page.getByText(text);
     for (let i = 0, n = await found.count(); i < n; i++) if (await found.nth(i).isVisible()) return true;
     return false;
+  }
+
+  /** The line about an attack on a starbase, or '' if there is none. shows() would also find the words for screen readers */
+  async raidLine() {
+    const line = this.page.locator('.raid-line');
+    return await line.isVisible() ? (await line.innerText()).replace(/\s+/g, ' ').trim() : '';
   }
 
   /** All text the player can see */

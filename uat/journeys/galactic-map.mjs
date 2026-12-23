@@ -1,5 +1,6 @@
 /** iOS: toggleGalacticMap(), galacticSlide(), alpha() to delta(), allQuads(), DToggle(), gridWarp() */
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
+import { targetOnMap } from '../lib/map.mjs';
 
 export const name = 'galactic-map';
 
@@ -105,19 +106,10 @@ async function look3D(game) {
   await game.step(1);
   await game.screenshot('3d');
 
-  /** Where the red of the target is, or null */
-  const redAt = async () => {
-    const clip = { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
-    const places = (await game.colours(clip)).flatMap((c, i) => {
-      const [r, g, b] = [c >> 16, (c >> 8) & 255, c & 255];
-      return r > 90 && g < 45 && b < 45 ? [[i % clip.width, Math.floor(i / clip.width)]] : [];
-    });
-    return places.length < 30 ? null : [0, 1].map(axis => Math.round(places.reduce((sum, p) => sum + p[axis], 0) / places.length));
-  };
   const place = {};
   for (const [sector, keys] of [[48, []], [51, ['ArrowRight', 'ArrowRight', 'ArrowRight']]]) {
     for (const key of keys) state = await game.press(key);
-    place[sector] = await redAt();
+    place[sector] = await targetOnMap(game);
   }
   game.expect('the target moves to the right with the right arrow, as on the flat map', state.target === 51 && place[51]?.[0] > place[48]?.[0] + 30, place);
 
@@ -126,7 +118,7 @@ async function look3D(game) {
   await game.page.mouse.down();
   await game.page.mouse.move(middle[0] + 20, middle[1]);
   state = await game.step(1);
-  const dragged = await redAt();
+  const dragged = await targetOnMap(game);
   await game.page.mouse.up();
   await game.screenshot('3d-turned');
   game.expect('dragging to the right turns the near side to the right, and chooses nothing', dragged?.[0] > place[51][0] + 20 && state.target === 51, { before: place[51], dragged });

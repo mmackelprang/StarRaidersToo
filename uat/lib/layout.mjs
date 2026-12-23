@@ -11,6 +11,20 @@ export const SIZES = [
   { width: 390, height: 844, notch: { top: 47, left: 0, right: 0, bottom: 34 } },
 ];
 
+/** What there is besides the buttons in flight and on the map */
+export const PARTS = {
+  joystick: '#joystick-container', scanner: '.scanner-display', 'tactical display': '.tactical-display', alert: '.alert-text',
+  enemies: '.enemy-indicator', message: '.message-text', crosshairs: '.crosshairs', PAUSED: '.pause-overlay', 'HUD line': '.hud-overlay',
+  map: '.galactic-map-view', target: '.galactic-map-target', slider: '.galactic-map-overlay input', 'raid line': '.raid-line',
+};
+export const FLIGHT = ['FIRE', 'SHIELDS', 'VIEW', 'MAP', 'TAC', 'SPEED +', 'SPEED \u2212', 'joystick', 'scanner', 'tactical display', 'HUD line', 'crosshairs'];
+export const MAP = ['ALPHA', 'BETA', 'GAMMA', 'DELTA', 'ALL', 'SHIELDS', 'ENGAGE WARP', 'CLOSE', 'map', 'target', 'slider'];
+export const BEHIND_MAP = ['enemies', 'alert', 'message'];
+/** Readouts and the labels of the flight buttons may be smaller than a text to read */
+export const READOUT = 11;
+/** These are not: they say that the game stands still, and how it goes on */
+export const FONTS = { PAUSE: 14, RESUME: 14, PAUSED: 14 };
+
 /** What is given by selector and every button that is shown: { name, x, y, right, bottom, font, isButton, spills } */
 const measure = (page, parts, exceptions) => page.evaluate(([selectors, ignored]) => {
   const found = [
