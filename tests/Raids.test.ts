@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AudioManager } from '@/audio/AudioManager';
 import { END_GAME_CAUSES } from '@/core/RankCalculator';
 import { ShipType } from '@/core/types';
-import type { FleetRaids } from '@/galaxy/FleetRaids';
 import { fakeEvent } from './helpers/dom';
 import { FakeAudioContext } from './helpers/audio';
-import { startGame, stubPage, type RunningGame } from './helpers/game';
+import { openGame, startGame, stubPage, type RunningGame } from './helpers/game';
 
 vi.mock('@babylonjs/core/Engines/engine', async () => (await import('./helpers/engine')).fakeEngineModule());
 
@@ -47,6 +47,15 @@ async function attacked(sectors: Parameters<typeof startGame>[0] = {}): Promise<
   return running;
 }
 
+/** Always the same galaxy */
+function seededRandom(): () => number {
+  let seed = 1;
+  return () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+}
+
 const secondsLeft = (running: RunningGame) => running.state().raids[0]?.secondsLeft;
 /** Play until so many seconds are left */
 const playUntil = (running: RunningGame, seconds: number) => running.play(secondsLeft(running)! - seconds);
@@ -67,12 +76,23 @@ const LOST = 'betaStationDestroyed';
 
 describe('A raid', () => {
   it('begins by itself, at the pace of the difficulty', async () => {
-    const running = await start();
-    (running.game as unknown as { raids: FleetRaids }).raids.automatic = true; // The hook stops them
-    await running.play(INTERVAL - 0.5);
-    expect(running.state().raids).toEqual([]);
-    await running.play(1);
-    expect(running.state().raids).toMatchObject([{ secondsLeft: null }]);
+    // The galaxy that the game makes itself, because setGalaxy() of the hook stops the raids
+    vi.spyOn(Math, 'random').mockImplementation(seededRandom());
+    const { game, uat } = openGame(new AudioManager());
+    try {
+      const raids = () => {
+        const state = uat.snapshot();
+        return state.playing ? state.raids : null;
+      };
+      for (let i = 0; i < 100 && !raids(); i++) await vi.advanceTimersByTimeAsync(0);
+      uat.draw(false);
+      await vi.advanceTimersByTimeAsync((INTERVAL - 0.5) * 1000);
+      expect(raids()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(raids()).toMatchObject([{ secondsLeft: null }]);
+    } finally {
+      game.dispose();
+    }
   });
 
   it('that nobody stops takes the starbase, and the voice names its quadrant', async () => {
@@ -114,6 +134,24 @@ describe('A raid', () => {
     await running.play(COUNTDOWN);
     expect(starbaseStands(running)).toBe(true);
     expect(running.sounds()).not.toContain(LOST);
+  });
+
+  it('goes on while the player fights that very fleet: the starbase falls far away, and the enemies stay', async () => {
+    const running = await attacked();
+    warpTo(running, FLEET);
+    await running.play(APPEARS + 0.1);
+    running.uat.holdEnemy(0, [0, 0, -40]);
+    running.press('Digit0');
+    await playUntil(running, 0.1);
+    running.sounds();
+    for (let i = 0; i < 20; i++) {
+      await running.play(0.2);
+      expect(running.state()).toMatchObject({ sector: FLEET, station: null, repairBeam: false, effects: [] });
+      expect(running.state().enemies).toHaveLength(1);
+    }
+    expect(starbaseStands(running)).toBe(false);
+    expect(running.sounds()).toEqual([LOST]);
+    expect(running.end()).toBeNull();
   });
 
   it('is over when the player shoots the starbase, and only the usual comment follows', async () => {
@@ -363,6 +401,20 @@ describe('The line that tells of an attack', () => {
     expect(line(running)).toBe(before);
   });
 
+  it('and the voice does not tell of a starbase once the game is over', async () => {
+    const running = await attacked({ 66: [Scout] });
+    await playUntil(running, WARP + 0.5);
+    warpTo(running, 66);
+    await running.play(WARP + 0.6); // The starbase has fallen while the voice names the sector
+    expect(starbaseStands(running)).toBe(false);
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(10);
+    expect(running.end()).toBe(END_GAME_CAUSES.energyDepleted);
+    const sounds = running.sounds();
+    expect(sounds).toContain('entering_sector');
+    expect(sounds).not.toContain(LOST);
+  });
+
   it('is gone at the end of the game, when the last starbase falls', async () => {
     const running = await attacked(Object.fromEntries(OTHER_STARBASES.map((sector) => [sector, 'empty'])));
     await playUntil(running, 0);
@@ -420,6 +472,20 @@ describe('The open map', () => {
     await running.play(0.1);
     expect(rings(running)).toEqual({});
     expect(signs(running, FLEET, STARBASE)).toEqual([ENEMY, NOTHING]);
+  });
+
+  it('shows no rings any more once the fleet is destroyed and the starbase saved', async () => {
+    const running = await attacked();
+    warpTo(running, FLEET);
+    await running.play(APPEARS + 0.1);
+    running.press('Digit0');
+    running.uat.holdEnemy(0, [0, 0, -40]);
+    running.press('Space');
+    running.press('KeyG'); // While the torpedo flies
+    expect(rings(running)).toEqual({ [FLEET]: 'closed', [STARBASE]: 'closed' });
+    await running.play(1);
+    expect(rings(running)).toEqual({});
+    expect(signs(running, FLEET, STARBASE)).toEqual([NOTHING, STAR]);
   });
 
   it('opened later shows a raid that has begun meanwhile', async () => {

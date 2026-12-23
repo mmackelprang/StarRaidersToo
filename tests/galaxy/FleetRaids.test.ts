@@ -144,6 +144,15 @@ describe('The start of a raid', () => {
     expect(raids.raids[0].fleet).toBe(4);
   });
 
+  it('automatic = true again begins one at once, if its time has come meanwhile', () => {
+    const { raids, run } = play(galaxyOf({ 0: 'starbase', 5: [Scout] }));
+    raids.automatic = false;
+    run(2 * intervalAt(1));
+    raids.automatic = true;
+    run(1);
+    expect(raids.raids).toMatchObject([{ fleet: 5, starbase: 0 }]);
+  });
+
   it('begin() refuses what is not a fleet or a starbase, and what has a raid already', () => {
     const { raids } = play(galaxyOf({ 0: 'starbase', 9: 'starbase', 5: [Scout], 7: [Scout] }));
     expect(() => raids.begin(4, 0)).toThrow();

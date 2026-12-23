@@ -128,6 +128,33 @@ describe('The line about an attack', () => {
     expect([shown(), news()]).toEqual(['', '']);
   });
 
+  it('touches the page only when something shown has changed, because it is called in every step', () => {
+    const { parent, attack, line, update } = setUp();
+    const raid = attack(5400);
+    const writes: string[] = [];
+    const watched = parent.all().filter((e) => e !== parent);
+    for (const element of watched) {
+      element.style = new Proxy(element.style, { set: (style, name, value) => { writes.push(String(name)); return Reflect.set(style, name, value); } });
+      for (const name of ['className', 'textContent'] as const) {
+        let value = element[name];
+        Object.defineProperty(element, name, { get: () => value, set: (now: string) => { writes.push(name); value = now; } });
+      }
+    }
+    for (raid.stepsLeft = 5399; raid.stepsLeft > 5340; raid.stepsLeft--) {
+      line.show(raid);
+      update(1);
+    }
+    expect(writes).toEqual([]);
+    update(1);
+    expect(writes).toContain('textContent');
+  });
+
+  it('does not make the page higher with the words for a screen reader', () => {
+    const { parent } = setUp();
+    const news = parent.all().find((e) => e.className === 'raid-news')!;
+    expect(news.style).toMatchObject({ position: 'absolute', top: '0', left: '0' });
+  });
+
   it('leaves nothing on the page', () => {
     const { line, parent } = setUp();
     line.show({ fleet: FLEET, starbase: STARBASE, stepsLeft: 1 } satisfies Raid);

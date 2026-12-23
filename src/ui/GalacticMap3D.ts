@@ -228,11 +228,11 @@ export class GalacticMap3D {
 
     const sectors = this.fromBackToFront(project);
     for (const sector of sectors) this.drawSector(sector, CORNERS[sector].map(project));
-    // Over all sectors, or the front would hide what is behind it
-    for (const sector of sectors) this.drawBlip(sector, project(MIDDLES[sector]));
+    // Rings and blips over all sectors, or the front would hide what is behind it. No ring may cut through the blip of a neighbour
     for (const { fleet, starbase, stepsLeft } of this.raids) {
       for (const sector of [fleet, starbase]) this.drawRing(sector, project(MIDDLES[sector]), stepsLeft !== null);
     }
+    for (const sector of sectors) this.drawBlip(sector, project(MIDDLES[sector]));
     ctx.globalAlpha = 1;
   }
 

@@ -234,7 +234,7 @@ export class Game {
         HapticFeedback.error();
         this.galaxyModel.removeShip(this.ship.currentSectorNumber, enemy.shipType);
       },
-      onStationDestroyed: (_, at) => {
+      onStationDestroyed: (at) => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
         this.checkForGameEnd(); // Now, or the last starbase would still get an alert
@@ -737,6 +737,7 @@ export class Game {
     this.updateControls();
     this.alertSystem.deactivateAlert();
     this.raidLine.clear();
+    this.voiceAnnouncer.forgetWaiting(); // Or it would talk about shields and starbases over the ending
     // iOS: boomAndLose() and justWin()
     if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
     this.hud.endShieldFlash();

@@ -154,6 +154,29 @@ describe('A lost starbase', () => {
     expect(started.slice(4)).toEqual(['ShieldsFailure', 'alphaStationDestroyed']);
   });
 
+  it('is told again after the failure of the shields, if that cut it short, and only once', () => {
+    const { voice, started, stopped, play } = setUp();
+    voice.announceStationLost(0);
+    play(0.5);
+    voice.announceShields(0);
+    expect(stopped).toEqual(['alphaStationDestroyed']);
+    play(5);
+    voice.announceShields(0);
+    play(5);
+    expect(started).toEqual(['alphaStationDestroyed', 'ShieldsFailure', 'alphaStationDestroyed', 'ShieldsFailure']);
+  });
+
+  it.each(['starbase', 'strength'])('forgetWaiting() drops a %s that waits, but lets the voice finish', (what) => {
+    const { voice, started, stopped, play } = setUp();
+    voice.announceSector(0);
+    if (what === 'starbase') voice.announceStationLost(0);
+    else voice.announceShields(50);
+    voice.forgetWaiting();
+    play(5);
+    expect(started).toHaveLength(4);
+    expect(stopped).toEqual([]);
+  });
+
   it('is not told any more when the voice falls silent', () => {
     const { voice, started, play } = setUp();
     voice.announceSector(0);

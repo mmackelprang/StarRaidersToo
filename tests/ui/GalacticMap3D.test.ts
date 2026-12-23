@@ -211,12 +211,25 @@ describe('Raids on the map in 3D', () => {
     expect(rings([])).toEqual({});
   });
 
-  it('the rings come last, and nothing else is dashed, in the next picture either', () => {
+  it('the rings lie over all sectors and under all enemies and starbases, and nothing else is dashed, in the next picture either', () => {
     const { draw } = setUp();
     for (let picture = 0; picture < 2; picture++) {
       const strokes = draw([ON_THE_WAY]);
-      expect(strokes.slice(-2).every(({ arc }) => arc)).toBe(true);
+      const kinds = strokes.map(({ arc, width }) => (arc ? 'ring' : width === 1 ? 'blip' : 'sector'));
+      // Two rings, each with its edge
+      expect(kinds.filter((kind, i) => kind !== kinds[i - 1])).toEqual(['sector', 'ring', 'blip']);
+      expect(kinds.filter((kind) => kind === 'ring')).toHaveLength(4);
       expect(strokes.filter(({ dashed }) => dashed)).toHaveLength(2);
+    }
+  });
+
+  it('each ring lies on a black edge, a pixel wider on both sides, that is closed', () => {
+    const { draw } = setUp();
+    const strokes = draw([ON_THE_WAY, ATTACKING]).filter(({ arc }) => arc);
+    expect(strokes).toHaveLength(8);
+    for (let i = 0; i < strokes.length; i += 2) {
+      const [edge, ring] = [strokes[i], strokes[i + 1]];
+      expect(edge).toEqual({ arc: ring.arc, dashed: false, width: ring.width + 2, colour: '#000', alpha: ring.alpha });
     }
   });
 

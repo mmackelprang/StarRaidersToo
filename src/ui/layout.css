@@ -147,10 +147,19 @@
 }
 
 /* A small phone on its side: from the scanner to the tactical display */
-@media (orientation: landscape) and (max-width: 640px) {
+@media (orientation: landscape) and (max-width: 660px) {
   .raid-line {
     left: calc(134px + var(--safe-left));
     font-size: 13px;
+  }
+}
+
+/* With the widest letters a third line would cover MAP. And over the map two lines must end above the sectors */
+@media (orientation: landscape) and (max-width: 580px) {
+  .raid-line {
+    padding: 1px 6px;
+    font-size: 12px;
+    line-height: 14px;
   }
 }
 
@@ -272,4 +281,12 @@
 
 @media (orientation: portrait) and (max-width: 640px) {
   .raid-line.shown ~ .enemy-marks > .enemy-arrows { top: calc(208px + var(--safe-top)); }
+}
+
+/* On a low screen that would leave too little above the scanner, so beside it, down to the buttons for touch */
+@media (orientation: portrait) and (max-width: 640px) and (max-height: 636px) {
+  .raid-line.shown ~ .enemy-marks > .enemy-arrows {
+    left: calc(131px + var(--safe-left));
+    bottom: calc(224px + var(--safe-bottom));
+  }
 }

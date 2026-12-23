@@ -84,7 +84,7 @@ interface ActiveRaid extends Raid {
 }
 
 export class FleetRaids {
-  /** False: no raid begins by itself. For the tests in the browser */
+  /** False: no raid begins by itself. The pace goes on, so after a change back one may begin in the next step. For the tests in the browser */
   automatic = true;
   private step = 0;
   /** Replaced and never changed, so that an event may end raids while a loop goes through them */
@@ -137,7 +137,7 @@ export class FleetRaids {
     this.reportChange();
   }
 
-  /** Forget all raids and the quiet time, without any event. For tests */
+  /** Forget all raids and the quiet time, without any event. For tests, and never within an event: update() would go on with the old raids */
   clear(): void {
     this.active = [];
     this.quietUntil = 0;

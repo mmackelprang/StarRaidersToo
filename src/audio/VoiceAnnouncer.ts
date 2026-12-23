@@ -34,6 +34,8 @@ export class VoiceAnnouncer {
   private waitingStrength: number | null = null;
   /** Sector of a lost starbase to tell of then, before the strength. One is enough: raids are never that close together */
   private waitingLoss: number | null = null;
+  /** The same while it is being told */
+  private spokenLoss: number | null = null;
 
   constructor(audioManager: AudioManager, private readonly clock: GameClock) {
     this.audioManager = audioManager;
@@ -51,17 +53,22 @@ export class VoiceAnnouncer {
 
   /** "Gamma station destroyed", for a sector from 0 to 127. It waits for the end of another message */
   announceStationLost(sectorNumber: number): void {
-    if (this.playing) this.waitingLoss = sectorNumber;
-    else this.playSequence([`${sectorQuadrant(sectorNumber + 1)}StationDestroyed`]);
+    if (this.playing) {
+      this.waitingLoss = sectorNumber;
+    } else {
+      this.playSequence([`${sectorQuadrant(sectorNumber + 1)}StationDestroyed`]);
+      this.spokenLoss = sectorNumber;
+    }
   }
 
   /**
    * Announce shield status: "Shields at 40 percent", all in one clip. That of 10 also says "Warning".
    * It waits for the end of another message, and only the latest strength is said. The failure
-   * matters most, so it cuts any other message short. A lost starbase that still waits is told after it.
+   * matters most, so it cuts any other message short. A lost starbase that still waits, or was cut short, is told after it.
    */
   announceShields(percentage: number): void {
     if (percentage <= 0) {
+      this.waitingLoss ??= this.spokenLoss;
       this.cutShort();
       this.playSequence(['ShieldsFailure']);
     } else if (this.playing) {
@@ -104,6 +111,7 @@ export class VoiceAnnouncer {
     this.clock.after(Math.max(totalDuration, 0.5), () => {
       if (message !== this.message) return;
       this.playing = false;
+      this.spokenLoss = null;
       this.sources = [];
       this.sayWhatWaits();
     });
@@ -121,10 +129,16 @@ export class VoiceAnnouncer {
     }
   }
 
+  /** Whatever is being spoken goes on to its end, but nothing follows it */
+  forgetWaiting(): void {
+    this.waitingLoss = null;
+    this.waitingStrength = null;
+  }
+
   /** Fall silent, also with the clips that are still to come */
   stop(): void {
     this.cutShort();
-    this.waitingLoss = null;
+    this.forgetWaiting();
   }
 
   private cutShort(): void {
@@ -132,6 +146,7 @@ export class VoiceAnnouncer {
     for (const source of this.sources) source.stop();
     this.sources = [];
     this.waitingStrength = null;
+    this.spokenLoss = null;
     this.playing = false;
   }
 

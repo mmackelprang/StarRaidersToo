@@ -35,7 +35,7 @@ export interface CombatCallbacks {
   onPlayerDestroyed: (cause: string) => void;
   /** `at` is where the player sees it */
   onEnemyDestroyed: (enemy: HumonShip, at: Vector3) => void;
-  onStationDestroyed: (station: ZylonStation, at: Vector3) => void;
+  onStationDestroyed: (at: Vector3) => void;
   /** In god mode also without shields. `at` is where the player sees the torpedo */
   onPlayerShieldHit: (at: Vector3) => void;
   /** The hit just reported by onPlayerShieldHit destroyed the shields */
@@ -259,14 +259,11 @@ export class CombatManager {
   private handleStationHit(event: CollisionEvent, ship: ZylonShip): void {
     this.torpedoPool.remove(event.torpedo);
     if (ship.godMode) return;
-    if (this.station) {
-      this.callbacks.onStationDestroyed(this.station, this.sector.toWorld(this.station.position));
-      this.station.dispose();
-      this.station = null;
-    }
+    const at = this.loseStation();
+    if (at) this.callbacks.onStationDestroyed(at);
   }
 
-  /** Enemies far away have destroyed it. Returns where the player saw it, or null if it was not there */
+  /** It is destroyed, by the player or by enemies far away. Returns where the player saw it, or null if it was not there */
   loseStation(): Vector3 | null {
     if (!this.station) return null;
     const at = this.sector.toWorld(this.station.position);

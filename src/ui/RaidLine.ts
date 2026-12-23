@@ -32,6 +32,8 @@ export class RaidLine {
   private result: { text: string; colour: string; stepsLeft: number } | null = null;
   private _covered = false;
   private _overMap = false;
+  /** What draw() wrote last */
+  private written = '';
 
   constructor(parent: HTMLElement) {
     this.line = document.createElement('div');
@@ -40,7 +42,7 @@ export class RaidLine {
       fontFamily: 'monospace',
       textAlign: 'center',
       pointerEvents: 'none',
-      zIndex: '53', // Above the map and the help, below the object viewer and the word PAUSED
+      zIndex: '51', // Above the map and below the help, which covers it on a phone
     });
     this.what = document.createElement('span');
     this.from = document.createElement('span');
@@ -52,7 +54,7 @@ export class RaidLine {
     this.news.className = 'raid-news';
     this.news.setAttribute('role', 'alert');
     Object.assign(this.news.style, {
-      position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
+      position: 'absolute', top: '0', left: '0', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap',
     });
     parent.appendChild(this.news);
     this.draw();
@@ -116,22 +118,25 @@ export class RaidLine {
   private draw(): void {
     const { attack, result } = this;
     const shown = (attack !== null || result !== null) && !this._covered;
-    this.line.style.display = shown ? 'block' : 'none';
-    this.line.className = `raid-line${shown ? ' shown' : ''}${this._overMap ? ' over-map' : ''}`;
     if (attack) {
       const seconds = secondsLeft(attack);
       const isUrgent = seconds <= URGENT;
-      this.write(this.whatOf(attack), `${this.fromOf(attack)}   ${isUrgent ? '! ' : ''}${clockTime(seconds)}`, isUrgent ? BAD : RUNNING);
+      this.write(shown, this.whatOf(attack), `${this.fromOf(attack)}   ${isUrgent ? '! ' : ''}${clockTime(seconds)}`, isUrgent ? BAD : RUNNING);
     } else {
-      this.write(result?.text ?? '', '', result?.colour ?? RUNNING);
+      this.write(shown, result?.text ?? '', '', result?.colour ?? RUNNING);
     }
   }
 
   /** Only what is new, because it is asked for in every step */
-  private write(what: string, from: string, colour: string): void {
+  private write(shown: boolean, what: string, from: string, colour: string): void {
+    const now = [shown, this._overMap, what, from, colour].join('|');
+    if (now === this.written) return;
+    this.written = now;
+    this.line.style.display = shown ? 'block' : 'none';
+    this.line.className = `raid-line${shown ? ' shown' : ''}${this._overMap ? ' over-map' : ''}`;
+    this.line.style.color = colour;
     if (this.what.textContent !== what) this.what.textContent = what;
     if (this.from.textContent !== from) this.from.textContent = from;
-    this.line.style.color = colour;
   }
 
   dispose(): void {
