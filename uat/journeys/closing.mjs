@@ -53,7 +53,8 @@ const compileLate = page => page.evaluate(async () => {
     vertexSource: 'attribute vec3 position; uniform mat4 world; void main() { gl_Position = world * vec4(position, 1.0); }',
     fragmentSource: `uniform float light; void main() { gl_FragColor = vec4(${colour}, light, 0.0, 1.0); }`,
   }, { attributes: ['position'], uniformsNames: ['world', 'light'], uniformBuffersNames: [], samplers: [], defines: '',
-    fallbacks: null, onCompiled: null, onError: null, extraInitializationsAsync: wait });
+    fallbacks: null, onCompiled: null, onError: null, extraInitializationsAsync: wait,
+    disableParallelShaderCompilation: true }); // Or Babylon.js would never finish it for an engine that has ended
   const until = async isDone => {
     for (let i = 0; i < 100 && !isDone(); i++) await new Promise(done => { setTimeout(done, 20); });
     return isDone();
