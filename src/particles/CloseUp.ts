@@ -22,7 +22,7 @@ const REACH_PER_TURN = 44;
 const TURN = 0.008;
 const FASTEST_TURN = 1.5;
 /** For each explosion after the first, as a part of the reach */
-const REACH_PER_EXPLOSION = 0.3;
+const REACH_PER_EXPLOSION = 0.2;
 
 /** Torpedoes of enemies arrive in the middle, one flash after another. Each beyond the first counts like so many explosions */
 const PER_TORPEDO = 2;

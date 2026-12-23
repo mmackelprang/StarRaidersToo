@@ -19,39 +19,61 @@ const redness = (r, g, b) => Math.max(0, r - g - b) * 320;
 const isSaturated = (r, g, b) => r > 0 && r / (r + g + b) >= 0.8;
 
 /**
- * For each frame, how often the values turned round by at least this much within the second before.
+ * For each frame whether the values turned round there by at least this much: 1 up, -1 down, or 0.
  * `counts` says whether a turn matters whose dark side has this value
  */
-export function turnsIn(values, by, counts = () => true) {
+function changesIn(values, by, counts = () => true) {
+  const changes = new Int8Array(values.length);
   let [low, high, direction] = [values[0], values[0], 0];
-  const turns = [];
-  return Uint8Array.from(values, (value, frame) => {
+  for (let frame = 0; frame < values.length; frame++) {
+    const value = values[frame];
     if (value < low) low = value;
     if (value > high) high = value;
     if (direction >= 0 && high - value >= by && counts(value)) {
-      [direction, low] = [-1, value];
-      turns.push(frame);
+      direction = changes[frame] = -1;
+      low = value;
     } else if (direction <= 0 && value - low >= by && counts(low)) {
-      [direction, high] = [1, value];
-      turns.push(frame);
+      direction = changes[frame] = 1;
+      high = value;
     }
-    if (turns[0] <= frame - FRAMES_PER_SECOND) turns.shift();
-    return turns.length;
-  });
+  }
+  return changes;
 }
+
+/** For each frame, how many changes there were within the second before */
+function countOf(changes) {
+  const counts = new Uint8Array(changes.length);
+  for (let frame = 0, count = 0; frame < changes.length; frame++) {
+    if (changes[frame]) count++;
+    if (frame >= FRAMES_PER_SECOND && changes[frame - FRAMES_PER_SECOND]) count--;
+    counts[frame] = count;
+  }
+  return counts;
+}
+export const turnsIn = (values, by, counts) => countOf(changesIn(values, by, counts));
 const most = numbers => numbers.reduce((a, b) => Math.max(a, b), 0);
+
+/** For each corner between the cells, how many are marked above and to the left of it */
+function sumsOf(isMarked, columns, rows) {
+  const sums = new Int32Array((columns + 1) * (rows + 1));
+  for (let y = 0; y < rows; y++) {
+    let row = 0;
+    for (let x = 0; x < columns; x++) {
+      if (isMarked(y * columns + x)) row++;
+      sums[(y + 1) * (columns + 1) + x + 1] = sums[y * (columns + 1) + x + 1] + row;
+    }
+  }
+  return sums;
+}
 
 /** The largest number of marked cells in a window of this size, which may be larger than the picture */
 function mostIn(isMarked, width, height, columns = CELLS, rows = CELLS) {
-  /** How many are marked above and to the left of a corner */
-  const sums = Array.from({ length: rows + 1 }, () => new Int32Array(columns + 1));
-  for (let y = 0; y < rows; y++) {
-    for (let x = 0; x < columns; x++) sums[y + 1][x + 1] = sums[y][x + 1] + sums[y + 1][x] - sums[y][x] + (isMarked(y * columns + x) ? 1 : 0);
-  }
+  const sums = sumsOf(isMarked, columns, rows);
   let found = 0;
   const [w, h] = [Math.min(columns, width), Math.min(rows, height)];
-  for (let y = 0; y + h <= rows; y++) {
-    for (let x = 0; x + w <= columns; x++) found = Math.max(found, sums[y + h][x + w] - sums[y][x + w] - sums[y + h][x] + sums[y][x]);
+  for (let at = 0; at < (rows - h + 1) * (columns + 1); at++) {
+    if (at % (columns + 1) + w > columns) continue;
+    found = Math.max(found, sums[at + h * (columns + 1) + w] - sums[at + w] - sums[at + h * (columns + 1)] + sums[at]);
   }
   return found;
 }
@@ -76,12 +98,12 @@ function valuesOf(pictures, count) {
   return { light, red, saturated };
 }
 
-/** For each cell and frame the turns in the second before */
-function turnsOf({ light, red, saturated }) {
-  const still = new Uint8Array(light[0].length);
+/** For each cell its changes in every frame */
+function changesOf({ light, red, saturated }) {
+  const still = new Int8Array(light[0].length);
   return {
-    general: light.map(values => turnsIn(values, GENERAL, isDark)),
-    red: red.map((values, i) => (saturated[i] ? turnsIn(values, RED) : still)),
+    general: light.map(values => changesIn(values, GENERAL, isDark)),
+    red: red.map((values, i) => (saturated[i] ? changesIn(values, RED) : still)),
   };
 }
 
@@ -97,8 +119,9 @@ export function flickerOf(film, height) {
   const close = isClose.filter(Boolean).length;
   const values = valuesOf(film.map(({ picture }) => picture), CELLS ** 2);
   const mean = all => film.map((_, frame) => cells.reduce((sum, i) => sum + (isClose[i] ? all[i][frame] / close : 0), 0));
-  const turns = turnsOf(values);
-  const area = (turns) => {
+  const { general, red } = changesOf(values);
+  const area = (changes) => {
+    const turns = changes.map(countOf);
     const field = fieldOf(height);
     const parts = film.map(({ radius }, frame) => {
       if (!turns.some(t => t[frame] > MOST_TURNS)) return 0;
@@ -109,24 +132,90 @@ export function flickerOf(film, height) {
   };
   return {
     whole: { general: most(turnsIn(mean(values.light), GENERAL, isDark)), red: most(turnsIn(mean(values.red), RED)) },
-    area: { general: area(turns.general), red: area(turns.red) },
+    area: { general: area(general), red: area(red) },
   };
 }
 
 /** The edge of a cell in a film of the whole screen, in pixels */
 const SCREEN_CELL = 4;
 
+/** What changes within so many frames changes at the same time. A strobe needs one, light that swells needs more */
+const AT_ONCE = [1, 2, 4];
+
+/** Do `up` and `down` reach so much by turns, more than three times each in a second? */
+function alternates(up, down, much) {
+  return [0, 1].some((first) => {
+    const turns = [];
+    let next = first;
+    for (let frame = 0; frame < up.length; frame++) {
+      if ((next ? down : up)[frame] < much) continue;
+      next = 1 - next;
+      turns.push(frame);
+      if (turns.length > MOST_TURNS && frame - turns.at(-1 - MOST_TURNS) < FRAMES_PER_SECOND) return true;
+    }
+    return false;
+  });
+}
+
 /**
- * `film`: pictures of the whole screen, 3 bytes per cell of SCREEN_CELL pixels. Returns the places that flash too often at
- * the same time, in the worst field anywhere on the screen, as a part of the area that is still safe. Over 1 is too much
+ * The largest area in one field that flashes, wherever in the field each flash is. Two ways to count what grows light, and
+ * the same for dark:
+ * - of the whole field, less what grows dark at the same time. So sparks that only move count little, as there is always
+ *   about as much of both
+ * - only the places that flash too often, in the same frame. That also finds two halves that flash by turns
+ */
+function areaTogether(changes, turns, field, columns, rows) {
+  const wide = columns + 1;
+  const [w, h] = [Math.min(columns, field.columns), Math.min(rows, field.rows)];
+  const frames = changes[0].length;
+  const [up, down] = [new Int32Array(frames), new Int32Array(frames)];
+  const inField = (sums, at) => sums[at + h * wide + w] - sums[at + w] - sums[at + h * wide] + sums[at];
+  let found = 0;
+  const search = (sums, less) => {
+    for (let at = 0; at < (rows - h + 1) * wide; at++) {
+      if (at % wide + w > columns) continue;
+      for (let f = 0; f < frames; f++) {
+        const [light, dark] = [inField(sums[f][0], at), inField(sums[f][1], at)];
+        up[f] = less ? light - dark : light;
+        down[f] = less ? dark - light : dark;
+      }
+      while (alternates(up, down, found + 1)) found++;
+    }
+  };
+  const sumsAt = isChanged => Array.from({ length: frames }, (_, frame) => [1, -1].map(change => sumsOf(i => isChanged(i, frame, change), columns, rows)));
+  for (const atOnce of AT_ONCE) {
+    search(sumsAt((i, frame, change) => {
+      for (let f = Math.max(0, frame - atOnce + 1); f <= frame; f++) if (changes[i][f] === change) return true;
+      return false;
+    }), true);
+  }
+  const flashes = turns.map(counts => counts.some(count => count > MOST_TURNS));
+  if (flashes.some(Boolean)) search(sumsAt((i, frame, change) => flashes[i] && changes[i][frame] === change), false);
+  return found;
+}
+
+/**
+ * `film`: pictures of the whole screen, 3 bytes per cell of SCREEN_CELL pixels. Two judgments of the worst field anywhere on
+ * the screen, each as a part of the area that is still safe, where over 1 is too much:
+ * - `together`: what flashes at the same time, as the limits mean it
+ * - `places`: all places that flash too often, also if each does it at a time of its own. Stricter than the limits
  */
 export function screenFlickerOf(film, { width, height }) {
   const [columns, rows] = [width, height].map(size => Math.floor(size / SCREEN_CELL));
-  const field = fieldOf(height);
-  const turns = turnsOf(valuesOf(film, columns * rows));
-  const worst = all => Number(most(film.map((_, frame) => mostIn(i => all[i][frame] > MOST_TURNS,
-    Math.round(field.width / SCREEN_CELL), Math.round(field.height / SCREEN_CELL), columns, rows) * SCREEN_CELL ** 2 / field.safe)).toFixed(2));
-  return { general: worst(turns.general), red: worst(turns.red) };
+  const { safe, ...size } = fieldOf(height);
+  const field = { columns: Math.round(size.width / SCREEN_CELL), rows: Math.round(size.height / SCREEN_CELL) };
+  const share = cells => Number((cells * SCREEN_CELL ** 2 / safe).toFixed(2));
+  const { general, red } = changesOf(valuesOf(film, columns * rows));
+  const places = turns => most(film.map((_, frame) => mostIn(i => turns[i][frame] > MOST_TURNS, field.columns, field.rows, columns, rows)));
+  const judge = (changes) => {
+    const turns = changes.map(countOf);
+    return { together: share(areaTogether(changes, turns, field, columns, rows)), places: share(places(turns)) };
+  };
+  const [forGeneral, forRed] = [judge(general), judge(red)];
+  return {
+    together: { general: forGeneral.together, red: forRed.together },
+    places: { general: forGeneral.places, red: forRed.places },
+  };
 }
 
 /** No strobe, and in no place more than half of what is safe */

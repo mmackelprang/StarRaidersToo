@@ -209,12 +209,16 @@ describe('An explosion near the camera', () => {
   });
 
   it('gets dim sooner while the ship turns, when there are more of them, and when many torpedoes come', () => {
-    const [distance, steps] = [30, 60];
+    const [distance, steps] = [24, 60];
     const one = mean(flight({ distance, steps }));
     expect(mean(flight({ distance, steps, turn: 0.008 }))).toBeLessThan(0.6 * one);
     expect(mean(flight({ distance, steps, others: 3 }))).toBeLessThan(0.9 * one);
     expect(mean(flight({ distance, steps, torpedoes: 1 }))).toBe(one);
     expect(mean(flight({ distance, steps, torpedoes: 5 }))).toBeLessThan(0.9 * one);
+  });
+
+  it('shares the light that is left nearby between all of them', () => {
+    expect(mean(flight({ distance: 9, others: 3 }))).toBeLessThan(0.5 * mean(flight({ distance: 9 })));
   });
 
   it('never jumps in brightness, whatever the ship does', () => {
