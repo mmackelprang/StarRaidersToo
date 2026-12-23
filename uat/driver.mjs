@@ -295,6 +295,12 @@ export class Game {
     return this.page.evaluate(() => window.__uat.steps());
   }
 
+  /** Let so many frames pass and draw every one, for those who watch the picture. step() draws only the last ones */
+  async drawFrames(frames) {
+    for (let left = frames; left > 0; left -= 10) await this.#play(Math.min(left, 10) * FRAME_MS);
+    return this.state();
+  }
+
   /** Let the game go on for some seconds of its own time. Every frame is played, only the last one is drawn */
   async wait(seconds) {
     const total = Math.round(seconds * 1000);

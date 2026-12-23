@@ -101,7 +101,8 @@ more (`ZylonShip.swift`). Below 1 the game is over.
 difficulty are in flight, and 2 fewer in the aft view, but always one. Another one gives only the failure sound. In the aft view they fly
 backwards. (`fireTorp()`)
 The player's are balls of electricity: white-hot, cyan, with arcs that flicker around them. Those of enemies are balls of fire, whose
-orange-red flames lick backwards. No two look the same. (Not on iOS, where they are plain spheres of the same size)
+orange-red flames lick backwards. No two look the same. In the viewer both change more slowly, because there they can fill the height
+of the screen without end: neither may flash more than three times a second in an area that is not safe (`uat/lib/flicker.mjs`). (Not on iOS, where they are plain spheres of the same size)
 
 **Enemies.** They appear ahead one second after arrival and grow for 1.5 seconds. From the first frame, while still growing, they
 weave and count down to their first shot. Their torpedoes home in on you.

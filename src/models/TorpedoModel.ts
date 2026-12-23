@@ -108,7 +108,9 @@ class Glow extends SharingMesh {
     new Geometry(this.name, this.getScene(), CreatePlaneVertexData({ size: 2 * REACH * RADIUS }), false, this);
     const most = (REACH + TAIL) * RADIUS;
     this.setBoundingInfo(new BoundingInfo(new Vector3(-most, -most, -most), new Vector3(most, most, most)));
-    this.renderingGroupId = AFTER_THE_SKY; // With the trails, and after them: they must not hide what is painted here
+    // With the trails, and after them: they must not hide what is painted here. The limit of this: an explosion that is
+    // nearer to the camera than a torpedo does not cover it either
+    this.renderingGroupId = AFTER_THE_SKY;
     this.getScene().setRenderingAutoClearDepthStencil(AFTER_THE_SKY, false); // Ships still hide what is behind them
   }
 
@@ -184,14 +186,18 @@ export class TorpedoModel {
   private readonly paint: Paint;
   private readonly glow: Glow;
   private readonly start: number;
-  private readonly pace = typeof window !== 'undefined' && prefersReducedMotion() ? 1 / CALM : 1;
+  private readonly pace: number;
   /** Has the size of the torpedo, and is seen only if the glow cannot be */
   readonly ball: Mesh;
 
-  /** It goes with its parent. `start` makes it look different from others, by default from all before it */
-  constructor(parent: TransformNode, isHumon: boolean, start?: number) {
+  /**
+   * It goes with its parent. `start` makes it look different from others, by default from all before it. `pace` is how
+   * fast it changes: 1 as in flight
+   */
+  constructor(parent: TransformNode, isHumon: boolean, { start, pace = 1 }: { start?: number; pace?: number } = {}) {
     const shared = sharedIn(parent.getScene());
     this.start = start ?? ++shared.count;
+    this.pace = typeof window !== 'undefined' && prefersReducedMotion() ? pace / CALM : pace;
     this.paint = isHumon ? shared.humon : shared.zylon;
     this.ball = new SharingMesh('torpedoBall', parent, this.paint.plain);
     CreateSphereVertexData({ diameter: 2 * RADIUS, segments: 6 }).applyToMesh(this.ball);

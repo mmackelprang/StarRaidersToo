@@ -29,7 +29,7 @@ const look = (of: TransformNode) => {
 const AHEAD = new Vector3(0, 0, -1);
 function modelAt(steps: number, start?: number, isHumon = false): TransformNode {
   const node = new TransformNode('torpedo', scene);
-  new TorpedoModel(node, isHumon, start).show(steps, AHEAD);
+  new TorpedoModel(node, isHumon, { start }).show(steps, AHEAD);
   return node;
 }
 const fire = (type = TorpType.Zylon, from = new Vector3(4, -2, 0)) => new Torpedo(scene, type, from, new Vector3(0, 0, -95 / 60));
@@ -79,7 +79,7 @@ describe('The look of a torpedo', () => {
 
   it('is told only small numbers, however long it flies, and nothing appears or goes at once', () => {
     const node = new TransformNode('torpedo', scene);
-    const model = new TorpedoModel(node, false, 2);
+    const model = new TorpedoModel(node, false, { start: 2 });
     let before: number[] | undefined;
     for (let step = 0; step < 2000; step++) {
       model.show(step, AHEAD);

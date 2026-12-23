@@ -60,9 +60,16 @@ const OBJECT_REGISTRY: ObjectEntry[] = [
   },
 ];
 
+/**
+ * How fast torpedoes change here: 1 is as in flight. There one is small and soon gone. Here it can fill the height of
+ * the screen for as long as one looks, and at that pace fire would flash more than is safe, see uat/lib/flicker.mjs
+ */
+const FIRE_PACE = 1 / 8;
+const ELECTRIC_PACE = 1 / 2;
+
 /** Without its trail. It burns and sparks, but stays in its place, and looks the same at every visit */
 function createTorpedoModel(parent: TransformNode, isHumon: boolean): (seconds: number) => void {
-  const model = new TorpedoModel(parent, isHumon, 0);
+  const model = new TorpedoModel(parent, isHumon, { start: 0, pace: isHumon ? FIRE_PACE : ELECTRIC_PACE });
   const flight = new Vector3(0, 0, isHumon ? 1 : -1); // As in the game
   return (seconds) => model.show(seconds / GameClock.STEP, flight);
 }

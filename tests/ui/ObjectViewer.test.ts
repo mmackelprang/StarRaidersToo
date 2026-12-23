@@ -94,6 +94,22 @@ describe('The object viewer', () => {
     expect(scene.onBeforeRenderObservable.observers).toHaveLength(length);
   });
 
+  it('burns so slowly that it does not flicker: in a second not even half of what the flames do in one turn', () => {
+    vi.useFakeTimers();
+    viewer.enter();
+    press('KeyP');
+    const phase = () => {
+      scene.render();
+      const glow = scene.getTransformNodeByName('objectViewerContainer')!.getChildMeshes().find(({ name }) => name === 'torpedoGlow');
+      return (glow as unknown as { moment: { phases: number[] } }).moment.phases[0];
+    };
+    const before = phase();
+    vi.advanceTimersByTime(1000);
+    const moved = (phase() - before + 1) % 1;
+    expect(moved).toBeGreaterThan(0.05);
+    expect(moved).toBeLessThan(0.5);
+  });
+
   it('shows nothing of the game, such as torpedoes and their trails, and leaves it as it was', () => {
     const torpedo = new Torpedo(scene, TorpType.Zylon, new Vector3(0, 0, -20), Vector3.Zero());
     const [ball] = torpedo.getChildMeshes();

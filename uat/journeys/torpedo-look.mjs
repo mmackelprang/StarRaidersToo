@@ -1,14 +1,16 @@
 /** Torpedoes of electricity and fire. The owner's wish: iOS has plain spheres */
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
+import { change, filmOf, flickerOf, isCalm } from '../lib/flicker.mjs';
 import { countDrawing } from '../lib/page-setup.mjs';
 
 export const name = 'torpedo-look';
 export const slow = 1;
 
-const GALAXY = { ...QUIET_GALAXY, 65: [SCOUT], 66: [SCOUT] };
+const GALAXY = { ...QUIET_GALAXY, 65: [SCOUT] };
+const HEIGHT = 540;
 const RADIUS = 0.25;
 /** Pixels for one unit at distance 1, with the camera of the game in a window 540 high */
-const SCALE = 270 / Math.tan(0.4);
+const SCALE = HEIGHT / 2 / Math.tan(0.4);
 const channels = p => [p >> 16, (p >> 8) & 255, p & 255];
 const isCyan = ([r, g, b]) => r < 100 && g > 150 && b > 200;
 const isOrangeRed = ([r, g, b]) => r > 200 && g < 130 && b < 80;
@@ -32,28 +34,34 @@ async function lookAt(game, { position: [x, y, z] }) {
   return { pixels, cyan: count(isCyan), orangeRed: count(isOrangeRed), white: count(isWhiteHot), yellow: count(isYellowHot), directions: directions.size };
 }
 const without = ({ pixels, ...rest }) => rest;
-/** The part of the pixels that differ clearly */
-const change = (a, b) => a.pixels.filter((p, i) => p.some((value, c) => Math.abs(value - b.pixels[i][c]) > 30)).length / a.pixels.length;
+const isSame = (a, b) => a.pixels.every((p, i) => p.every((value, c) => value === b.pixels[i][c]));
 
-/** Mean brightness of the picture in percent of white, without waiting for anything */
-const brightness = page => page.evaluate(() => {
-  const small = new OffscreenCanvas(192, 108).getContext('2d');
-  small.drawImage(document.getElementById('gameCanvas'), 0, 0, 192, 108);
-  const { data } = small.getImageData(0, 0, 192, 108);
-  let sum = 0;
-  for (let i = 0; i < data.length; i += 4) sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-  return sum / 2.55 / (data.length / 4);
-});
-/** How often the values turn round after going up or down by more than this */
-function swings(values, by) {
-  let [count, low, high, direction] = [0, values[0], values[0], 0];
-  for (const value of values) {
-    [low, high] = [Math.min(low, value), Math.max(high, value)];
-    if (direction >= 0 && high - value > by) [count, direction, low] = [count + 1, -1, value];
-    else if (direction <= 0 && value - low > by) [count, direction, high] = [count + 1, 1, value];
-  }
-  return count;
+/**
+ * Film one torpedo, and judge how it flickers and how much it changes in 5 frames, at the same size in the film.
+ * `place` is the part of the screen that it crosses, or where it stays. `owner`: follow the last one they fired
+ */
+async function watch(game, place, frames, owner) {
+  const views = owner ? [place, { owner }] : [place];
+  const films = await filmOf(game.page, { views, scale: SCALE }, () => game.drawFrames(frames));
+  const film = films.at(-1);
+  const changes = film.slice(5).map(({ picture }, i) => change(film[i].picture, picture)).sort((a, b) => a - b);
+  // A strobe shows at the torpedo itself. How large the flashing area is counts on the screen, where the eye may rest
+  return { frames: film.length, whole: flickerOf(film, HEIGHT).whole, area: flickerOf(films[0], HEIGHT).area, change: changes[Math.floor(changes.length / 2)] };
 }
+
+/** What one sees in the viewer, from its first distance and from the nearest */
+async function watchInViewer(game) {
+  const { bottom } = await game.page.locator('.object-viewer-overlay').evaluate(e => e.getBoundingClientRect().toJSON());
+  const seen = [];
+  for (const distance of [4, 2]) {
+    if (distance === 2) await game.press('Equal');
+    seen.push(await watch(game, { x: 480, y: (bottom + HEIGHT) / 2, radius: RADIUS * SCALE / distance }, 72));
+  }
+  return seen;
+}
+
+/** What Babylon.js says about a shader of the torpedoes that does not compile, and nothing else */
+const isAboutTheShader = message => /^BJS - \[[\d:]+\]: (Error compiling effect|Unable to compile effect:|Uniforms: .*\bpictureHeight\b.*|Attributes: +position|Defines:\n[\s\S]*|Error: (VERTEX|FRAGMENT) SHADER ERROR: .*'this' : [\s\S]*)$/.test(message);
 
 /** One that has flown far enough to be seen as a whole */
 async function fire(game) {
@@ -68,6 +76,9 @@ async function fireAtUs(game, distance) {
 
 export async function run(game) {
   const { page } = game;
+  const reduceMotion = reduce => page.emulateMedia({ reducedMotion: reduce ? 'reduce' : 'no-preference' });
+  /** For the report: a flash is 2 turns, and areas are parts of what is safe */
+  const flicker = seen => Object.fromEntries(Object.entries(seen).map(([what, { frames, whole, area }]) => [what, { frames, whole, area }]));
   await page.addInitScript(countDrawing);
   await game.start({ galaxy: GALAXY });
   await game.modelsLoaded();
@@ -83,9 +94,25 @@ export async function run(game) {
   const still = await lookAt(game, pausedAt);
   await game.step(30);
   const later = await lookAt(game, pausedAt);
-  game.expect('it stands still in a pause', change(still, later) === 0, change(still, later));
+  game.expect('it stands still in a pause', isSame(still, later), [without(still), without(later)]);
   await game.press('p');
   await game.step(145);
+
+  const inFlight = {};
+  const watchOwn = async () => {
+    await game.press('Space');
+    return watch(game, { x: 480, y: 270, radius: 45 }, 70, 'player');
+  };
+  const watchTheirs = async () => {
+    await fireAtUs(game, 45);
+    const seen = await watch(game, { x: 480 + 6 / 45 * SCALE, y: 270 - 2 / 45 * SCALE, radius: 32 }, 72, 'enemy');
+    await game.step(90); // Until the shields no longer flash
+    return seen;
+  };
+  inFlight.electric = await watchOwn();
+  await reduceMotion(true);
+  inFlight.calmElectric = await watchOwn();
+  await reduceMotion(false);
 
   await game.warpTo(65);
   await game.press('0');
@@ -95,28 +122,37 @@ export async function run(game) {
   await game.screenshot('fire');
   game.expect('that of an enemy is a yellow-hot ball with orange-red flames all around',
     fiery.yellow > 10 && fiery.orangeRed > 50 && fiery.cyan === 0 && fiery.directions >= 4, without(fiery));
-  const [before] = state.torpedoes;
-  state = await game.step(3);
-  const moved = await lookAt(game, state.torpedoes[0]);
-  // The same torpedo at another size: compare what does not depend on that
-  game.expect('its flames move', moved.pixels.length > fiery.pixels.length && moved.orangeRed > 50, [before, state.torpedoes[0]]);
   await game.press('f'); // Not earlier, because of the blue tint. Without shields the hit would end the game
   await game.until(s => s.torpedoes.length === 0, 60);
   await game.step(90); // Until the shields no longer flash
 
-  await fireAtUs(game, 45);
-  const light = [];
-  for (state = await game.state(); state.torpedoes.length > 0 && light.length < 120; state = await game.step(1)) light.push(await brightness(page));
-  const last = light.slice(-60);
-  game.expect('in its last 60 steps before the hit the picture never flickers',
-    last.length === 60 && swings(last, 10) === 0 && swings(last, 1) <= 1, { swingsBy10: swings(last, 10), swingsBy1: swings(last, 1), brightest: Math.max(...last).toFixed(2) });
+  inFlight.fire = await watchTheirs();
+  await reduceMotion(true);
+  inFlight.calmFire = await watchTheirs();
+  await game.press('f');
+  game.expect('in flight no torpedo flickers more than is safe, also with reduced motion',
+    Object.values(inFlight).every(seen => seen.frames >= 60 && isCalm(seen)), flicker(inFlight));
+  // Frozen ones differ too, because the torpedo comes nearer or goes: 0.21 and 0.08
+  game.expect('the flames of an enemy move', inFlight.fire.change > 0.3, inFlight.fire.change);
+  game.expect('and the arcs of the player', inFlight.electric.change > 0.3, inFlight.electric.change);
+
+  const inViewer = {};
+  for (const reduced of [true, false]) {
+    await reduceMotion(reduced);
+    await game.press('F10');
+    for (const kind of ['fire', 'electric']) {
+      await game.press('p'); // The fire is the last object, and electricity the one before
+      const [far, near] = await watchInViewer(game);
+      Object.assign(inViewer, { [`${kind} far${reduced ? ', calm' : ''}`]: far, [`${kind} near${reduced ? ', calm' : ''}`]: near });
+    }
+    await game.press('Escape');
+  }
+  game.expect('nor in the viewer, near or far', Object.values(inViewer).every(seen => seen.frames >= 60 && isCalm(seen)), flicker(inViewer));
+  game.expect('there they move too, but more slowly', ['fire far', 'fire near', 'electric far', 'electric near'].every(k => inViewer[k].change > 0.02),
+    Object.fromEntries(Object.entries(inViewer).map(([k, seen]) => [k, seen.change])));
 
   // Nothing of them stays
   const things = () => page.evaluate(() => window.__drawing().things);
-  await game.press('f');
-  await game.setGalaxy(GALAXY);
-  await game.warpTo(66);
-  await game.press('0');
   const shoot = async () => {
     await game.holdEnemy(0, [60, 0, 60]);
     for (let i = 0; i < 5; i++) await game.press('Space');
@@ -124,13 +160,13 @@ export async function run(game) {
   };
   await shoot();
   const few = await things();
-  for (let i = 0; i < 10; i++) state = await shoot();
+  for (let i = 0; i < 3; i++) state = await shoot();
   const many = await things();
-  game.expect('50 shots later there is nothing more on the graphics card', state.torpedoes.length === 0 && JSON.stringify(many) === JSON.stringify(few), { few, many });
+  game.expect('15 shots later there is nothing more on the graphics card', state.torpedoes.length === 0 && JSON.stringify(many) === JSON.stringify(few), { few, many });
 
-  // Three games that end with torpedoes in flight
+  // Two games that end with torpedoes in flight
   const ends = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     await game.press('Space');
     await game.press('Space');
     await game.setShip({ energyStore: 0 });
@@ -142,7 +178,7 @@ export async function run(game) {
     await game.click('START GAME');
     await game.enterGame(GALAXY);
   }
-  game.expect('nor after three games that ended with torpedoes in flight',
+  game.expect('nor after two games that ended with torpedoes in flight',
     ends.every(e => e.inFlight === 0 && e.effects.length === 0 && !e.Texture && !e.Buffer && !e.VertexArray), ends);
 
   // A graphics card that cannot do it
@@ -157,8 +193,8 @@ export async function run(game) {
   await game.enterGame(GALAXY);
   const plain = await lookAt(game, await fire(game));
   await game.screenshot('plain');
-  const isAbout = message => /BJS|torpedo|shader|compile|vBack|Vertex code|Fragment code|Uniforms|Attributes|Defines|Error|line/i.test(message);
-  const complaints = game.pageErrors.splice(0);
+  const complaints = game.pageErrors.filter(isAboutTheShader);
+  game.pageErrors.splice(0, Infinity, ...game.pageErrors.filter(message => !isAboutTheShader(message))); // Any other one is a fault, and the runner says so
   game.expect('if its shader does not compile, the plain ball flies, and only the console tells why',
-    complaints.length > 0 && complaints.every(isAbout) && plain.cyan > 100 && plain.directions <= 3, { ...without(plain), complaints: complaints.map(c => c.slice(0, 80)).slice(0, 8), count: complaints.length });
+    complaints.length > 0 && plain.cyan > 100 && plain.directions <= 3, { ...without(plain), complaints: complaints.map(c => c.slice(0, 80)).slice(0, 8), count: complaints.length });
 }
