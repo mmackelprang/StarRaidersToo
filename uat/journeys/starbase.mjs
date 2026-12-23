@@ -10,6 +10,7 @@ export async function run(game) {
   await game.engageWarp(65);
   await game.wait(6.5);
   let state = await game.until(s => s.station, 60);
+  if (!state) throw new Error('No starbase appeared within a second');
   const steps = () => game.page.evaluate(() => window.__uat.steps());
   const appeared = await steps();
   /** Play until so many seconds after the starbase appeared */

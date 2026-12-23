@@ -176,31 +176,27 @@ describe('GalaxyMapModel removeShip', () => {
   });
 });
 
-describe('GalaxyMapModel warp energy cost', () => {
-  // Port of performWarp(): energyUsed = |current - target| * difficultyScalar
-  function warpEnergyCost(currentSector: number, targetSector: number, difficulty: number): number {
-    return Math.abs(currentSector - targetSector) * difficulty;
-  }
+describe('The enemies of a new galaxy', () => {
+  const sectorsOf = (difficulty: number, galaxies: number) =>
+    Array.from({ length: galaxies }, () => new GalaxyMapModel(difficulty).map.filter((s) => s.enemyTypes)).flat();
 
-  it('costs nothing when warping to same sector', () => {
-    expect(warpEnergyCost(64, 64, 3)).toBe(0);
+  it.each([
+    [SectorGridType.Enemy, [ShipType.Scout]],
+    [SectorGridType.Enemy2, [ShipType.Scout, ShipType.Fighter]],
+    [SectorGridType.Enemy3, [ShipType.Scout, ShipType.Fighter, ShipType.Destroyer]],
+  ])('are of these types in a sector of the type %s: %j', (type, ships) => {
+    const found = sectorsOf(5, 20).filter((s) => s.sectorType === type).flatMap((s) => s.enemyTypes!);
+    expect([...new Set(found)].sort()).toEqual(ships);
   });
 
-  it('costs more at higher difficulty', () => {
-    const novice = warpEnergyCost(0, 64, 1);
-    const lord = warpEnergyCost(0, 64, 5);
-    expect(lord).toBe(novice * 5);
-  });
-
-  it('costs more for longer distance', () => {
-    const short = warpEnergyCost(60, 64, 3);
-    const long = warpEnergyCost(0, 64, 3);
-    expect(long).toBeGreaterThan(short);
-  });
-
-  it('matches iOS exact value: sector 64→128 at difficulty 3 = 192', () => {
-    expect(warpEnergyCost(64, 128, 3)).toBe(192);
-  });
+  // Each draws a sector at random. A starbase or a sector drawn before makes it one less
+  it.each([[1, 12, 3], [2, 15, 3], [3, 18, 4], [4, 25, 5], [5, 40, 7]])(
+    'at difficulty %i: up to %i sectors with up to %i ships', (difficulty, sectors, ships) => {
+      const counts = Array.from({ length: 50 }, () => new GalaxyMapModel(difficulty).currentNumberOfOccupiedSectors);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(sectors);
+      expect(Math.max(...counts)).toBeGreaterThan(sectors * 0.75);
+      expect(Math.max(...sectorsOf(difficulty, 50).map((s) => s.numberOfSectorObjects))).toBe(ships);
+    });
 });
 
 describe('While starbases are safe', () => {

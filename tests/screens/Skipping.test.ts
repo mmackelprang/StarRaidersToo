@@ -188,7 +188,7 @@ describe('The change of screens', () => {
   it('happens once, although a held key asks for it again and again', async () => {
     const { manager, shown } = setUp();
     for (let i = 0; i < 9; i++) {
-      void manager.transitionTo('prologue');
+      manager.transitionTo('prologue');
       await play(0.1);
     }
     await play(3);
@@ -197,9 +197,9 @@ describe('The change of screens', () => {
 
   it('can begin while the one before still fades in, and stays covered until its own end', async () => {
     const { manager, shown, overlay } = setUp();
-    void manager.transitionTo('prologue');
+    manager.transitionTo('prologue');
     await play(1.1);
-    void manager.transitionTo('game');
+    manager.transitionTo('game');
     expect(overlay.opacity).toBe('1');
     await play(0.95); // The first one would be over
     expect(overlay.pointerEvents).toBe('all');

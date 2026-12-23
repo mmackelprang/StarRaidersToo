@@ -87,6 +87,15 @@ describe('headingDegrees', () => {
     expectHeading(turned([30 * DEGREE, 0], [0, 90 * DEGREE]), 0, 90);
   });
 
+  it.each([[90, 90], [90, -90], [-90, 90], [-90, -90]])('is a number too when the ship lies exactly on its side: %d and %d', (pitch, turn) => {
+    const sector = turned([pitch * DEGREE, 0], [0, turn * DEGREE]);
+    expect(Math.abs(sector.toWorld(new Vector3(0, 1, 0)).x)).toBeCloseTo(1, 6);
+    for (const angle of Object.values(sector.headingDegrees())) {
+      expect(angle).toBeGreaterThanOrEqual(0);
+      expect(angle).toBeLessThan(360);
+    }
+  });
+
   it('stays the same after hundreds of small steps', () => {
     const steps: [number, number][] = [...Array(400).fill([0, 0.008]), ...Array(300).fill([-0.008, 0])];
     expectHeading(turned(...steps), radiansToDegrees(-2.4) + 360, radiansToDegrees(3.2));

@@ -61,8 +61,12 @@ export async function run(game) {
   await game.screenshot('aft-view');
   game.expect('in the aft view ahead stays up, and the one behind is red', await hasDot(game, 'behind', RED) && await hasDot(game, 'ahead', YELLOW), 'see the screenshot');
   await game.press('g');
+  await game.step(1);
   await game.screenshot('map');
+  game.expect('the map covers it', !await game.shows('Enemies In Sector') && !await game.page.locator('.scanner-display').isVisible(), await game.text());
   await game.press('g');
+  await game.step(1);
+  game.expect('and it is there again after the map', await game.shows('Enemies In Sector: 2') && await game.page.locator('.scanner-display').isVisible(), await game.text());
   await game.press('t');
   game.expect('T hides it again', !await game.shows('Enemies In Sector'), await game.text());
 }

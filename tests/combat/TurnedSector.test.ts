@@ -169,8 +169,21 @@ describe.each([
     expect(enemy.getDirection(Vector3.Up()).y).toBeGreaterThan(0.9);
   });
 
-  it('the nearest distance is the one the player sees', () => {
-    const { combat } = setUpHeldEnemy(new Vector3(3, 0, -4));
+  it('a turn of the ship does not change where a maneuver leads in the sector', () => {
+    const { combat, sector, ship, enemy } = setUpPredictableEnemy();
+    combat.update(ship, 1, 1 / 60);
+    const target = sector.toLocal(seenAt(enemy).add(new Vector3(-30, 0, 7.5)));
+    for (let i = 0; i < 75; i++) combat.update(ship, 1, 1 / 60);
+    sector.applyJoystickInput(0.4, 0.9);
+    for (let i = 0; i < 75; i++) combat.update(ship, 1, 1 / 60);
+    expectClose(seenAt(enemy), sector.toWorld(target));
+  });
+
+  it('the nearest distance is the one the player sees, whichever enemy that is', () => {
+    const { combat, sector } = setUpHeldEnemy(new Vector3(6, 0, -8));
+    combat.spawnEnemies([ShipType.Scout, ShipType.Scout]);
+    placeAsSeen(sector, combat.activeEnemies[1], new Vector3(3, 0, -4));
+    placeAsSeen(sector, combat.activeEnemies[2], new Vector3(0, 0, 7));
     expect(combat.getNearestEnemyDistance()).toBeCloseTo(5, 4);
   });
 });

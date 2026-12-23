@@ -515,15 +515,15 @@ describe('The tactical display and the scanner', () => {
     return isVisible;
   };
 
-  /** Two enemies in sight of the player, one ahead on the left and one behind on the right */
+  /** Two enemies in reach of the scanner, one behind on the right, and nearer one ahead on the left */
   async function scan(): Promise<RunningGame> {
     const running = await start({ 66: [0, 0] });
     warpTo(running, 66);
     await running.play(7.1);
     running.press('Digit0');
     running.press('KeyT');
-    running.uat.holdEnemy(0, [-20, 0, -45]);
-    running.uat.holdEnemy(1, [30, 0, 40]);
+    running.uat.holdEnemy(0, [30, 0, 40]);
+    running.uat.holdEnemy(1, [-20, 0, -45]);
     await running.play(0.1);
     return running;
   }
@@ -531,13 +531,13 @@ describe('The tactical display and the scanner', () => {
   it('T shows both, with a dot for each enemy and the distance of the nearest', async () => {
     const running = await scan();
     expect(isShown(running)).toBe(true);
-    expect(targets(running).map((t) => t.isVisible)).toEqual([true, false]);
+    expect(targets(running).map((t) => t.isVisible)).toEqual([false, true]);
     for (const text of ['Enemies In Sector: 2', 'DISTANCE TO TARGET - 49', 'Shields: DOWN', '\u0398: 0.0', '\u0278: 0.0']) {
       expect(running.shows(text)).toBe(true);
     }
     running.press('KeyV');
     await running.play(0.1);
-    expect(targets(running).map((t) => t.isVisible)).toEqual([false, true]);
+    expect(targets(running).map((t) => t.isVisible)).toEqual([true, false]);
     running.press('KeyT');
     await running.play(0.1);
     expect(isShown(running)).toBe(false);
@@ -552,7 +552,7 @@ describe('The tactical display and the scanner', () => {
     expect(Number(phi.slice(3))).toBeGreaterThan(10);
     expect(Number(phi.slice(3))).toBeLessThan(17);
     expect(running.shows('\u0398: 0.0')).toBe(true);
-    expect(targets(running)[0].worldX).toBeLessThan(-25);
+    expect(targets(running)[1].worldX).toBeLessThan(-25);
   });
 
   it('a warp hides them, and they come back with the arrival, empty', async () => {
@@ -1437,4 +1437,26 @@ it('the end of a repair takes away its own message, but not a newer one', async 
   await running.play(3);
   expect(running.shows('News')).toBe(true);
   expect(running.state().repairBeam).toBe(false);
+});
+
+it('a key that comes up while the object viewer is open does not go on turning the ship after it', async () => {
+  const running = await start();
+  window.dispatchEvent(fakeEvent('keydown', { code: 'ArrowRight' }));
+  await running.play(0.2);
+  running.press('F10');
+  window.dispatchEvent(fakeEvent('keyup', { code: 'ArrowRight' }));
+  running.press('Escape');
+  await running.play(0.1);
+  const { rotation } = running.state();
+  expect(rotation[1]).not.toBe(0);
+  await running.play(0.5);
+  expect(running.state().rotation).toEqual(rotation);
+});
+
+it.each([['Cadet', 1], ['Zylon Lord', 5]])('a warp costs as %s %i for each sector between', async (difficulty, each) => {
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ difficulty }), setItem: () => {} });
+  const running = await start();
+  const before = running.state().energy;
+  warpTo(running, 74);
+  expect(running.state().energy).toBe(before - 10 * each);
 });

@@ -6,76 +6,37 @@ import { createTestScene } from '../helpers/scene';
 const createShip = () => new ZylonShip(createTestScene());
 
 describe('ZylonShip energy drain', () => {
-  // Port the drain logic directly for unit testing without Scene dependency
-  function calculateDrainRate(shieldsUp: boolean, difficulty: number, speed: number): number {
-    const base = shieldsUp ? 20 : 60;
-    let rate = Math.trunc(base / difficulty) - Math.trunc(speed / 3);
-    if (rate < 1) rate = 1;
-    return rate;
-  }
-
-  it('drains faster with shields up (Novice, speed 0)', () => {
-    const withShields = calculateDrainRate(true, 1, 0);
-    const withoutShields = calculateDrainRate(false, 1, 0);
-    expect(withShields).toBeLessThan(withoutShields);
+  // iOS: updateShipSystems(). 60 / difficulty - speed / 3 steps for each unit, with shields 20 / difficulty - speed / 3
+  it.each([
+    { difficulty: 1, shields: false, speed: 0, steps: 60 },
+    { difficulty: 1, shields: false, speed: 9, steps: 57 },
+    { difficulty: 1, shields: true, speed: 0, steps: 20 },
+    { difficulty: 3, shields: true, speed: 5, steps: 5 },
+    { difficulty: 5, shields: false, speed: 0, steps: 12 },
+    { difficulty: 5, shields: true, speed: 5, steps: 3 },
+    { difficulty: 5, shields: true, speed: 9, steps: 1 },
+  ])('takes 1 in $steps steps at difficulty $difficulty, speed $speed, shields $shields', ({ difficulty, shields, speed, steps }) => {
+    const ship = createShip();
+    ship.shieldsAreUp = shields;
+    ship.currentSpeed = speed;
+    for (let i = 0; i < 10 * steps - 1; i++) ship.updateShipSystems(difficulty);
+    expect(ship.energyStore).toBe(10000 - 9);
+    ship.updateShipSystems(difficulty);
+    expect(ship.energyStore).toBe(10000 - 10);
   });
 
-  it('drains faster at higher difficulty', () => {
-    const novice = calculateDrainRate(false, 1, 0);  // 60/1 = 60
-    const lord = calculateDrainRate(false, 5, 0);     // 60/5 = 12
-    expect(lord).toBeLessThan(novice);
-  });
-
-  it('drains faster at higher speed', () => {
-    const slow = calculateDrainRate(false, 1, 0);   // 60 - 0 = 60
-    const fast = calculateDrainRate(false, 1, 9);   // 60 - 3 = 57
-    expect(fast).toBeLessThan(slow);
-  });
-
-  it('has minimum drain rate of 1', () => {
-    // Lord difficulty with shields up and max speed: 20/5 - 9/3 = 4 - 3 = 1
-    const rate = calculateDrainRate(true, 5, 9);
-    expect(rate).toBeGreaterThanOrEqual(1);
-
-    // Even more extreme: should still be 1
-    const extreme = calculateDrainRate(true, 100, 100);
-    expect(extreme).toBe(1);
-  });
-
-  it('matches exact iOS values for Novice, shields down, speed 0', () => {
-    // 60/1 - 0/3 = 60
-    expect(calculateDrainRate(false, 1, 0)).toBe(60);
-  });
-
-  it('matches exact iOS values for Lord, shields up, speed 5', () => {
-    // 20/5 - 5/3 = 4 - 1 (trunc) = 3
-    expect(calculateDrainRate(true, 5, 5)).toBe(3);
+  it('never goes below 0, nor faster than 1 in each step', () => {
+    const ship = createShip();
+    ship.energyStore = 3;
+    for (let i = 0; i < 9; i++) ship.updateShipSystems(100);
+    expect(ship.energyStore).toBe(0);
   });
 });
 
-describe('ZylonShip initial state', () => {
-  it('has correct initial values matching iOS', () => {
-    // Test the initial values without Scene dependency
-    const defaults = {
-      shipClock: 0,
-      currentSectorNumber: 64,
-      targetSectorNumber: 68,
-      tacticalDisplayEngaged: false,
-      isInAlertMode: false,
-      isCurrentlyInWarp: false,
-      shieldsAreUp: false,
-      currentSpeed: 0,
-      engineHealth: 100,
-      shieldStrength: 100,
-      energyStore: 10000,
-      currentTorpedoBay: 1,
-    };
-
-    expect(defaults.currentSectorNumber).toBe(64);
-    expect(defaults.targetSectorNumber).toBe(68);
-    expect(defaults.energyStore).toBe(10000);
-    expect(defaults.shieldStrength).toBe(100);
-    expect(defaults.shieldsAreUp).toBe(false);
+it('a new ship is full and whole, in sector 64 with 68 as its target, as on iOS', () => {
+  expect(createShip()).toMatchObject({
+    currentSectorNumber: 64, targetSectorNumber: 68, energyStore: 10000, shieldStrength: 100, shieldsAreUp: false, currentSpeed: 0,
+    isCurrentlyInWarp: false,
   });
 });
 

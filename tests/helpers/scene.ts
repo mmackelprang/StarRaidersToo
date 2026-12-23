@@ -2,6 +2,7 @@
  * Runs the real game classes without a browser.
  */
 
+import { afterEach } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
@@ -14,9 +15,14 @@ import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 // Without this, Babylon.js prints its version for every scene
 Logger.LogLevels = Logger.WarningLogLevel | Logger.ErrorLogLevel;
 
-/** A scene that draws nothing, right-handed like the one of the game */
+const engines: NullEngine[] = [];
+afterEach(() => { for (const engine of engines.splice(0)) engine.dispose(); });
+
+/** A scene that draws nothing, right-handed like the one of the game. It is gone after the test */
 export function createTestScene(): Scene {
-  const scene = new Scene(new NullEngine());
+  const engine = new NullEngine();
+  engines.push(engine);
+  const scene = new Scene(engine);
   scene.useRightHandedSystem = true;
   return scene;
 }
@@ -34,7 +40,7 @@ export async function particlesAreDrawn(scene: Scene): Promise<void> {
 }
 
 /**
- * Combat as Game sets it up. `log` receives, in order: 'playerDestroyed', 'enemyDestroyed',
+ * The combat of the game, without what Game does about its events. `log` receives, in order: 'playerDestroyed', 'enemyDestroyed',
  * 'stationDestroyed', 'shieldHit', 'shieldsFailed' and 'sectorCleared'.
  * 'sectorCleared' needs combat.setEnemyCount() after spawnEnemies(), as EntitySpawner does it.
  */
