@@ -42,6 +42,42 @@ const openAndClose = (page, moments) => page.evaluate(async delays => {
   return { slowest: Math.round(Math.max(...closings)), missing, loaded, ended, drawing: window.__drawing() };
 }, moments);
 
+/**
+ * A shader of a closed scene that is ready only while the next one draws. Both draw through one WebGL context, and the next
+ * one does not ask which program is in use: it would set its values in the wrong one
+ */
+const compileLate = page => page.evaluate(async () => {
+  const { createScene } = await import('/src/scene/SceneSetup.ts');
+  const canvas = document.getElementById('gameCanvas');
+  const compile = (engine, colour, wait) => engine.createEffect({
+    vertexSource: 'attribute vec3 position; uniform mat4 world; void main() { gl_Position = world * vec4(position, 1.0); }',
+    fragmentSource: `uniform float light; void main() { gl_FragColor = vec4(${colour}, light, 0.0, 1.0); }`,
+  }, { attributes: ['position'], uniformsNames: ['world', 'light'], uniformBuffersNames: [], samplers: [], defines: '',
+    fallbacks: null, onCompiled: null, onError: null, extraInitializationsAsync: wait });
+  const until = async isDone => {
+    for (let i = 0; i < 100 && !isDone(); i++) await new Promise(done => { setTimeout(done, 20); });
+    return isDone();
+  };
+  let arrive;
+  const held = new Promise(done => { arrive = done; });
+  const first = createScene(canvas);
+  let isCompiled = false; // Not isReady(), which is always true once the engine has ended
+  compile(first.engine, '0.1', () => held).onCompileObservable.addOnce(() => { isCompiled = true; });
+  first.dispose();
+  const second = createScene(canvas);
+  const own = compile(second.engine, '0.2');
+  const isDrawing = await until(() => own.isReady());
+  second.engine.enableEffect(own);
+  const gl = canvas.getContext('webgl2');
+  const before = gl.getParameter(gl.CURRENT_PROGRAM);
+  const wasLate = !isCompiled;
+  arrive();
+  const hasArrived = await until(() => isCompiled);
+  const isKept = before !== null && gl.getParameter(gl.CURRENT_PROGRAM) === before;
+  second.dispose();
+  return { isDrawing, wasLate, hasArrived, isKept };
+});
+
 /** Between the texts: nothing but stars and the crosshairs, unless a ship is there */
 const SKY = { x: 180, y: 70, width: 600, height: 400 };
 const isLit = p => Math.max(p >> 16, (p >> 8) & 255, p & 255) > 60;
@@ -66,6 +102,8 @@ export async function run(game) {
   game.expect('the next scene gets all models', scenes.loaded === 4 && scenes.missing.length === 0, scenes);
   game.expect('every load ends with its scene', scenes.ended, scenes.ended);
   game.expect('no textures and buffers stay on the graphics card', isTidy(scenes.drawing), scenes.drawing);
+  const shader = await compileLate(page);
+  game.expect('a shader of a closed scene that comes late leaves the next one its program', Object.values(shader).every(Boolean), shader);
 
   // Babylon.js shares compiled shaders between games. One that the first game asked for comes when the second one runs
   let arrive;
