@@ -72,8 +72,8 @@ export async function useScreen(game, { width, height, notch = NONE }) {
  * At every size: what must be on the screen, readable, and nothing over anything else.
  * `smallestFont` is a number of pixels, and `fonts` has other ones for some names. `ignored` are names of things that this screen covers. `also(label)` can look at more at each size.
  */
-export async function look(game, what, { parts, expected, smallestFont, fonts = {}, ignored = [], also }) {
-  for (const size of SIZES) {
+export async function look(game, what, { parts, expected, smallestFont, fonts = {}, ignored = [], also, sizes = SIZES }) {
+  for (const size of sizes) {
     await useScreen(game, size);
     await fadesAreOver(game.page);
     const found = await measure(game.page, parts, ignored);

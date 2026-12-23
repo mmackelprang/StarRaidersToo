@@ -12,7 +12,7 @@ Where iOS itself is broken or unfinished, the
 
 ```bash
 npx playwright install chromium       # once
-npm run uat                           # everything, about 6 minutes
+npm run uat                           # everything, about 5 minutes
 npm run uat -- --only warp,kill       # some journeys
 npm run uat -- --seed 42              # other randomness (default 7)
 npm run uat -- --jobs 2               # fewer pages at once, for a small computer (default 6)
@@ -186,7 +186,8 @@ what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
   player's own torpedoes, which vanish in it. So the game can only be won. What was lost before stays lost.
 - Every enemy in the view has a square with its distance. For every other one there is an arrow at the edge, on the side to which the
   view must turn: for one above, the nose goes up, which is S or down arrow, as with a flight stick. In the aft view that is W. Several
-  arrows move apart. Under the arrows are neither buttons nor displays (`.enemy-arrows` in `src/ui/layout.css`).
+  arrows move apart. Under the arrows are neither buttons nor displays (`.enemy-arrows` in `src/ui/layout.css`),
+  and on a low upright screen they stay above the crosshairs. An arrow over the square of an enemy has no number.
 - A torpedo follows the enemy in the view that is nearest to the crosshairs when it is fired, and a diamond in the square or arrow of
   that enemy says so. Quick shots share out. If its enemy is gone it takes the next one in front of it, or flies straight on
   (`src/combat/Homing.ts`). Without an enemy in the view it flies straight. How many may be in flight stays the same.

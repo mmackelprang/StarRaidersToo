@@ -222,7 +222,7 @@ export class CombatManager {
 
     // Shield absorbs hit
     if (difficultyScalar > 1) {
-      ship.energyStore -= 5 * difficultyScalar;
+      ship.useEnergy(5 * difficultyScalar);
     }
     ship.shieldStrength -= 5 * difficultyScalar;
 

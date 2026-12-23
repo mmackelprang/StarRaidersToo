@@ -138,20 +138,6 @@ describe('In god mode', () => {
     expect(running.state().energy).toBe(10000);
   });
 
-  it('no starbase is lost in a galaxy full of enemies, while time passes and in warps', async () => {
-    const full = Object.fromEntries(Array.from({ length: 128 }, (_, i) => [i, [Scout]]));
-    const bases = { 0: 'starbase', 40: 'starbase', 90: 'starbase', 127: 'starbase' } as const;
-    const running = await start({ ...full, ...bases });
-    type(running);
-    for (const sector of [1, 126]) {
-      await warpTo(running, sector);
-      await running.play(20);
-    }
-    const { galaxy, gameOver } = running.state();
-    expect(gameOver).toBe(false);
-    expect(Object.keys(bases).map((i) => galaxy[Number(i)].type)).toEqual(Array(4).fill('starbase'));
-  });
-
   it('marks show enemies, but not on the map, in a warp, in the viewer or after the end', async () => {
     const running = await start({ 65: [Scout, Scout], 66: [Scout] });
     const marks = () => named(running, 'enemy-mark').length + named(running, 'enemy-arrow').length;

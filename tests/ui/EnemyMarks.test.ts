@@ -17,7 +17,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 const SCREEN = { left: 0, top: 0, width: 5120, height: 2560 };
 const REGION = { left: 500, top: 400, width: 4000, height: 1800 };
 
-function setUp() {
+function setUp({ screen: screenArea, region: regionArea } = { screen: SCREEN, region: REGION }) {
   const scene = createTestScene();
   const sector = new SectorObjectsNode(scene);
   const rig = new CameraRig(scene, new TransformNode('ship', scene));
@@ -25,8 +25,8 @@ function setUp() {
   const marks = new EnemyMarks(page.asHtml());
   const named = (name: string) => page.all().filter((e) => e.className === name);
   const [[screen], [region]] = [named('enemy-marks'), named('enemy-arrows')];
-  Object.assign(screen, { getBoundingClientRect: () => SCREEN });
-  Object.assign(region, { getBoundingClientRect: () => REGION });
+  Object.assign(screen, { getBoundingClientRect: () => screenArea });
+  Object.assign(region, { getBoundingClientRect: () => regionArea });
   const enemies: HumonShip[] = [];
   return {
     sector, rig, marks, enemies, named,
@@ -47,7 +47,7 @@ function read(mark: FakeElement) {
   const [, x, y] = /translate\((.*)px, (.*)px\)/.exec(mark.style.transform)!.map(Number);
   const [, arrow, lock] = mark.children;
   const angle = Number(/rotate\((.*)rad\)/.exec(arrow.style.transform ?? '')?.[1]);
-  return { x: x + 18, y: y + 15, angle, points: [Math.sin(angle), Math.cos(angle)].map((n) => Math.round(n) + 0), text: mark.visibleText().trim(), locked: lock.style.display !== 'none' };
+  return { x: x + 18, y: y + 15, angle, points: [Math.sin(angle), Math.cos(angle)].map((n) => Math.round(n) + 0), text: mark.visibleText().trim(), hasNumber: mark.children[3].style.visibility !== 'hidden', locked: lock.style.display !== 'none' };
 }
 
 describe('An enemy in the view', () => {
@@ -162,6 +162,29 @@ describe('Several arrows', () => {
     });
   });
 
+  it.each([
+    ['a phone on its side', { width: 667, height: 375 }, { left: 168, top: 66, width: 281, height: 271 }],
+    ['a small phone upright', { width: 320, height: 568 }, { left: 8, top: 169, width: 304, height: 93 }],
+    ['the smallest region there is', { width: 375, height: 553 }, { left: 136, top: 169, width: 231, height: 87.5 }],
+  ])('have room on %s, wherever seven enemies are', (_, screen, region) => {
+    const { enemyAt, show, named, enemies, sector } = setUp({ screen: { left: 0, top: 0, ...screen }, region });
+    for (let i = 0; i < 7; i++) enemyAt(0, 0, 60);
+    for (let round = 0; round < 300; round++) {
+      // From all in one direction to all around
+      enemies.forEach((enemy, i) => {
+        const angle = round + (round % 6) * 0.2 * i;
+        placeAsSeen(sector, enemy, new Vector3(60 * Math.sin(angle), 60 * Math.cos(angle), 5));
+      });
+      show(1);
+      show(1);
+      const places = named('enemy-arrow').map(read);
+      expect(places).toHaveLength(7);
+      places.forEach((a, i) => {
+        for (const b of places.slice(i + 1)) expect([round, Math.abs(a.x - b.x) >= 35.5 || Math.abs(a.y - b.y) >= 43.5]).toEqual([round, true]);
+      });
+    }
+  });
+
   it('go with their enemies, and all of them with clear()', () => {
     const { enemyAt, show, named, marks, enemies } = setUp();
     enemyAt(60, 0, 0);
@@ -172,5 +195,56 @@ describe('Several arrows', () => {
     expect(named('enemy-arrow').map((arrow) => read(arrow).points)).toEqual([[-1, 0]]);
     marks.clear();
     expect(named('enemy-arrow')).toEqual([]);
+  });
+});
+
+describe('An arrow over the mark of an enemy in the view', () => {
+  /** An arrow at the left edge, and an enemy that is drawn so far to the right of it */
+  function besideArrow() {
+    const { enemyAt, show, named, sector } = setUp();
+    const outside = enemyAt(-60, 0, 0);
+    const enemy = enemyAt(0, 0, -50);
+    const pixels = 1280 / Math.tan(0.4) / 50;
+    const arrow = () => read(named('enemy-arrow')[0]);
+    show();
+    const { x, y } = arrow();
+    return {
+      named,
+      bringIntoView() {
+        placeAsSeen(sector, outside, new Vector3(0, 0, -50));
+        show(1 / 60);
+      },
+      mark: () => read(named('enemy-mark')[0]),
+      put(right: number) {
+        placeAsSeen(sector, enemy, new Vector3((x + right - 2560) / pixels, (1280 - y) / pixels, -50));
+        show(1 / 60);
+        return arrow().hasNumber;
+      },
+    };
+  }
+
+  it('has no number, and gets it back beside it', () => {
+    const { put, mark } = besideArrow();
+    expect(put(100)).toBe(true);
+    expect(put(20)).toBe(false);
+    expect(mark().hasNumber).toBe(true);
+    expect(put(100)).toBe(true);
+  });
+
+  it('has its number again when it becomes a mark', () => {
+    const { put, named, bringIntoView } = besideArrow();
+    expect(put(20)).toBe(false);
+    bringIntoView();
+    expect(named('enemy-arrow')).toEqual([]);
+    expect(named('enemy-mark').map((mark) => read(mark).hasNumber)).toEqual([true, true]);
+  });
+
+  it('does not change to and fro while the enemy wavers', () => {
+    const { put } = besideArrow();
+    for (const [from, seen] of [[100, true], [20, false]] as const) {
+      put(from);
+      const kinds = new Set(Array.from({ length: 20 }, (_, i) => put(i % 2 ? 34 : 38)).slice(1));
+      expect([seen, kinds.size]).toEqual([seen, 1]);
+    }
   });
 });

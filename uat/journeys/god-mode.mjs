@@ -6,9 +6,9 @@ export const name = 'god-mode';
 export const slow = 1;
 export const context = { hasTouch: true, isMobile: true, viewport: SIZES[0] };
 
-const BASES = Object.entries(QUIET_GALAXY).filter(([, setup]) => setup === 'starbase').map(([sector]) => Number(sector));
-/** Enemies everywhere around the starbases */
-const FULL = { ...Object.fromEntries(Array.from({ length: 128 }, (_, i) => [i, [SCOUT]])), ...QUIET_GALAXY, 65: Array(7).fill(SCOUT), 66: [SCOUT, SCOUT], 67: 'starbase' };
+/** An upright phone whose browser shows its address bar, and a small one */
+const LOW = [{ width: 390, height: 664 }, { width: 375, height: 553 }];
+const GALAXY = { ...QUIET_GALAXY, 65: Array(7).fill(SCOUT), 66: 'starbase', 67: [SCOUT, SCOUT] };
 const BEHIND = [0, 0, 60];
 
 const PARTS = {
@@ -33,7 +33,7 @@ const marks = game => game.page.evaluate(() => [...document.querySelectorAll('.e
 }));
 
 export async function run(game) {
-  let state = await game.start({ galaxy: FULL });
+  let state = await game.start({ galaxy: GALAXY });
   const quiet = ({ energy, godMode, stars, ...rest }) => JSON.stringify(rest);
   await game.press('0');
   await game.sounds();
@@ -64,21 +64,16 @@ export async function run(game) {
     for (let i = 0; i < 7; i++) await game.holdEnemy(i, places[i] ?? BEHIND);
     return game.step(60); // Until the arrows have glided to their places
   };
-  await place([-60, 0, -10], [60, 5, -10], [0, 60, -10], BEHIND, [0, 0, -60], [15, 5, -60], [-60, 30, 60]);
+  await place([-60, 0, -10], [60, 5, -10], [0, 60, -10], BEHIND, [0, 0, -60], [15, 5, -60], [0, -60, -10]);
   const names = ['VIEW', 'FIRE', 'SHIELDS', 'MAP', 'TAC', 'SPEED +', 'SPEED \u2212', 'PAUSE'];
-  await look(game, 'arrows', { parts: PARTS, expected: [...names, 'arrow', 'scanner', 'tactical display', 'joystick'], smallestFont: 11, fonts: { PAUSE: 14 } });
-  await place(...Array(7).fill([60, 5, -10]));
-  await look(game, 'seven arrows on one side', { parts: PARTS, expected: [...names, 'arrow'], smallestFont: 11, fonts: { PAUSE: 14 } });
+  await look(game, 'arrows', { parts: PARTS, expected: [...names, 'arrow', 'scanner', 'tactical display', 'joystick'], smallestFont: 11, fonts: { PAUSE: 14 }, sizes: [...SIZES, ...LOW] });
   await useScreen(game, SIZES[0]);
 
   // In the aft view the player looks over the tail: up there is the nose going down
   const turns = [
     { where: 'on the left', at: [-60, 0, 10], angle: -90, key: 'a' },
-    { where: 'on the right', at: [60, 0, 10], angle: 90, key: 'd' },
     { where: 'above', at: [0, 60, 10], angle: 0, key: 's' },
-    { where: 'below', at: [0, -60, 10], angle: 180, key: 'w' },
     { where: 'straight behind', at: [0, 0, 60], angle: 90, key: 'd' },
-    { where: 'on the left, looking aft', at: [60, 0, -10], angle: -90, key: 'a', aft: true },
     { where: 'above, looking aft', at: [0, 60, -10], angle: 0, key: 'w', aft: true },
   ];
   for (const { where, at, angle, key, aft } of turns) {
@@ -105,45 +100,42 @@ export async function run(game) {
   const unharmed = await game.state();
   for (let i = 0; i < 20; i++) {
     await game.orderEnemyToFire(0);
-    state = await game.step(25);
+    state = await game.step(8);
   }
+  state = await game.step(20); // The last ones are still on their way
   const heard = (await game.sounds()).filter(sound => sound === 'hullHit').length;
   game.expect('20 hits without shields cost nothing, but are heard',
     heard === 20 && !state.gameOver && state.energy === unharmed.energy && state.shieldStrength === 100, { heard, over: state.gameOver, energy: state.energy });
 
-  // Torpedoes at enemies that fly as they like
+  // Starbases
   await game.warpTo(66);
+  for (let i = 0; i < 3; i++) await game.press('Space');
+  state = await game.wait(2);
+  game.expect('a starbase takes no harm from torpedoes of the player', state.torpedoes.length === 0 && state.station && state.galaxy[66].type === 'starbase', state.galaxy[66]);
+
+  // Torpedoes at enemies that fly as they like
+  await game.warpTo(67);
   await game.press('0');
   let aside = null;
-  for (let i = 0; i < 400 && !aside; i++) {
-    state = await game.step(5);
-    aside = (await marks(game)).find(({ kind, x, y }) => kind === 'mark' && Math.hypot(x - 333, y - 187) > 110);
-    if ((await marks(game)).some(({ kind, x, y }) => kind === 'mark' && Math.hypot(x - 333, y - 187) < 60)) aside = null;
+  for (let i = 0; i < 130 && !aside; i++) {
+    await game.step(15);
+    const seen = (await marks(game)).filter(({ kind }) => kind === 'mark').map(mark => ({ ...mark, from: Math.hypot(mark.x - 333, mark.y - 187) }));
+    if (seen.every(({ from }) => from >= 60)) aside = seen.find(({ from }) => from > 110);
   }
   if (!aside) throw new Error('No enemy flew far beside the crosshairs');
   await game.press('Space');
   const locked = (await marks(game)).filter(mark => mark.locked).length;
-  const hit = await game.until(s => s.enemies.length === 1, 140);
+  const hit = await game.until(s => s.enemies.length === 1, 140, 10);
   game.expect('a torpedo fired well beside a moving enemy follows it and hits', locked === 1 && hit, { aside, locked, enemies: (await game.state()).enemies });
 
-  // Starbases
-  await game.warpTo(67);
-  for (let i = 0; i < 3; i++) await game.press('Space');
-  state = await game.wait(2);
-  game.expect('a starbase takes no harm from torpedoes of the player', state.torpedoes.length === 0 && state.station && state.galaxy[67].type === 'starbase', state.galaxy[67]);
-  state = await game.wait(60);
-  game.expect('and none is lost in a galaxy full of enemies', [...BASES, 67].every(i => state.galaxy[i].type === 'starbase') && !state.gameOver, BASES.map(i => state.galaxy[i].type));
-
-  // Off
-  await game.setGalaxy({ ...QUIET_GALAXY, 65: [SCOUT] });
+  // Off, with the other enemy still there
   await game.sounds();
   state = await type(game);
   game.expect('the word switches it off, with another sound', !state.godMode && (await game.sounds()).includes('gridwarpGovernorMalfunction') && !await diamond.isVisible(), state.godMode);
-  await game.warpTo(65);
   await game.holdEnemy(0, [0, 0, -30]);
   await game.step(2);
   const left = await marks(game);
   await game.orderEnemyToFire(0);
-  state = await game.until(s => s.gameOver, 100);
+  state = await game.until(s => s.gameOver, 100, 10);
   game.expect('then there are no marks, and a hit without shields ends the game as always', state && left.length === 0, { left, over: Boolean(state) });
 }

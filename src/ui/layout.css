@@ -153,3 +153,19 @@
     bottom: calc(310px + var(--safe-bottom));
   }
 }
+
+/* Where that would end at the crosshairs, as on a phone whose browser shows its address bar: only above them */
+@media (orientation: portrait) and (max-height: 820px) {
+  .enemy-arrows {
+    top: calc(169px + var(--safe-top));
+    bottom: max(50% + 20px, 306px + var(--safe-bottom));
+  }
+}
+
+/* And where that leaves no room for two arrows below each other: beside the scanner */
+@media (orientation: portrait) and (max-height: 562px) {
+  .enemy-arrows {
+    left: calc(136px + var(--safe-left));
+    bottom: calc(50% + 20px);
+  }
+}

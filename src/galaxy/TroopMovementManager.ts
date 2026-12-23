@@ -76,7 +76,8 @@ export class TroopMovementManager {
       }
     }
 
-    // Future: implement siege countdown and station destruction
+    // Future: implement siege countdown and station destruction. That must go through GalaxyMapModel.clearSector(), which
+    // refuses while starbases are safe
   }
 
   /** Get list of stations currently under siege */

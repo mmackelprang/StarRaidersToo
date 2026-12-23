@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { DamageAmount, ShipType } from '@/core/types';
 import { createCombat, createTestScene, placeAsSeen } from '../helpers/scene';
@@ -44,6 +44,17 @@ describe('A hit on the shields', () => {
     expect(ship.shieldsAreUp).toBe(false);
     expect(ship.shipSystems.shieldIntegrity).toBe(DamageAmount.Destroyed);
     expect(log).toEqual(['shieldHit', 'shieldsFailed']);
+  });
+});
+
+describe('The energy that a hit costs', () => {
+  it('goes the one way that energy is spent', () => {
+    const { ship, volley } = underFire({ difficulty: 3 });
+    const before = ship.energyStore;
+    const useEnergy = vi.spyOn(ship, 'useEnergy');
+    volley();
+    expect(useEnergy.mock.calls).toEqual([[15]]);
+    expect(ship.energyStore).toBe(before - 15);
   });
 });
 

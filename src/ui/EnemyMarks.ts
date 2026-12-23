@@ -2,6 +2,7 @@
  * God mode shows where the enemies are: a mark at each one in the view, and for every other one an arrow at the edge, on
  * the side to turn to. Both tell the distance. A diamond in it says that a torpedo follows that enemy.
  *
+ * An arrow over a mark goes without its number, so that the one of the mark can be read.
  * Arrows stay within `.enemy-arrows` of layout.css, which leaves out what the player touches and reads. Nothing here blinks
  * or jumps: arrows glide along the edge, also when an enemy crosses exactly behind the ship.
  */
@@ -20,6 +21,8 @@ const APART = HEIGHT + 2;
 const OUT_OF_VIEW = 1.05;
 /** An enemy closer than this to the line straight behind keeps its side, as a part of its distance */
 const STRAIGHT_BEHIND = 0.05;
+/** An arrow that covered a mark gets its number back only when it is so many pixels beside it, or it would come and go */
+const CLEAR = 6;
 /** The most that arrows change in a second: radians, and rounds along the edge. So none is under way for longer than a half */
 const TURN_SPEED = 10;
 const GLIDE_SPEED = 1;
@@ -31,6 +34,7 @@ const wayRound = (from: number, to: number, round: number) => {
   return way > round / 2 ? way - round : way;
 };
 
+interface Place { x: number; y: number }
 export interface Area { left: number; top: number; width: number; height: number }
 
 /** The edge of an area, as a line that begins top left and goes to the right. Both ways, for places on it */
@@ -57,7 +61,7 @@ class Edge {
     return [width, width + height, 2 * width + height, Infinity].findIndex((end) => at < end);
   }
 
-  place(at: number): { x: number; y: number } {
+  place(at: number): Place {
     const { left, top, width, height } = this.area;
     switch (this.side(at)) {
       case 0: return { x: left + at, y: top };
@@ -163,6 +167,7 @@ export class EnemyMarks {
     }
 
     const arrows: { mark: Mark; angle: number }[] = [];
+    const seen: Place[] = [];
     for (const sighting of sightings) {
       const mark = this.marks.get(sighting.enemy) ?? this.create();
       this.marks.set(sighting.enemy, mark);
@@ -176,10 +181,13 @@ export class EnemyMarks {
         arrows.push({ mark, angle: this.angleOf(sighting, mark, playedSeconds) });
       } else {
         mark.heading = null;
-        this.put(mark, {
+        const place = {
           x: clamp(((sighting.x + 1) / 2) * screen.width, MIDDLE_X, screen.width - MIDDLE_X),
           y: clamp(((1 - sighting.y) / 2) * screen.height, MIDDLE_Y, screen.height - HEIGHT + MIDDLE_Y),
-        });
+        };
+        seen.push(place);
+        mark.distance.style.visibility = 'visible';
+        this.put(mark, place);
       }
     }
 
@@ -190,7 +198,11 @@ export class EnemyMarks {
       const at = edge.onIt(from + clamp(wayRound(from, places[i], edge.length), -most, most));
       mark.heading = { angle, at };
       mark.arrow.style.transform = `rotate(${angle}rad)`;
-      this.put(mark, edge.place(at));
+      const place = edge.place(at);
+      const apart = mark.distance.style.visibility === 'hidden' ? CLEAR : 0;
+      const isOver = seen.some(({ x, y }) => Math.abs(place.x - x) < WIDTH + apart && Math.abs(place.y - y) < HEIGHT + apart);
+      mark.distance.style.visibility = isOver ? 'hidden' : 'visible';
+      this.put(mark, place);
     });
   }
 
@@ -204,7 +216,7 @@ export class EnemyMarks {
     return heading.angle + clamp(wayRound(heading.angle, wanted, FULL_TURN), -most, most);
   }
 
-  private put({ root }: Mark, { x, y }: { x: number; y: number }): void {
+  private put({ root }: Mark, { x, y }: Place): void {
     root.style.transform = `translate(${(x - MIDDLE_X).toFixed(1)}px, ${(y - MIDDLE_Y).toFixed(1)}px)`;
   }
 

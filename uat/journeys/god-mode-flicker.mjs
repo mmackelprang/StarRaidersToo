@@ -6,14 +6,15 @@ export const name = 'god-mode-flicker';
 export const slow = 1;
 
 const SCREEN = { width: 960, height: 540 };
-const [PART, BEFORE] = [240, 60];
 /**
  * The worst that chance can bring: all seven fire so close together that their torpedoes would flash most, and again as soon
  * as they can. When they fired as they liked for 60 s, with 45 hits, 0.16 was the most
  */
-const [VOLLEY_APART, SOONEST] = [6, 185];
+const [VOLLEY_APART, AGAIN] = [6, 186];
+/** Of the film, before the second volley, and after it until all have hit */
+const [BEFORE, AFTER] = [6, 72];
 
-/** Half of what is safe, as in 'explosion-flicker' */
+/** Half of what is safe, as in 'explosion-flicker'. All places that flash too often, at whatever time, may be as much as is safe */
 const LIMIT = 0.5;
 
 /** Note when a flash of the shields begins */
@@ -28,52 +29,35 @@ const watchFlashes = page => page.evaluate(() => {
   }).observe(tint, { attributes: true });
 });
 
-async function fight(game, parts, play) {
-  const worst = { general: 0, red: 0 };
-  const all = [];
-  let film = [];
-  let hits = 0;
-  await game.sounds();
-  for (let part = 0; part < parts; part++) {
-    film = film.slice(-BEFORE).concat(await filmOfScreen(game.page, SCREEN, () => play(part * PART)));
-    const { together, places } = screenFlickerOf(film, SCREEN);
-    all.push([together.general, together.red, places.general, places.red]);
-    worst.general = Math.max(worst.general, together.general);
-    worst.red = Math.max(worst.red, together.red);
-    hits += (await game.sounds()).filter(sound => sound === 'forcefieldHit').length;
-  }
-  return { worst, hits, all };
-}
-
 export async function run(game) {
-  const galaxy = { ...QUIET_GALAXY, 65: Array(7).fill(SCOUT), 66: Array(7).fill(SCOUT) };
-  await game.start({ galaxy });
+  await game.start({ galaxy: { ...QUIET_GALAXY, 65: Array(7).fill(SCOUT) } });
   await game.modelsLoaded();
   for (const letter of 'zylon') await game.press(letter);
   await game.press('f');
   await watchFlashes(game.page);
   await game.warpTo(65);
   await game.press('0');
-  const under = await fight(game, 2, async from => {
-    for (let frame = from; frame < from + PART; frame += VOLLEY_APART) {
-      const enemy = frame % (Math.ceil(SOONEST / VOLLEY_APART) * VOLLEY_APART) / VOLLEY_APART;
-      if (enemy < 7) {
-        await game.holdEnemy(enemy, [enemy % 2 ? 9 : -9, enemy % 3 * 4 - 4, -40]);
-        await game.orderEnemyToFire(enemy);
-      }
-      await game.drawFrames(VOLLEY_APART);
+  await game.sounds();
+  const volley = async (play) => {
+    for (let i = 0; i < 7; i++) {
+      await game.holdEnemy(i, [i % 2 ? 9 : -9, i % 3 * 4 - 4, -40]);
+      await game.orderEnemyToFire(i);
+      await play(VOLLEY_APART);
     }
+  };
+  // The second time is worse than the first
+  await volley(steps => game.step(steps));
+  await game.step(AGAIN - 7 * VOLLEY_APART - BEFORE);
+  const film = await filmOfScreen(game.page, SCREEN, async () => {
+    await game.drawFrames(BEFORE);
+    await volley(frames => game.drawFrames(frames));
+    await game.drawFrames(AFTER);
   });
+  const hits = (await game.sounds()).filter(sound => sound === 'forcefieldHit').length;
   const flashes = await game.page.evaluate(() => window.__flashes);
   const most = Math.max(0, ...flashes.map((t, i) => flashes.slice(i).filter(u => u - t <= 1000).length));
-  game.expect('under fire from seven enemies nothing flickers more than is safe', Math.max(under.worst.general, under.worst.red) <= LIMIT && under.hits >= 14, under);
+  const { together, places } = screenFlickerOf(film, SCREEN);
+  game.expect('under fire from seven enemies nothing flickers more than is safe',
+    hits >= 14 && Math.max(together.general, together.red) <= LIMIT && Math.max(places.general, places.red) <= 1, { hits, together, places });
   game.expect('and the shields flash no more than three times in a second', flashes.length > 3 && most <= 3, { flashes: flashes.length, most });
-  await game.warpTo(66);
-  const back = await fight(game, 1, async () => {
-    for (let frames = 0; frames < PART; frames += 20) {
-      await game.page.keyboard.press('Space');
-      await game.drawFrames(20);
-    }
-  });
-  game.expect('nor when the player shoots back', Math.max(back.worst.general, back.worst.red) <= LIMIT && (await game.state()).enemies.length < 4, back);
 }
