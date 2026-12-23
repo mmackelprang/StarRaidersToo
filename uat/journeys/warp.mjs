@@ -2,7 +2,6 @@
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'warp';
-export const slow = 2;
 
 export async function run(game) {
   await game.start({ difficulty: 'Pilot', galaxy: { ...QUIET_GALAXY, 75: [SCOUT] } });

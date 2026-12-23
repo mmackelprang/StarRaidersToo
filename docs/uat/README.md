@@ -12,14 +12,16 @@ Where iOS itself is broken or unfinished, the
 
 ```bash
 npx playwright install chromium       # once
-npm run uat                           # everything, about 5 minutes
+npm run uat                           # everything, about 3 and a half minutes
 npm run uat -- --only warp,kill       # some journeys
 npm run uat -- --seed 42              # other randomness (default 7)
 npm run uat -- --jobs 2               # fewer pages at once, for a small computer (default 6)
+npm run uat -- --browsers 1           # all pages in one browser (default 3)
 ```
 
 The suite starts its own server on a free port. Do not pipe it: read the exit code, then
-`uat/results/report.md` and the screenshots next to it. Its first table also counts taps that the driver had to repeat, because the browser lost them. Do not run it twice at once in one folder, because
+`uat/results/report.md` and the screenshots next to it. Its first table also counts taps that the driver had to repeat, because the browser lost them. It lists
+what Chrome warns about in WebGL, such as a slow way to draw; a call of WebGL that failed fails the journey. Do not run it twice at once in one folder, because
 both runs write to `uat/results/`. Every run first deletes the old results.
 
 | Exit code | Meaning |
@@ -36,10 +38,14 @@ both runs write to `uat/results/`. Every run first deletes the old results.
 | not checked | Something could not be checked | Find out why. Never report it as a pass |
 | fail | A check failed | Section 6 |
 | error | The journey stopped early | The game threw or hung, or the journey is broken |
-| not run | The browser got no connection to the test server for the page or one of its scripts, so there was no game to check | Run the suite again. If it comes back, open `uat/results/net-log.json` in <https://netlog-viewer.appspot.com>: Chrome's network log, kept only in this case |
+| not run | The browser got no connection to the test server for the page or one of its scripts, so there was no game to check | Run the suite again. If it comes back, open `uat/results/net-log-1.json` (one for each browser) in <https://netlog-viewer.appspot.com>: Chrome's network log, kept only in this case |
 
 Always read "This suite does not check" at the end of the report, and look at the screenshots: the suite
 knows that something was drawn, not that it looks right.
+
+Six pages play at once, two in each of three browsers: all pages of one browser are drawn by one process, and that was what the
+suite waited for. The longest journeys come first; a journey that takes more than about 25 seconds says so with `slow`, in seconds.
+Ten pages in one browser have crashed it.
 
 ## 2. Check the sound files
 
@@ -128,13 +134,14 @@ goes on behind the map: shields still work there, but not fire, speed, view and 
 It opens as the disc of iOS (`GalaxyMapDisplay.swift`), and 2D swaps it for the flat grid, with the same target, quadrant and colours.
 The game remembers the choice until it ends. Alpha is the outer arc, in front, and column 1 is on the left. Dragging turns it a
 degree per pixel, so that the near side follows the finger, and tilts it a little; pinching or the wheel zooms from 0.75 to 1.2.
-A tap chooses the enemy or starbase there, or else the sector that is seen there. Sectors behind others can be tapped after a
+A tap chooses the enemy or starbase there, up to 12 px beside it, or else the sector that is seen there. Sectors behind others can be tapped after a
 quadrant button, which takes the other quadrants away.
 
 **Touch.** On a touch screen there are buttons beside the joystick. Each acts once, when the finger comes down, and does and
 sounds what its key does. PAUSE is top left, also on the map, and turns into RESUME, which everyone gets, also with a mouse or
 a gamepad. Buttons and joystick are gone on the map, in the object viewer, after the end and while a gamepad is connected.
 The journey `touch-layout` checks 667 x 375, 844 x 390, 1024 x 768 and 390 x 844, with and without a notch: nothing overlaps.
+In flight it also checks 320 x 568, 360 x 640, 568 x 320 and 640 x 360, where the tactical display is smaller and PAUSE may be beside the scanner.
 
 **Texts on a phone.** The journey `touch-screens` goes from the menu through the prologue to the end screen and back by touch, and
 checks each of these screens at the same sizes: letters of at least 14 px, buttons of at least 44 px, nothing cut off. The

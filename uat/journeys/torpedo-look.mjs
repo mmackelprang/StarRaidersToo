@@ -4,7 +4,7 @@ import { CELLS, change, filmOf, flickerOf, isCalm } from '../lib/flicker.mjs';
 import { countDrawing } from '../lib/page-setup.mjs';
 
 export const name = 'torpedo-look';
-export const slow = 1;
+export const slow = 95;
 
 const GALAXY = { ...QUIET_GALAXY, 65: [SCOUT] };
 const HEIGHT = 540;

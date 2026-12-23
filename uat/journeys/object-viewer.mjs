@@ -3,7 +3,7 @@ import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 import { SIZES, useScreen } from '../lib/layout.mjs';
 
 export const name = 'object-viewer';
-export const slow = 1;
+export const slow = 100;
 
 const isDome = (r, g, b) => b > 120 && b > 1.5 * r;
 /** What tells the pixels of each object from the black of space and the green of texts and crosshairs */

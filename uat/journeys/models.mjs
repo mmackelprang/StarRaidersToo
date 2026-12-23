@@ -2,6 +2,7 @@
 import { SCOUT, FIGHTER, DESTROYER, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'models';
+export const slow = 35;
 
 const SHIPS = ['scout', 'fighter', 'destroyer'];
 /** Width divided by height, seen from ahead. The Fighter lies between two wide wings, and the Destroyer stands */

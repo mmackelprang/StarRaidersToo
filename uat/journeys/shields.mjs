@@ -2,6 +2,7 @@
 import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'shields';
+export const slow = 45;
 
 const hit = async game => {
   await game.holdEnemy(0, [0, 0, -30]);

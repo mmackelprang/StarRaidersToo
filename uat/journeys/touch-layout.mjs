@@ -3,7 +3,7 @@ import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 import { look, SIZES } from '../lib/layout.mjs';
 
 export const name = 'touch-layout';
-export const slow = 1;
+export const slow = 75;
 export const context = { hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 } };
 
 const PARTS = {

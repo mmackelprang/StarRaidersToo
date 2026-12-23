@@ -3,7 +3,7 @@ import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 import { filmOfScreen, screenFlickerOf } from '../lib/flicker.mjs';
 
 export const name = 'god-mode-flicker';
-export const slow = 1;
+export const slow = 50;
 
 const SCREEN = { width: 960, height: 540 };
 /**

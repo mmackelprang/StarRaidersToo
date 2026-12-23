@@ -3,6 +3,7 @@ import { QUIET_GALAXY, SCOUT } from '../driver.mjs';
 import { countDrawing } from '../lib/page-setup.mjs';
 
 export const name = 'closing';
+export const slow = 65;
 
 /** Milliseconds after which a scene is closed: from the first byte until all models are there, which takes about 700 */
 const MOMENTS = Array.from({ length: 24 }, (_, i) => 15 * i);

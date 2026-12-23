@@ -2,6 +2,7 @@
 import { QUIET_GALAXY, SCOUT } from '../driver.mjs';
 
 export const name = 'skipping-touch';
+export const slow = 30;
 export const context = { hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 } };
 
 export async function run(game) {

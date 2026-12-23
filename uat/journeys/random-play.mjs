@@ -1,5 +1,6 @@
 /** Presses keys at random and watches for anything impossible. The seed decides the keys */
 export const name = 'random-play';
+export const slow = 35;
 
 const KEYS = ['w', 'a', 's', 'd', 'Space', 'Space', 'f', 'v', 'g', 't', 'h', '0', '5', '9', 'Enter', 'ArrowUp', 'ArrowRight', 'Equal', 'Minus', 'Escape', 'p'];
 

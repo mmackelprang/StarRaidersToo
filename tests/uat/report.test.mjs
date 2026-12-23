@@ -15,3 +15,9 @@ it('says how many taps of which journey the browser lost', () => {
 it('and says nothing more when there was none', () => {
   expect(report([journey('touch', 0)])).not.toContain('were repeated');
 });
+
+it('lists the warnings of WebGL, and has no such section without any', () => {
+  const warned = { ...journey('kill', 0), webGlWarnings: [{ text: 'GPU stall | slow', count: 3 }] };
+  expect(report([warned])).toContain('| kill | GPU stall \\| slow | 3 |');
+  expect(report([journey('kill', 0)])).not.toContain('WebGL');
+});

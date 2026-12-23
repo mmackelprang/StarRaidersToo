@@ -40,11 +40,13 @@ export function markdown({ date, filters, seconds, journeys }) {
   const stopped = notLoaded => journeys.filter(j => j.error && Boolean(j.pageNotLoaded) === notLoaded)
     .flatMap(j => [`### ${j.name}`, '', '```', j.error, '```']);
   section('Stopped early', stopped(false));
-  section('Page could not be loaded: run these again. net-log.json tells what the browser tried', stopped(true));
+  section('Page could not be loaded: run these again. net-log-1.json and so on tell what the browser tried', stopped(true));
   section('Not checked', table('not checked', 'Why', c => c.because));
   section('Unexpected passes: remove these from uat/known-failures.mjs', table('unexpected pass', 'Listed because', c => c.reason));
   section('Known failures', table('known failure', 'Reason / seen', c => `${c.reason}. Seen: ${c.detail}`));
   section('Not checked because of a known failure', table('blocked', 'Blocked by', c => c.because));
+  const warnings = journeys.flatMap(j => (j.webGlWarnings ?? []).map(({ text, count }) => `| ${j.name} | ${cell(text)} | ${count} |`));
+  section('Warnings of WebGL', warnings.length ? ['| Journey | Warning | Times |', '|---|---|---|', ...warnings] : []);
   section('All checks', journeys.flatMap(j => [
     `### ${j.name}`, '',
     ...j.checks.map(c => `- ${c.status}: ${c.label}`),

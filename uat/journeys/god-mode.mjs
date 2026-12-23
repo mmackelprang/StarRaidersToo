@@ -3,7 +3,7 @@ import { SCOUT, QUIET_GALAXY } from '../driver.mjs';
 import { look, SIZES, useScreen } from '../lib/layout.mjs';
 
 export const name = 'god-mode';
-export const slow = 1;
+export const slow = 95;
 export const context = { hasTouch: true, isMobile: true, viewport: SIZES[0] };
 
 /** An upright phone whose browser shows its address bar, and a small one */

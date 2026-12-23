@@ -2,6 +2,7 @@
 import { QUIET_GALAXY } from '../driver.mjs';
 
 export const name = 'skipping';
+export const slow = 25;
 
 /** Without enemies the game is won at once */
 const WON = { 0: 'starbase' };
