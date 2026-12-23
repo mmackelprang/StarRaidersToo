@@ -202,3 +202,19 @@ describe('GalaxyMapModel warp energy cost', () => {
     expect(warpEnergyCost(64, 128, 3)).toBe(192);
   });
 });
+
+describe('While starbases are safe', () => {
+  it('none can be cleared, but enemies can', () => {
+    const galaxy = new GalaxyMapModel(1);
+    const base = galaxy.map.findIndex((s) => s.sectorType === SectorGridType.Starbase);
+    const enemy = galaxy.map.findIndex((s) => s.enemyTypes);
+    galaxy.starbasesAreSafe = true;
+    galaxy.clearSector(base);
+    galaxy.clearSector(enemy);
+    expect(galaxy.map[base]).toMatchObject({ sectorType: SectorGridType.Starbase, numberOfSectorObjects: 1 });
+    expect(galaxy.map[enemy].sectorType).toBe(SectorGridType.Empty);
+    galaxy.starbasesAreSafe = false;
+    galaxy.clearSector(base);
+    expect(galaxy.map[base].sectorType).toBe(SectorGridType.Empty);
+  });
+});

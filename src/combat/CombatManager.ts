@@ -17,7 +17,9 @@ import { ZylonStation } from '@/entities/ZylonStation';
 import { Torpedo } from '@/entities/Torpedo';
 import { TorpedoPool } from '@/combat/TorpedoPool';
 import { CollisionHandler, CollisionEvent } from '@/combat/CollisionHandler';
+import { Homing } from '@/combat/Homing';
 import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
+import type { Sighting } from '@/scene/Sight';
 import { Constants } from '@/core/Constants';
 import { ShipType, ViewMode } from '@/core/types';
 
@@ -26,6 +28,7 @@ export interface CombatCallbacks {
   /** `at` is where the player sees it */
   onEnemyDestroyed: (enemy: HumonShip, at: Vector3) => void;
   onStationDestroyed: (station: ZylonStation, at: Vector3) => void;
+  /** In god mode also without shields */
   onPlayerShieldHit: () => void;
   /** The hit just reported by onPlayerShieldHit destroyed the shields */
   onShieldsFailed: () => void;
@@ -40,6 +43,7 @@ export class CombatManager {
   private station: ZylonStation | null = null;
   private sector: SectorObjectsNode;
   private callbacks: CombatCallbacks;
+  private homing: Homing;
 
   /** Alternating torpedo bay: 1 or 2 */
   private currentTorpedoBay: 1 | 2 = 1;
@@ -54,16 +58,19 @@ export class CombatManager {
     this.torpedoPool = new TorpedoPool(scene);
     this.collisionHandler = new CollisionHandler();
     this.callbacks = callbacks;
+    this.homing = new Homing(sector);
   }
 
   /**
    * Fire a Zylon torpedo from the player.
    * Ported from ZylonGameViewController.fireTorp() lines 336-364.
+   * In god mode Game hands over the enemies, and the torpedo follows one of those in the view.
    */
   fireZylonTorpedo(
     ship: ZylonShip,
     difficultyScalar: number,
     viewMode: ViewMode,
+    enemiesToFollow: readonly Sighting[] = [],
   ): boolean {
     const maxTorps = Constants.maxTorpedoes - difficultyScalar;
     const maxForView = viewMode === ViewMode.AftView
@@ -73,7 +80,7 @@ export class CombatManager {
     if (this.torpedoPool.zylonCount >= maxForView) return false;
 
     // Deduct energy
-    ship.energyStore -= 5 * difficultyScalar;
+    ship.useEnergy(5 * difficultyScalar);
 
     const driftAmount = 2 / 60;
     const forceZ = 95 / 60;
@@ -95,8 +102,19 @@ export class CombatManager {
       velocity = new Vector3(driftAmount, 1.7 / 60, -forceZ);
     }
 
-    this.torpedoPool.fireZylon(position, velocity);
+    const torpedo = this.torpedoPool.fireZylon(position, velocity);
+    if (torpedo) this.homing.aim(torpedo, enemiesToFollow);
     return true;
+  }
+
+  /** Does a torpedo of the player follow it? */
+  isLockedOn(enemy: HumonShip): boolean {
+    return this.homing.isTarget(enemy);
+  }
+
+  /** Those that follow an enemy fly straight on */
+  releaseTorpedoes(): void {
+    this.homing.release();
   }
 
   /**
@@ -147,6 +165,7 @@ export class CombatManager {
     }
 
     // Update torpedoes
+    this.homing.step(this.enemies, this.torpedoPool.activeTorpedoes);
     this.torpedoPool.update();
 
     // Check collisions
@@ -168,7 +187,7 @@ export class CombatManager {
           this.handleEnemyHit(event, ship);
           break;
         case 'stationHit':
-          this.handleStationHit(event);
+          this.handleStationHit(event, ship);
           break;
       }
     }
@@ -190,6 +209,11 @@ export class CombatManager {
     difficultyScalar: number,
   ): boolean {
     this.torpedoPool.remove(event.torpedo);
+
+    if (ship.godMode) {
+      this.callbacks.onPlayerShieldHit();
+      return false;
+    }
 
     if (!ship.shieldsAreUp) {
       this.callbacks.onPlayerDestroyed('Prototype defense ship destroyed by Humon Fire');
@@ -221,8 +245,9 @@ export class CombatManager {
     enemy.dispose();
   }
 
-  private handleStationHit(event: CollisionEvent): void {
+  private handleStationHit(event: CollisionEvent, ship: ZylonShip): void {
     this.torpedoPool.remove(event.torpedo);
+    if (ship.godMode) return;
     if (this.station) {
       this.callbacks.onStationDestroyed(this.station, this.sector.toWorld(this.station.position));
       this.station.dispose();

@@ -13,11 +13,13 @@ import { ZylonShip } from '@/entities/ZylonShip';
 import { Commands } from '@/input/Commands';
 import { InputManager, Thrust } from '@/input/InputManager';
 import { bindKeys } from '@/input/KeyBindings';
+import { onHiddenTaps, onHiddenWord } from '@/input/HiddenSwitch';
 import { ViewModeManager } from '@/ui/ViewModeManager';
 import { HudOverlay } from '@/ui/HudOverlay';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
 import { ScannerDisplay, scannerTargets } from '@/ui/ScannerDisplay';
 import { TacticalDisplay } from '@/ui/TacticalDisplay';
+import { EnemyMarks } from '@/ui/EnemyMarks';
 import { HelpOverlay } from '@/ui/HelpOverlay';
 import { LoadingScreen } from '@/ui/LoadingScreen';
 import { AlertSystem } from '@/ui/AlertSystem';
@@ -25,6 +27,7 @@ import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { CombatManager } from '@/combat/CombatManager';
 import { EntitySpawner } from '@/scene/EntitySpawner';
 import { RepairBeam } from '@/scene/RepairBeam';
+import { sightings, type Sighting } from '@/scene/Sight';
 import { Difficulty, difficultyScalar, ViewMode } from '@/core/types';
 import { GameStateManager } from '@/core/GameStateManager';
 import { END_GAME_CAUSES } from '@/core/RankCalculator';
@@ -72,6 +75,8 @@ export class Game {
   private galacticMapOverlay!: GalacticMapOverlay;
   private scannerDisplay!: ScannerDisplay;
   private tacticalDisplay!: TacticalDisplay;
+  /** Null until god mode is switched on */
+  private enemyMarks: EnemyMarks | null = null;
   private helpOverlay!: HelpOverlay;
   private alertSystem!: AlertSystem;
   private galaxyModel!: GalaxyMapModel;
@@ -192,6 +197,7 @@ export class Game {
 
     // View mode manager
     this.viewModeManager = new ViewModeManager(this.cameraRig);
+    this.viewModeManager.onModeChange(() => this.enemyMarks?.clear()); // In the other view they need not glide
 
     // Create starfield attached to sectorObjectsNode
     this.starfieldManager = new StarfieldManager(scene, this.sectorObjects);
@@ -230,6 +236,12 @@ export class Game {
       },
       onPlayerShieldHit: () => {
         this.hud.shieldFlash();
+        if (this.ship.godMode) {
+          if (this.ship.shieldsAreUp) this.soundEffects.shieldHit();
+          else this.soundEffects.hullHit(); // As zylonShipHitBy() on iOS
+          HapticFeedback.medium();
+          return; // Nothing has changed that the voice could tell
+        }
         this.soundEffects.shieldHit();
         this.voiceAnnouncer.announceShields(this.ship.shieldStrength);
         HapticFeedback.medium();
@@ -279,6 +291,7 @@ export class Game {
         this.ship,
         difficultyScalar(this.difficulty),
         this.viewModeManager.currentMode,
+        this.ship.godMode ? this.sightings() : [],
       ),
       toggleMap: () => this.toggleGalacticMap(),
       moveTarget: (delta) => this.galacticMapOverlay.navigateByDelta(delta),
@@ -294,6 +307,7 @@ export class Game {
     });
     document.addEventListener('visibilitychange', () => this.pauseIfHidden(), { signal: this.listeners.signal });
 
+    onHiddenWord(() => this.toggleGodMode(), this.listeners.signal);
     bindKeys(this.commands, {
       toggleHelp: () => this.helpOverlay.toggle(),
       toggleViewer: () => this.openObjectViewer(),
@@ -335,6 +349,7 @@ export class Game {
     const flashLimit = new FlashLimit();
     this.hud = new HudOverlay(parent, flashLimit);
     this.scannerDisplay = new ScannerDisplay(parent);
+    onHiddenTaps(this.scannerDisplay.element, () => this.toggleGodMode(), this.listeners.signal);
     this.tacticalDisplay = new TacticalDisplay(parent);
     this.alertSystem = new AlertSystem(parent, this.audioManager, () => this.voiceAnnouncer.speaks);
     this.helpOverlay = new HelpOverlay(parent);
@@ -372,6 +387,29 @@ export class Game {
 
   private setupPostProcessing(): void {
     this.postProcessing = new PostProcessing(this.ctx.engine.getRenderingCanvas()!);
+  }
+
+  /**
+   * A wish of the owner that players are not told about. The ship and all starbases take no harm and energy never falls, so
+   * the game can only be won. Marks and arrows show the enemies, and torpedoes follow them.
+   */
+  private toggleGodMode(): void {
+    if (this.gameOver) return;
+    const on = !this.ship.godMode;
+    this.ship.godMode = on;
+    this.galaxyModel.starbasesAreSafe = on;
+    this.hud.setGodMode(on);
+    this.soundEffects.godMode(on);
+    if (on) {
+      this.enemyMarks ??= new EnemyMarks(this.parentElement);
+    } else {
+      this.combatManager.releaseTorpedoes();
+      this.enemyMarks?.clear();
+    }
+  }
+
+  private sightings(): Sighting[] {
+    return sightings(this.combatManager.activeEnemies, this.sectorObjects, this.cameraRig.viewCamera);
   }
 
   /** The viewer closes itself: while it is open, it keeps all keys from the game */
@@ -440,7 +478,7 @@ export class Game {
     const energyUsed =
       Math.abs(this.ship.currentSectorNumber - this.ship.targetSectorNumber) *
       difficultyScalar(this.difficulty);
-    this.ship.energyStore -= energyUsed;
+    this.ship.useEnergy(energyUsed);
     this.ship.isCurrentlyInWarp = true;
     this.alertSystem.deactivateAlert();
 
@@ -559,13 +597,26 @@ export class Game {
     this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
 
     this.updateTactical(playedSeconds);
+    if (this.ship.godMode) this.updateMarks(playedSeconds);
     this.galacticMapOverlay.render(playedSeconds);
+  }
+
+  /** The player looks out of the window, and not into a warp */
+  private get sectorIsShown(): boolean {
+    return !this.ship.isCurrentlyInWarp && this.viewModeManager.currentMode !== ViewMode.GalacticMap && !this.objectViewer.isActive;
+  }
+
+  private updateMarks(playedSeconds: number): void {
+    if (this.sectorIsShown) {
+      this.enemyMarks?.update(this.sightings(), (enemy) => this.combatManager.isLockedOn(enemy), playedSeconds);
+    } else {
+      this.enemyMarks?.clear();
+    }
   }
 
   /** iOS: updateTactical() and updateScanner(). The display stays switched on behind the map and the object viewer, and during a warp */
   private updateTactical(playedSeconds: number): void {
-    const shown = this.ship.tacticalDisplayEngaged && !this.ship.isCurrentlyInWarp
-      && this.viewModeManager.currentMode !== ViewMode.GalacticMap && !this.objectViewer.isActive;
+    const shown = this.ship.tacticalDisplayEngaged && this.sectorIsShown;
     this.showTactical(shown);
     if (!shown) return;
 
@@ -604,11 +655,12 @@ export class Game {
              s.sectorType === SectorGridType.Enemy3,
     ).length;
 
-    if (stationCount === 0) {
+    const canLose = !this.ship.godMode;
+    if (canLose && stationCount === 0) {
       this.endGame(END_GAME_CAUSES.allStationsDestroyed);
     } else if (enemyCount === 0) {
       this.endGame(END_GAME_CAUSES.victory);
-    } else if (this.ship.energyStore <= 0) {
+    } else if (canLose && this.ship.energyStore <= 0) {
       this.endGame(END_GAME_CAUSES.energyDepleted);
     }
   }
@@ -619,6 +671,7 @@ export class Game {
     this.gameOver = true;
     this.leaveSector();
     this.showTactical(false);
+    this.enemyMarks?.clear();
     this.galacticMapOverlay.hide();
     this.updateControls();
     this.alertSystem.deactivateAlert();
@@ -670,6 +723,7 @@ export class Game {
     this.hud.dispose();
     this.scannerDisplay.dispose();
     this.tacticalDisplay.dispose();
+    this.enemyMarks?.dispose();
     this.alertSystem.dispose();
     this.helpOverlay.dispose();
     this.pauseOverlay.dispose();

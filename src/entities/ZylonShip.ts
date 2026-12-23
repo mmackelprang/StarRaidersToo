@@ -23,6 +23,8 @@ export class ZylonShip extends SectorObject {
   shieldStrength = 100;
   energyStore = 10000;
   currentTorpedoBay: 1 | 2 = 1;
+  /** No hit harms it, and its energy never falls. See Game.toggleGodMode() */
+  godMode = false;
 
   shipSystems: ShipSystems = {
     outerHull: DamageAmount.Functional,
@@ -37,6 +39,10 @@ export class ZylonShip extends SectorObject {
 
   constructor(scene: Scene) {
     super('zylonShip', scene, ObjectType.ZylonStation);
+  }
+
+  useEnergy(amount: number): void {
+    if (!this.godMode) this.energyStore -= amount;
   }
 
   /**
@@ -55,7 +61,7 @@ export class ZylonShip extends SectorObject {
 
     if (this.shipClock % energyDrainRate === 0) {
       if (this.energyStore > 0) {
-        this.energyStore -= 1;
+        this.useEnergy(1);
       }
     }
   }

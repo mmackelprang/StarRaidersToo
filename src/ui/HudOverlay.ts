@@ -24,6 +24,8 @@ export class HudOverlay {
   private sectorLabel: HTMLSpanElement;
   private targetLabel: HTMLSpanElement;
   private warpIndicator: HTMLSpanElement;
+  /** A small diamond at the end of the line. It is there only in god mode */
+  private godModeMark: HTMLSpanElement;
   private enemyIndicator: HTMLSpanElement;
   private crosshairs: HTMLDivElement;
   private shieldOverlay: HTMLDivElement;
@@ -128,6 +130,17 @@ export class HudOverlay {
 
     parentElement.appendChild(this.container);
 
+    this.godModeMark = document.createElement('span');
+    this.godModeMark.className = 'hud-diamond';
+    Object.assign(this.godModeMark.style, {
+      alignSelf: 'center',
+      width: '9px',
+      height: '9px',
+      border: '1px solid #fc0',
+      boxSizing: 'border-box',
+      transform: 'rotate(45deg)',
+    });
+
     // Enemy indicator (below alert area)
     this.enemyIndicator = document.createElement('span');
     this.enemyIndicator.className = 'enemy-indicator';
@@ -173,6 +186,11 @@ export class HudOverlay {
     this.targetLabel.textContent = `TGT:${tQuad.charAt(0).toUpperCase()}${tNum}`;
 
     this.warpIndicator.textContent = isWarping ? 'WARP' : '';
+  }
+
+  setGodMode(on: boolean): void {
+    if (on) this.container.appendChild(this.godModeMark);
+    else this.godModeMark.remove();
   }
 
   /** Update enemy indicator text */

@@ -32,6 +32,7 @@ interface GameParts {
     enemies: import('@/entities/HumonShip').HumonShip[];
     station: TransformNode | null;
     torpedoPool: import('@/combat/TorpedoPool').TorpedoPool;
+    isLockedOn(enemy: import('@/entities/HumonShip').HumonShip): boolean;
   };
   sectorObjects: import('@/scene/SectorObjectsNode').SectorObjectsNode;
   viewModeManager: import('@/ui/ViewModeManager').ViewModeManager;
@@ -94,13 +95,14 @@ export function installUatHook(sources: UatSources) {
         shieldsUp: ship.shieldsAreUp,
         shieldStrength: ship.shieldStrength,
         speed: ship.currentSpeed,
+        godMode: ship.godMode,
         warping: ship.isCurrentlyInWarp,
         sector: ship.currentSectorNumber,
         target: ship.targetSectorNumber,
         systems: { ...ship.shipSystems },
         rotation: sectorObjects.node.rotationQuaternion!.asArray(),
         enemies: combatManager.enemies.map((e) => ({
-          type: e.shipType, position: worldPosition(e), detailed: ModelLibrary.isShownBy(e),
+          type: e.shipType, position: worldPosition(e), detailed: ModelLibrary.isShownBy(e), lockedOn: combatManager.isLockedOn(e),
         })),
         station: combatManager.station && worldPosition(combatManager.station),
         /** Do the ships and the station have the detailed shapes of iOS, or the simple ones? */

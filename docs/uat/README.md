@@ -12,7 +12,7 @@ Where iOS itself is broken or unfinished, the
 
 ```bash
 npx playwright install chromium       # once
-npm run uat                           # everything, about 5 minutes
+npm run uat                           # everything, about 6 minutes
 npm run uat -- --only warp,kill       # some journeys
 npm run uat -- --seed 42              # other randomness (default 7)
 npm run uat -- --jobs 2               # fewer pages at once, for a small computer (default 6)
@@ -176,6 +176,20 @@ result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new g
 to the result, and from the result to the menu. Not in the first half second after the end and of the result, because the player may
 still be firing, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
 what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
+
+**God mode.** Hidden: neither the help, nor the main README, nor any text of the game may name it. (Not on iOS. Journeys `god-mode` and
+`god-mode-flicker`)
+- Type Z Y L O N within 3 seconds, or tap the scanner five times, which needs the tactical display. The same again ends it. It works in
+  a pause too, and every game starts without it. A voice says something about an improbability drive, or at the end about a governor, and
+  while it is on there is a small diamond at the end of the HUD line. In a pause the voice waits until the game goes on.
+- Hits are heard, and flash the shields if they are up, but cost nothing. Energy never falls. No starbase can be lost, not even by the
+  player's own torpedoes, which vanish in it. So the game can only be won. What was lost before stays lost.
+- Every enemy in the view has a square with its distance. For every other one there is an arrow at the edge, on the side to which the
+  view must turn: for one above, the nose goes up, which is S or down arrow, as with a flight stick. In the aft view that is W. Several
+  arrows move apart. Under the arrows are neither buttons nor displays (`.enemy-arrows` in `src/ui/layout.css`).
+- A torpedo follows the enemy in the view that is nearest to the crosshairs when it is fired, and a diamond in the square or arrow of
+  that enemy says so. Quick shots share out. If its enemy is gone it takes the next one in front of it, or flies straight on
+  (`src/combat/Homing.ts`). Without an enemy in the view it flies straight. How many may be in flight stays the same.
 
 **Unfinished on iOS too, so not bugs:** enemy fleets moving through the galaxy, sieges, and damage to single systems.
 

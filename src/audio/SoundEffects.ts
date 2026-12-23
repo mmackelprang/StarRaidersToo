@@ -13,6 +13,7 @@ const EXPLOSION_VARIANTS = ['explosion', 'explosion2', 'explosion3', 'explosion4
 
 export class SoundEffects {
   private audioManager: AudioManager;
+  private modeSound: AudioBufferSourceNode | null = null;
 
   constructor(audioManager: AudioManager) {
     this.audioManager = audioManager;
@@ -82,6 +83,12 @@ export class SoundEffects {
   /** Bad idea — destroying own station */
   badIdea(): void {
     this.audioManager.playOneShot('badIdea');
+  }
+
+  /** God mode goes on or off. The game uses these two voices for nothing else. During a pause they wait for its end */
+  godMode(on: boolean): void {
+    this.modeSound?.stop();
+    this.modeSound = this.audioManager.playSound(on ? 'proximateImprobabilityDriveDetected' : 'gridwarpGovernorMalfunction');
   }
 
   /** Play a clip by its name */

@@ -20,6 +20,8 @@ import { createHumonTorpedoTrail, createZylonTorpedoTrail } from '@/particles/To
 
 export class Torpedo extends TransformNode {
   age = 0;
+  /** Steps after which it is gone. Longer for one that follows an enemy, see Homing */
+  lifespan: number = Constants.torpedoLifespan;
   torpType: TorpType;
 
   /** Velocity vector (units per frame) */
@@ -73,7 +75,7 @@ export class Torpedo extends TransformNode {
     this.trail.step();
 
     // Fade and expire at end of lifespan
-    if (this.age >= Constants.torpedoLifespan) {
+    if (this.age >= this.lifespan) {
       return false;
     }
 

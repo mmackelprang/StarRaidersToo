@@ -31,6 +31,8 @@ const DIFFICULTY_TABLE: Record<number, DifficultyConfig> = {
 export class GalaxyMapModel {
   map: SectorGrid[] = [];
   initialNumberOfOccupiedSectors = 0;
+  /** No starbase can be lost, whoever attacks it. See Game.toggleGodMode() */
+  starbasesAreSafe = false;
 
   constructor(difficulty: number) {
     const config = DIFFICULTY_TABLE[difficulty] ?? {
@@ -132,8 +134,9 @@ export class GalaxyMapModel {
     return true;
   }
 
-  /** Clear a sector after all enemies are destroyed */
+  /** Clear a sector after all enemies are destroyed, or its starbase */
   clearSector(index: number): void {
+    if (this.starbasesAreSafe && this.map[index].sectorType === SectorGridType.Starbase) return;
     this.map[index].sectorType = SectorGridType.Empty;
     this.map[index].numberOfSectorObjects = 0;
     this.map[index].enemyTypes = null;

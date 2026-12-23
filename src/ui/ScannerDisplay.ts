@@ -72,7 +72,7 @@ export class ScannerDisplay {
       width: `${ScannerDisplay.SIZE}px`,
       height: `${ScannerDisplay.SIZE}px`,
       zIndex: '25',
-      pointerEvents: 'none',
+      touchAction: 'none',
       display: 'none',
     });
 
@@ -83,6 +83,11 @@ export class ScannerDisplay {
 
     this.container.appendChild(this.canvas);
     parentElement.appendChild(this.container);
+  }
+
+  /** For onHiddenTaps() */
+  get element(): HTMLElement {
+    return this.container;
   }
 
   updateTargets(targets: ScannerTarget[]): void {
