@@ -63,9 +63,9 @@ describe('The start of a raid', () => {
   });
 
   it.each([0, 0.5, 0.99])('a fleet 2 to 4 moves away is preferred to a nearer and a farther one, whatever is drawn: %f', (drawn) => {
-    const { raids, run } = play(galaxyOf({ 0: 'starbase', 2: [Scout], 16: [Scout], 21: [Scout], 40: [Scout] }), 1, () => drawn);
+    const { raids, run } = play(galaxyOf({ 0: 'starbase', 16: [Scout], 17: [Scout], 20: [Scout], 21: [Scout] }), 1, () => drawn);
     run(intervalAt(1));
-    expect(raids.raids[0].fleet).toBe(21);
+    expect(raids.raids[0].fleet).toBe(20); // 16, 17 and 21 have 0, 1 and 5 moves to go
   });
 
   it('chance decides between several fleets 2 to 4 moves away', () => {
