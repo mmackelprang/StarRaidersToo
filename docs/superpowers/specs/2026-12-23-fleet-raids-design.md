@@ -28,7 +28,7 @@ Today the galaxy stands still. `TroopMovementManager` counts to 4800 / difficult
 
 ## The rules
 
-Everything below is the proposal of the designer unless it is quoted above.
+Approved by the owner on 2026-12-23, with raids in god mode added.
 
 **Pace.** All times are seconds of the game (`GameClock`), kept in one table to tune them:
 
@@ -66,7 +66,8 @@ It runs on in flight, during a warp, on the map, during a repair and during the 
 
 **Winning** stays the same: no enemies left anywhere. Moves change neither the number of fleets nor the rank.
 
-**God mode.** Starbases cannot be destroyed in it, so no raid begins, and switching it on ends those that run.
+**God mode.** Raids go on in it, but no starbase can be destroyed (ruling of the owner). When a countdown ends, the starbase stands, the line says
+`STARBASE GAMMA 7 IS SAFE`, the raid is over, and the fleet stays where it is, free for a later raid.
 
 ## What the player sees and hears
 
