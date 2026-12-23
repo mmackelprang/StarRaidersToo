@@ -25,6 +25,10 @@ it('has the words of iOS', () => {
   ]);
 });
 
+it('shows no less than 0 energy', () => {
+  expect(lines({ energy: -4 })).toContain('Energy: 0');
+});
+
 it('never shows 360: a heading just below it is 0', () => {
   expect(lines({ heading: { theta: 359.9999999, phi: 359.99 } }).slice(0, 2)).toEqual(['\u0398: 0.0', '\u0278: 359.99']);
 });

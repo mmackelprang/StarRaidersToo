@@ -77,7 +77,7 @@ export class TacticalDisplay {
     this.shieldsLabel.textContent = shieldsUp
       ? `Shields: ${shieldStrength}%`
       : 'Shields: DOWN';
-    this.energyLabel.textContent = `Energy: ${energy}`;
+    this.energyLabel.textContent = `Energy: ${Math.max(0, energy)}`;
     this.enemiesLabel.textContent = `Enemies In Sector: ${enemyCount}`;
     this.distanceLabel.textContent = targetDistance !== null
       ? `DISTANCE TO TARGET - ${Math.round(targetDistance)}`

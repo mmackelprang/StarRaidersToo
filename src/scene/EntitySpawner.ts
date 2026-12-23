@@ -15,8 +15,8 @@ import { GameClock } from '@/core/GameClock';
 
 /** What the player sees and hears of a repair */
 interface RepairEvents {
-  /** Type this in the lower third, or show nothing if it is empty */
-  onMessage(text: string): void;
+  /** Type this in the lower third, or show nothing if it is empty. Returns how to take it away, but not a newer message */
+  onMessage(text: string): () => void;
   onBeam(on: boolean): void;
   onRepaired(): void;
 }
@@ -101,9 +101,9 @@ export class EntitySpawner {
   }
 
   private showLast(message: string): void {
-    this.events.onMessage(message);
+    const takeAway = this.events.onMessage(message);
     this.clock.after(READING, () => {
-      this.events.onMessage('');
+      takeAway();
       this.events.onBeam(false);
     }, 'sector');
   }

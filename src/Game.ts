@@ -248,6 +248,7 @@ export class Game {
       },
       onShieldsFailed: () => this.alertSystem.activateAlert('SHIELD FAILURE!'),
       onSectorCleared: () => {
+        if (this.gameOver) return; // The player died in the same step
         this.soundEffects.enemyAlert();
         this.hud.updateEnemyIndicator(0);
       },
@@ -309,7 +310,7 @@ export class Game {
 
     onHiddenWord(() => this.toggleGodMode(), this.listeners.signal);
     bindKeys(this.commands, {
-      toggleHelp: () => this.helpOverlay.toggle(),
+      toggleHelp: () => { if (!this.gameOver) this.helpOverlay.toggle(); },
       toggleViewer: () => this.openObjectViewer(),
     }, this.listeners.signal);
 
@@ -352,7 +353,7 @@ export class Game {
     onHiddenTaps(this.scannerDisplay.element, () => this.toggleGodMode(), this.listeners.signal);
     this.tacticalDisplay = new TacticalDisplay(parent);
     this.alertSystem = new AlertSystem(parent, this.audioManager, () => this.voiceAnnouncer.speaks);
-    this.helpOverlay = new HelpOverlay(parent);
+    this.helpOverlay = new HelpOverlay(parent, () => this.inputManager.invertedAxis);
     this.pauseOverlay = new PauseOverlay(parent);
     this.finalFlash = new FinalFlash(parent, flashLimit);
     this.messages = new MessageDisplay(parent, this.audioManager);
@@ -584,7 +585,15 @@ export class Game {
   private updateDisplays(playedSeconds: number): void {
     this.engineSound.setSpeed(this.ship.currentSpeed);
 
-    // Update HUD
+    this.updateHud();
+    this.hud.setShields(this.ship.shieldsAreUp);
+
+    this.updateTactical(playedSeconds);
+    if (this.ship.godMode) this.updateMarks(playedSeconds);
+    this.galacticMapOverlay.render(playedSeconds);
+  }
+
+  private updateHud(): void {
     this.hud.update(
       this.ship.energyStore,
       this.ship.shieldStrength,
@@ -593,12 +602,7 @@ export class Game {
       this.ship.targetSectorNumber,
       this.ship.isCurrentlyInWarp,
     );
-    this.hud.setShields(this.ship.shieldsAreUp);
     this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
-
-    this.updateTactical(playedSeconds);
-    if (this.ship.godMode) this.updateMarks(playedSeconds);
-    this.galacticMapOverlay.render(playedSeconds);
   }
 
   /** The player looks out of the window, and not into a warp */
@@ -673,6 +677,8 @@ export class Game {
     this.showTactical(false);
     this.enemyMarks?.clear();
     this.galacticMapOverlay.hide();
+    this.helpOverlay.hide(); // Or nobody would see the last explosion and the flash
+    this.updateHud(); // The game loop does it no more
     this.updateControls();
     this.alertSystem.deactivateAlert();
     // iOS: boomAndLose() and justWin()

@@ -173,8 +173,9 @@ export class HudOverlay {
     targetSector: number,
     isWarping: boolean,
   ): void {
-    this.energyLabel.textContent = `E:${energy}`;
-    this.shieldLabel.textContent = `S:${shields}`;
+    // The last shot, warp or hit may cost more than was left
+    this.energyLabel.textContent = `E:${Math.max(0, energy)}`;
+    this.shieldLabel.textContent = `S:${Math.max(0, shields)}`;
     this.speedLabel.textContent = `SPD:${speed}`;
 
     const cQuad = sectorQuadrant(currentSector + 1);

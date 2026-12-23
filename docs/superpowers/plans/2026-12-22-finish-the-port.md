@@ -170,7 +170,7 @@ Turning on `scene.useRightHandedSystem` was tried on this branch: all four steer
   - with the map open `fire()` does nothing, and `toggleMap()` closes it
 - [ ] **Step 2:** Implement `Commands` and use it everywhere. Poll the gamepad in every frame, also with the map open.
 - [ ] **Step 3:** Register every window listener with an `AbortController` signal and abort it in `dispose()`: `Game`, `InputManager`, `createScene` (return a `dispose`), joystick.
-- [ ] **Step 4:** Small ones: Invert Axis also turns keys and gamepad around (D4); the map slider ignores arrow keys, because the game handles them; a warp to the own sector plays `torpedo_fail`; quadrant buttons choose index 16, 48, 80 and 112, as `alpha()` to `delta()` on iOS; F10 closes the viewer; help says "W / ↑ Look up", "S / ↓ Look down" and lists P.
+- [ ] **Step 4:** Small ones: Invert Axis also turns keys and gamepad around (D4); the map slider ignores arrow keys, because the game handles them; a warp to the own sector plays `torpedo_fail`; quadrant buttons choose index 16, 48, 80 and 112, as `alpha()` to `delta()` on iOS; F10 closes the viewer; help says "W / ↑ Look down", "S / ↓ Look up" as with a flight stick, the other way round with Invert Axis on, and lists P.
 - [ ] **Step 5:** Remove the `Task 5` entries, run everything, commit `fix: one set of commands for all input devices`.
 
 ### Task 6: Time

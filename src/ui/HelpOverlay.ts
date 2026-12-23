@@ -3,12 +3,42 @@
  * Toggle with 'H' key.
  */
 
+/** Without inversion the keys are a flight stick: W pushes the nose down, so that what is ahead goes up. iOS: turnShip() */
+const keyTexts = (invertedAxis: boolean): string => {
+  const [w, s] = invertedAxis ? ['up', 'down'] : ['down', 'up'];
+  return (
+    '         \u2500\u2500 CONTROLS \u2500\u2500\n' +
+    '\n' +
+    `  W / \u2191        Look ${w}\n` +
+    `  S / \u2193        Look ${s}\n` +
+    '  A / \u2190        Rotate Left\n' +
+    '  D / \u2192        Rotate Right\n' +
+    '  SPACE        Fire Torpedo\n' +
+    '  0-9          Set Speed\n' +
+    '  + / -        Speed Up / Down\n' +
+    '  F            Toggle Shields\n' +
+    '  V            Toggle Fore/Aft View\n' +
+    '  G            Galactic Map\n' +
+    '  T            Tactical Display\n' +
+    '  P            Pause Game\n' +
+    '  H            This Help Screen\n' +
+    '  F10          Object Viewer\n' +
+    '\n' +
+    '       \u2500\u2500 GALACTIC MAP \u2500\u2500\n' +
+    '\n' +
+    '  \u2190 / \u2192        Prev / Next Sector\n' +
+    '  \u2191 / \u2193        Up / Down Row\n' +
+    '  ENTER        Engage Warp'
+  );
+};
+
 export class HelpOverlay {
   private container: HTMLDivElement;
   private _visible = false;
   private readonly listeners = new AbortController();
 
-  constructor(parentElement: HTMLElement) {
+  /** `invertedAxis` tells the setting of the moment. It is asked whenever the help opens */
+  constructor(parentElement: HTMLElement, private readonly invertedAxis: () => boolean) {
     this.container = document.createElement('div');
     this.container.className = 'help-overlay';
     Object.assign(this.container.style, {
@@ -32,30 +62,6 @@ export class HelpOverlay {
       zIndex: '52', // Above the map, because H works there too
     });
 
-    this.container.textContent =
-      '         \u2500\u2500 CONTROLS \u2500\u2500\n' +
-      '\n' +
-      '  W / \u2191        Look up\n' +
-      '  S / \u2193        Look down\n' +
-      '  A / \u2190        Rotate Left\n' +
-      '  D / \u2192        Rotate Right\n' +
-      '  SPACE        Fire Torpedo\n' +
-      '  0-9          Set Speed\n' +
-      '  + / -        Speed Up / Down\n' +
-      '  F            Toggle Shields\n' +
-      '  V            Toggle Fore/Aft View\n' +
-      '  G            Galactic Map\n' +
-      '  T            Tactical Display\n' +
-      '  P            Pause Game\n' +
-      '  H            This Help Screen\n' +
-      '  F10          Object Viewer\n' +
-      '\n' +
-      '       \u2500\u2500 GALACTIC MAP \u2500\u2500\n' +
-      '\n' +
-      '  \u2190 / \u2192        Prev / Next Sector\n' +
-      '  \u2191 / \u2193        Up / Down Row\n' +
-      '  ENTER        Engage Warp';
-
     parentElement.appendChild(this.container);
     window.addEventListener('resize', () => this.fit(), { signal: this.listeners.signal });
   }
@@ -65,9 +71,8 @@ export class HelpOverlay {
   }
 
   toggle(): void {
-    this._visible = !this._visible;
-    this.container.style.display = this._visible ? 'block' : 'none';
-    this.fit();
+    if (this._visible) this.hide();
+    else this.show();
   }
 
   /** It takes mouse and fingers only to scroll. Otherwise they belong to the map under it */
@@ -78,6 +83,7 @@ export class HelpOverlay {
 
   show(): void {
     this._visible = true;
+    this.container.textContent = keyTexts(this.invertedAxis());
     this.container.style.display = 'block';
     this.fit();
   }

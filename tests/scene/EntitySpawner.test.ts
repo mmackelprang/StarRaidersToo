@@ -16,7 +16,10 @@ function setUp() {
   const log: [number, string][] = [];
   const note = (what: string) => log.push([Number((clock.steps / 60).toFixed(2)), what]);
   const spawner = new EntitySpawner(combat, clock, {
-    onMessage: (text) => note(`message '${text}'`),
+    onMessage: (text) => {
+      note(`message '${text}'`);
+      return () => note(`no more '${text}'`);
+    },
     onBeam: (on) => note(`beam ${on ? 'on' : 'off'}`),
     onRepaired: () => note(`repaired to ${ship.energyStore}, ${ship.shieldStrength}`),
   });
@@ -44,7 +47,7 @@ describe('Starbase', () => {
       [3.25, 'beam on'],
       [8, 'repaired to 10000, 100'],
       [8, "message 'Repairs completed'"],
-      [12, "message ''"],
+      [12, "no more 'Repairs completed'"],
       [12, 'beam off'],
     ]);
   });
@@ -80,7 +83,7 @@ describe('Starbase', () => {
       [seconds, "message ''"],
       [seconds, 'beam off'],
       [seconds, "message 'Repairs aborted'"],
-      [seconds + 4, "message ''"],
+      [seconds + 4, "no more 'Repairs aborted'"],
       [seconds + 4, 'beam off'],
     ]);
     expect(ship.energyStore).toBe(500);

@@ -8,21 +8,28 @@ import { TelemetryDisplay } from '@/ui/TelemetryDisplay';
 
 export class MessageDisplay {
   private telemetry: TelemetryDisplay;
+  /** How many messages there have been */
+  private shown = 0;
 
   constructor(parentElement: HTMLElement, audioManager: AudioManager) {
     this.telemetry = new TelemetryDisplay(parentElement, audioManager, 'lowerThird');
   }
 
-  /** Type this. An empty text takes the current message away, even half typed */
-  show(text: string): void {
+  /**
+   * Type this. An empty text takes the current message away, even half typed. Returns how to take away this message
+   * later, which does nothing once another one has replaced it.
+   */
+  show(text: string): () => void {
+    const number = ++this.shown;
     this.telemetry.abort();
     this.telemetry.clear();
     if (!text) {
       this.telemetry.hide();
-      return;
+    } else {
+      this.telemetry.show();
+      this.telemetry.writeMessage(text);
     }
-    this.telemetry.show();
-    this.telemetry.writeMessage(text);
+    return () => { if (number === this.shown) this.show(''); };
   }
 
   set paused(paused: boolean) {

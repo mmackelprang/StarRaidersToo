@@ -1355,3 +1355,86 @@ describe('SHIELD FAILURE!', () => {
     expect(alerts(running)).toBe(0);
   });
 });
+
+describe('The help', () => {
+  it.each([[false, 'down'], [true, 'up']])('says where W looks, with inverted axis %s: %s', async (invertedAxis, looks) => {
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ invertedAxis }), setItem: () => {} });
+    const running = await start({ 66: [0] });
+    warpTo(running, 66);
+    await running.play(7.1);
+    running.press('Digit0');
+    running.press('KeyH');
+    expect(running.shows(`W / \u2191        Look ${looks}\n`)).toBe(true);
+    running.uat.holdEnemy(0, [0, 0, -50]);
+    window.dispatchEvent(fakeEvent('keydown', { code: 'KeyW' }));
+    await running.play(0.3);
+    window.dispatchEvent(fakeEvent('keyup', { code: 'KeyW' }));
+    // Whoever looks down sees what was ahead go up
+    expect(Math.sign(running.state().enemies[0].position[1])).toBe(looks === 'down' ? 1 : -1);
+  });
+
+  it('does not cover the end of the game, and H does not bring it back', async () => {
+    const running = await start();
+    running.press('KeyH');
+    expect(running.shows('CONTROLS')).toBe(true);
+    running.uat.setShip({ energyStore: 0 });
+    await running.play(0.1);
+    expect(running.end()).not.toBeNull();
+    expect(running.shows('CONTROLS')).toBe(false);
+    running.press('KeyH');
+    expect(running.shows('CONTROLS')).toBe(false);
+  });
+});
+
+describe('The energy at the end', () => {
+  it('is shown as 0 after a warp that was too far', async () => {
+    const running = await start();
+    running.uat.setShip({ energyStore: 20 });
+    await running.play(0.1);
+    expect(running.shows('E:20')).toBe(true);
+    warpTo(running, 127);
+    await running.play(0.1);
+    expect(running.end()).toContain('containment failure');
+    expect(running.shows('E:0')).toBe(true);
+  });
+
+  it('and after the shot that took the last of it', async () => {
+    const running = await start();
+    running.uat.setShip({ energyStore: 1 });
+    await running.play(0.1);
+    running.press('Space');
+    await running.play(0.1);
+    expect(running.end()).toContain('containment failure');
+    expect(running.shows('E:0')).toBe(true);
+  });
+});
+
+it('when the last enemy of a sector and the player destroy each other, nothing says that all is clear', async () => {
+  const running = await start({ 66: [0] });
+  warpTo(running, 66);
+  await running.play(7.1);
+  running.press('Digit0');
+  running.uat.holdEnemy(0, [0, 0, -12]);
+  running.uat.orderEnemyToFire(0);
+  do await running.play(0.016); while (!(running.state().torpedoes[0]?.position[2] >= -8.41));
+  running.press('Space'); // Needs 6 steps to the enemy, and the other torpedo 6 more to the player
+  running.sounds();
+  await running.play(1);
+  expect(running.end()).toContain('Humon Fire');
+  expect(running.state().enemies).toEqual([]);
+  const sounds = running.sounds();
+  expect(sounds).toContain('death');
+  expect(sounds).not.toContain('enemyAlert');
+});
+
+it('the end of a repair takes away its own message, but not a newer one', async () => {
+  const running = await start({ 66: 'starbase' });
+  warpTo(running, 66);
+  await running.play(7 + 10);
+  expect(running.shows('Repairs completed')).toBe(true);
+  const { messages } = running.game as unknown as { messages: { show(text: string): unknown } };
+  messages.show('News');
+  await running.play(3);
+  expect(running.shows('News')).toBe(true);
+  expect(running.state().repairBeam).toBe(false);
+});

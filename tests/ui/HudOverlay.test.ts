@@ -57,6 +57,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('shows no less than 0 energy and shields, as 100 is no multiple of 15', () => {
+  const { hud, parent } = setUp();
+  hud.update(-4, -5, 3, 64, 68, false);
+  const line = parent.children.find((child) => child.className === 'hud-overlay')!.children.map(({ textContent }) => textContent);
+  expect(line.slice(0, 2)).toEqual(['E:0', 'S:0']);
+});
+
 describe('Shield tint', () => {
   it('is there only while the shields are up', () => {
     const { hud, alpha, visible } = setUp();
