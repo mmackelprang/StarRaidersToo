@@ -36,6 +36,18 @@ export async function run(game) {
   const up = await after('w');
   game.expect('w: up moves the view straight up after a turn too', up.y < -10 && Math.abs(up.x) < 3, up);
 
+  // As to enlarge the page, or to mark all of it
+  const { keyboard } = game.page;
+  const still = await game.state();
+  await keyboard.down('Control');
+  await keyboard.press('Digit3');
+  await keyboard.down('a');
+  const shortcut = await game.step(10);
+  await keyboard.up('a');
+  await keyboard.up('Control');
+  game.expect('a shortcut of the browser neither steers nor sets the speed',
+    shortcut.speed === still.speed && shortcut.rotation[1] === still.rotation[1], [still.speed, shortcut.speed, still.rotation, shortcut.rotation]);
+
   await game.press('9');
   const before = await game.hold('d', 100);
   const later = await game.step(5);

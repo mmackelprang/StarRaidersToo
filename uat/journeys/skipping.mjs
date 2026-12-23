@@ -58,6 +58,9 @@ export async function run(game) {
   state = await game.wait(1);
   game.expect('and is not more than one step', state.screen === 'gameOver' && await isTyping(), state.screen);
   await game.sounds();
+  await keyboard.press('Enter'); // A press too many: the result is there for less than 1.5 s
+  state = await game.wait(0.7);
+  game.expect('nor does Enter leave it before anybody can read it', state.screen === 'gameOver' && await isTyping(), state.screen);
   await keyboard.press('Enter');
   state = await game.wait(2.1);
   game.expect('Enter leaves the result while it is typed, for the menu', state.screen === 'mainMenu' && await game.shows('START GAME'), state.screen);

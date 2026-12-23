@@ -173,8 +173,8 @@ explosion. The screen flashes white four times (`finalFlash()`), or fades once w
 result is typed with a rank. RETURN TO BASE appears after 6 seconds, and a new game starts clean.
 
 **Going on.** A click or a tap anywhere, or Enter, goes one screen on: from the prologue to the game, from the 2 seconds after the end
-to the result, and from the result to the menu. Not in the first half second after the end and of the result, because the player may
-still be firing, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
+to the result, and from the result to the menu. Not in the first half second after the end nor in the first 1.5 seconds of the result,
+because the player may still be firing or tap once too often, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
 what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
 
 **God mode.** Hidden: neither the help, nor the main README, nor any text of the game may name it. (Not on iOS. Journeys `god-mode` and

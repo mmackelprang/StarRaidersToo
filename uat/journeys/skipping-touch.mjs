@@ -48,8 +48,10 @@ export async function run(game) {
   game.expect('a finger that goes on firing after the end skips nothing', await screen() === 'game' && !await game.shows('RETURN TO BASE'), await game.text());
   await game.tap(middle);
   game.expect('the next tap leads to the result', await game.shows('RETURN TO BASE'), await game.text());
-  await game.wait(2.1);
-  game.expect('which says how to go on', await screen() === 'gameOver' && await game.shows('TAP TO CONTINUE'), await game.text());
+  await game.wait(1.9);
+  await game.tap(middle); // It is there for less than 1.5 s
+  await game.wait(0.8);
+  game.expect('which says how to go on, and stays when it is tapped at once', await screen() === 'gameOver' && await game.shows('TAP TO CONTINUE'), await game.text());
   await game.tap(middle);
   await game.wait(2.1);
   game.expect('a tap on it leads to the menu', await screen() === 'mainMenu', await screen());
@@ -67,7 +69,7 @@ export async function run(game) {
   await game.wait(0.2);
   game.expect('to let go of the joystick after the end skips nothing', !await game.shows('RETURN TO BASE'), await game.text());
   await game.tap(middle);
-  await game.wait(2.1);
+  await game.wait(2.7);
   await game.tap(middle);
   await game.wait(2.1);
   game.expect('two taps lead from a defeat to the menu', await screen() === 'mainMenu', await screen());

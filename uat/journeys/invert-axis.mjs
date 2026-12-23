@@ -15,6 +15,10 @@ export async function run(game) {
   const before = (await game.state()).rotation[0];
   state = await game.hold('w', 10);
   game.expect('the keys pitch the other way too', state.rotation[0] < before, { before, after: state.rotation[0] });
+  await game.press('h');
+  const help = await game.text();
+  game.expect('and the help says so', /W \/ \u2191 +Look up/.test(help) && /S \/ \u2193 +Look down/.test(help), help);
+  await game.press('h');
   await game.gamepad({ axes: [0, -1] });
   const from = state.rotation[0];
   state = await game.step(10);

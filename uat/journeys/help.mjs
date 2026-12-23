@@ -7,6 +7,7 @@ export async function run(game) {
   await game.screenshot('help');
   const keys = ['SPACE', '0-9', 'F  ', 'V  ', 'G  ', 'T  ', 'P  ', 'H  ', 'F10', 'ENTER'];
   game.expect('H lists the keys', text.includes('CONTROLS') && keys.every(k => text.includes(k)), text);
+  game.expect('W is the stick pushed forward: it looks down', /W \/ \u2191 +Look down/.test(text) && /S \/ \u2193 +Look up/.test(text), text);
   await game.press('h');
   game.expect('H closes it', !await game.shows('CONTROLS'), await game.text());
 
