@@ -6,7 +6,7 @@
  * middle: ahead is up, in the aft view too.
  * A beam rotates 360 degrees in 1.5 seconds.
  * Enemy blips appear as dots scaled from world position (x/100, z/90). Those farther away stay on the rim.
- * Color: yellow (off-screen) or red (on-screen).
+ * Color: yellow (off-screen) or red (on-screen). A starbase is a blue diamond, as blue as on the map. iOS does not show it.
  */
 
 import type { Camera } from '@babylonjs/core/Cameras/camera';
@@ -14,10 +14,15 @@ import { Frustum } from '@babylonjs/core/Maths/math.frustum';
 import type { Plane } from '@babylonjs/core/Maths/math.plane';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { HumonShip } from '@/entities/HumonShip';
+import type { ZylonStation } from '@/entities/ZylonStation';
 import type { SectorObjectsNode } from '@/scene/SectorObjectsNode';
+import { MAP_COLOURS } from '@/ui/mapColours';
 
 /** Cross and range ring: easy to see, but darker than the beam and the dots */
 const GRID = '#008c00';
+
+/** From the middle of its diamond to each corner */
+const STARBASE = 5;
 
 export interface ScannerTarget {
   /** Where the player sees it: x is right, negative z is ahead */
@@ -25,24 +30,28 @@ export interface ScannerTarget {
   worldZ: number;
   /** On the screen, at least in part */
   isVisible: boolean;
+  isStarbase?: boolean;
 }
 
-/** What the scanner shows. As on iOS that is the enemies only, not a starbase. `camera` is that of the player's view */
-export function scannerTargets(enemies: readonly HumonShip[], sector: SectorObjectsNode, camera: Camera): ScannerTarget[] {
+/** What the scanner shows. `camera` is that of the player's view */
+export function scannerTargets(
+  enemies: readonly HumonShip[], station: ZylonStation | null, sector: SectorObjectsNode, camera: Camera,
+): ScannerTarget[] {
   // getTransformationMatrix() uses these as they are, and a camera that never drew has none yet
   camera.getViewMatrix();
   camera.getProjectionMatrix();
   const view = Frustum.GetPlanes(camera.getTransformationMatrix());
-  return enemies.map((enemy) => {
-    const { x, z } = sector.toWorld(enemy.position);
-    return { worldX: x, worldZ: z, isVisible: isInView(enemy, view) };
-  });
+  const targetOf = (object: HumonShip | ZylonStation): ScannerTarget => {
+    const { x, z } = sector.toWorld(object.position);
+    return { worldX: x, worldZ: z, isVisible: isInView(object, view) };
+  };
+  return [...(station ? [{ ...targetOf(station), isStarbase: true }] : []), ...enemies.map(targetOf)];
 }
 
 /** Call it after sector.toWorld(), which brings the matrix of the sector up to date */
-function isInView(enemy: HumonShip, view: Plane[]): boolean {
-  enemy.computeWorldMatrix(true);
-  return enemy.getChildMeshes().some((mesh) => {
+function isInView(object: HumonShip | ZylonStation, view: Plane[]): boolean {
+  object.computeWorldMatrix(true);
+  return object.getChildMeshes().some((mesh) => {
     mesh.computeWorldMatrix(true);
     // By its box, as on iOS. The spheres that meshes use by default reach far beyond the wings
     return mesh.getBoundingInfo().isInFrustum(view, AbstractMesh.CULLINGSTRATEGY_STANDARD);
@@ -152,6 +161,16 @@ export class ScannerDisplay {
       const scale = r / Math.max(1, Math.hypot(x, y));
 
       ctx.beginPath();
+      if (target.isStarbase) {
+        const [left, top] = [cx + x * scale, cy + y * scale];
+        ctx.moveTo(left, top - STARBASE);
+        ctx.lineTo(left + STARBASE, top);
+        ctx.lineTo(left, top + STARBASE);
+        ctx.lineTo(left - STARBASE, top);
+        ctx.fillStyle = MAP_COLOURS.starbase;
+        ctx.fill();
+        continue;
+      }
       ctx.arc(cx + x * scale, cy + y * scale, 3, 0, 2 * Math.PI);
       ctx.fillStyle = target.isVisible ? '#ff3333' : '#ffff00';
       ctx.fill();

@@ -648,7 +648,7 @@ describe('Explosions and trails', () => {
     expect(running.state().effects).toEqual([]);
   });
 
-  it('a hit on the shields makes none, and the torpedo takes its trail with it', async () => {
+  it('a hit on the shields makes a small one there, and the torpedo takes its trail with it', async () => {
     const running = await meetEnemy();
     const { shieldStrength } = running.state();
     running.uat.orderEnemyToFire(0);
@@ -656,6 +656,8 @@ describe('Explosions and trails', () => {
     expect(running.state().effects).toEqual(['humonTrail']);
     for (let i = 0; i < 150 && running.state().shieldStrength === shieldStrength; i++) await running.play(1 / 60);
     expect(running.state().shieldStrength).toBe(shieldStrength - 5);
+    expect(running.state().effects).toEqual(['shieldExplosion']);
+    await running.play(1.5);
     expect(running.state().effects).toEqual([]);
   });
 
@@ -1288,22 +1290,22 @@ describe('Beeps', () => {
     expect(running.sounds()).toEqual(['galacticMap']);
   });
 
-  it('the quadrant buttons beep and then say the name', async () => {
+  it('the quadrant buttons say the name, without a beep', async () => {
     const running = await start();
     running.press('KeyG');
     for (const [button, name] of [['ALPHA', 'AlphaSector'], ['BETA', 'BetaSector'], ['GAMMA', 'GammaSector'], ['DELTA', 'DeltaSector']]) {
       running.sounds();
       running.click(button);
-      expect(running.sounds()).toEqual(['beep', name]);
+      expect(running.sounds()).toEqual([name]);
     }
   });
 
-  it('a held key beeps once, however far the speed changes, and a warp not at all', async () => {
+  it('neither a change of the speed nor a warp beeps', async () => {
     const running = await start();
     running.sounds();
     for (let i = 0; i < 12; i++) window.dispatchEvent(fakeEvent('keydown', { code: 'Equal', repeat: i > 0 }));
     expect(running.state().speed).toBe(9);
-    expect(running.sounds()).toEqual(['beep']);
+    expect(running.sounds()).toEqual([]);
     running.press('Digit4');
     warpTo(running, 66);
     running.sounds();
@@ -1331,13 +1333,13 @@ describe('SHIELD FAILURE!', () => {
   }
   const alerts = (running: RunningGame) => running.sounds().filter((name) => name === 'alert').length;
 
-  it('sounds every 2 seconds, quietly while the voice says so', async () => {
+  it('sounds once, 2 seconds after the voice began to say so', async () => {
     const running = await fail();
     expect(running.sounds()).toContain('ShieldsFailure');
     await running.play(1.9);
     expect(alerts(running)).toBe(0);
     await running.play(8);
-    expect(alerts(running)).toBe(4);
+    expect(alerts(running)).toBe(1);
   });
 
   it('stands still in a pause', async () => {
@@ -1379,7 +1381,7 @@ describe('SHIELD FAILURE!', () => {
     await running.play(7.1);
     (running.game as unknown as { alertSystem: { activateAlert(text: string): void } }).alertSystem.activateAlert('SHIELD FAILURE!');
     await running.play(7.5);
-    expect(alerts(running)).toBe(3);
+    expect(alerts(running)).toBe(1);
     await running.play(1);
     running.sounds();
     await running.play(5);

@@ -163,6 +163,14 @@ export class TelemetryDisplay {
     this.frame = requestAnimationFrame((time) => this.onFrame(time));
   }
 
+  /** The rest of the message is there at once */
+  complete(): void {
+    if (!this._isWriting) return;
+    this.elapsed = (this.message.length + 1) * this.speed + this.fadeSeconds;
+    this.draw();
+    this.finishWriting();
+  }
+
   private onFrame(time: number): void {
     const passed = Math.max(0, Math.min(LONGEST_FRAME, (time - this.lastFrame) / 1000));
     this.lastFrame = time;

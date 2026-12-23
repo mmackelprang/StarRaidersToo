@@ -50,9 +50,9 @@ export async function run(game) {
   await game.tap(middle);
   game.expect('the next tap leads to the result', await game.shows('RETURN TO BASE'), await game.text());
   await game.wait(1.9);
-  await game.tap(middle); // It is there for less than 1.5 s
+  await game.tap(middle);
   await game.wait(0.8);
-  game.expect('which says how to go on, and stays when it is tapped at once', await screen() === 'gameOver' && await game.shows('TAP TO CONTINUE'), await game.text());
+  game.expect('which says how to go on, and a tap shows all of it at once', await screen() === 'gameOver' && await game.shows('TAP TO CONTINUE') && /Posthumous Rank: \S/.test(await game.text()), await game.text());
   await game.tap(middle);
   await game.wait(2.1);
   game.expect('a tap on it leads to the menu', await screen() === 'mainMenu', await screen());
@@ -72,6 +72,8 @@ export async function run(game) {
   await game.tap(middle);
   await game.wait(2.7);
   await game.tap(middle);
+  await game.wait(0.7);
+  await game.tap(middle);
   await game.wait(2.1);
-  game.expect('two taps lead from a defeat to the menu', await screen() === 'mainMenu', await screen());
+  game.expect('three taps lead from a defeat to the menu', await screen() === 'mainMenu', await screen());
 }

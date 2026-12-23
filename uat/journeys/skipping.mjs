@@ -15,6 +15,7 @@ export async function run(game) {
     return game.state();
   };
   /** Only the result has it, and it is there before the button is shown */
+  const isComplete = async () => /Posthumous Rank: \S/.test(await game.text());
   const isTyping = async () => /Zylon Command/.test(await game.text()) && !/Posthumous/.test(await game.text());
   /** End the game that runs now, and look a moment after the end */
   const end = async (how, seconds) => {
@@ -59,12 +60,15 @@ export async function run(game) {
   state = await game.wait(1);
   game.expect('and is not more than one step', state.screen === 'gameOver' && await isTyping(), state.screen);
   await game.sounds();
-  await keyboard.press('Enter'); // A press too many: the result is there for less than 1.5 s
-  state = await game.wait(0.7);
-  game.expect('nor does Enter leave it before anybody can read it', state.screen === 'gameOver' && await isTyping(), state.screen);
+  await keyboard.press('Enter');
+  state = await game.wait(0.1);
+  game.expect('Enter shows all of the result at once', state.screen === 'gameOver' && await isComplete(), await game.text());
+  await keyboard.press('Enter'); // A press too many
+  state = await game.wait(2.1);
+  game.expect('and one press too many does not leave it before anybody can read it', state.screen === 'gameOver' && await isComplete(), state.screen);
   await keyboard.press('Enter');
   state = await game.wait(2.1);
-  game.expect('Enter leaves the result while it is typed, for the menu', state.screen === 'mainMenu' && await game.shows('START GAME'), state.screen);
+  game.expect('Enter then leaves it for the menu', state.screen === 'mainMenu' && await game.shows('START GAME'), state.screen);
   await keyboard.press('Enter');
   state = await game.wait(2.1);
   game.expect('and in the menu it does nothing', state.screen === 'mainMenu', state.screen);

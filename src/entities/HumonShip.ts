@@ -6,7 +6,7 @@
  *   - Spawns at random position: X(-10,10), Y(-12,12), Z(-90,-60)
  *   - Zig-zag maneuver: alternates left/right based on where the player sees it. The target is chosen in
  *     the player's view, the flight to it is in the sector, so it turns along when the ship turns.
- *     Like SCNAction.move(to:) it ends at that target, whatever the speed of the player's ship
+ *     On iOS it ends at that target, whatever the speed of the player's ship. Here the ship gains on it, see carry()
  *   - Advances toward the player (Z moves toward 0) when far away
  *   - Fires homing torpedoes at intervals of 185-800 frames
  *   - Always faces the player (look-at constraint simulated per frame)
@@ -115,6 +115,13 @@ export class HumonShip extends SectorObject {
     }
 
     return wantsToFire;
+  }
+
+  /** Move it and the maneuver it flies, by so much in the sector */
+  carry(by: Vector3): void {
+    this.position.addInPlace(by);
+    this.maneuverStart?.addInPlace(by);
+    this.maneuverTarget?.addInPlace(by);
   }
 
   private startNewManeuver(sector: SectorObjectsNode): void {

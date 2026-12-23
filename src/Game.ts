@@ -238,8 +238,9 @@ export class Game {
         if (this.entitySpawner.loseStation()) this.soundEffects.alert();
         this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
-      onPlayerShieldHit: () => {
+      onPlayerShieldHit: (at) => {
         this.hud.shieldFlash();
+        if (this.ship.shieldsAreUp) this.explosions.shield(at);
         if (this.ship.godMode) {
           if (this.ship.shieldsAreUp) this.soundEffects.shieldHit();
           else this.soundEffects.hullHit(); // As zylonShipHitBy() on iOS
@@ -377,10 +378,9 @@ export class Game {
             : quadrant === 'beta' ? 'BetaSector'
             : quadrant === 'gamma' ? 'GammaSector'
             : 'DeltaSector';
-          this.soundEffects.beep();
-          this.soundEffects.playClip(clipName);
+          this.soundEffects.playClip(clipName); // iOS also beeps here. The owner does not want that
         } else {
-          this.soundEffects.playClip('galacticMap'); // Without a beep: allQuads()
+          this.soundEffects.playClip('galacticMap');
         }
       },
     });
@@ -638,7 +638,7 @@ export class Game {
       targetDistance: this.combatManager.getNearestEnemyDistance(),
     });
     this.scannerDisplay.updateTargets(
-      scannerTargets(this.combatManager.activeEnemies, this.sectorObjects, this.cameraRig.viewCamera),
+      scannerTargets(this.combatManager.activeEnemies, this.combatManager.activeStation, this.sectorObjects, this.cameraRig.viewCamera),
     );
     this.scannerDisplay.render(playedSeconds);
   }

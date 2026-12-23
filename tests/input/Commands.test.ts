@@ -93,23 +93,12 @@ describe('Commands in flight', () => {
     expect(ship.currentSpeed).toBe(9);
   });
 
-  it('beeps when the speed changes, but not when it stays', () => {
-    const { commands, log } = setUp();
-    commands.setSpeed(9);
-    expect(log).toEqual(['beep']);
-    commands.setSpeed(9);
-    commands.changeSpeed(1);
-    expect(log).toEqual(['beep']);
-    commands.changeSpeed(-1);
-    expect(log).toEqual(['beep', 'beep']);
-  });
-
-  it('a held key goes on changing the speed without more beeps', () => {
+  it('changes the speed in silence', () => {
     const { commands, ship, log } = setUp();
-    commands.changeSpeed(1);
-    for (let i = 0; i < 3; i++) commands.changeSpeed(1, true);
-    expect(ship.currentSpeed).toBe(6);
-    expect(log).toEqual(['beep']);
+    commands.setSpeed(9);
+    commands.changeSpeed(-1);
+    expect(ship.currentSpeed).toBe(8);
+    expect(log).toEqual([]);
   });
 
   it('looks behind and ahead again, with a beep', () => {

@@ -48,7 +48,7 @@ export class VoiceAnnouncer {
   }
 
   /**
-   * Announce shield status: "Shields [percentage] percent", all in one clip.
+   * Announce shield status: "Shields at 40 percent", all in one clip. That of 10 also says "Warning".
    * It waits for the end of another message, and only the latest strength is said. The failure
    * matters most, so it cuts any other message short.
    */

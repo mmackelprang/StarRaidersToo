@@ -127,21 +127,47 @@ describe('The result', () => {
     return { screen, leave };
   };
 
-  it('is left by a press while it is typed, but not by one before it is there or in the 1.5 seconds after', async () => {
+  it.each([['before the first letter', 0], ['while it is typed', 1.4]])('is there at once with a press %s, and the next press leaves', async (_, seconds) => {
     const { screen, leave } = open();
     await play(0.9);
-    enter();
-    screen.show(); // The change of the screens is over
-    await play(1.4);
+    enter(); // Before the change of the screens is over
+    screen.show();
+    expect(pageShows(page, 'Posthumous Rank')).toBe(false);
+    await play(seconds);
     click();
+    expect(pageShows(page, 'Posthumous Rank')).toBe(true);
+    expect(FakeAudioContext.looping).toEqual(new Set());
     expect(leave).not.toHaveBeenCalled();
-    expect(FakeAudioContext.looping).toEqual(new Set(['wopr']));
-    await play(0.2);
-    click();
+    await play(0.6);
+    expect(FakeAudioContext.looping).toEqual(new Set()); // Nor does it begin to type again
+    enter();
     enter();
     expect(leave).toHaveBeenCalledTimes(1);
-    expect(FakeAudioContext.looping).toEqual(new Set());
     expect(vi.getTimerCount()).toBe(0);
+    screen.hide();
+  });
+
+  it('is left by the first press once all of it is typed', async () => {
+    const { screen, leave } = open();
+    screen.show();
+    await play(8);
+    click();
+    expect(leave).toHaveBeenCalledTimes(1);
+    screen.hide();
+  });
+
+  it('is not left by a player who still fires as fast as possible, but by the first press after that', async () => {
+    const { screen, leave } = open();
+    screen.show();
+    for (let i = 0; i < 20; i++) {
+      click();
+      await play(0.2);
+    }
+    expect(leave).not.toHaveBeenCalled();
+    expect(pageShows(page, 'Posthumous Rank')).toBe(true);
+    await play(0.5);
+    click();
+    expect(leave).toHaveBeenCalledTimes(1);
     screen.hide();
   });
 

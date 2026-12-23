@@ -33,6 +33,7 @@ export async function run(game) {
   for (let i = 0; i < 12; i++) {
     brightest = Math.max(brightest, (await game.colour())[2]);
     await game.step(2);
+    if (i === 5) await game.screenshot('hit');
   }
   game.expect('a hit flashes the shields', brightest > up[2] + 10, { normal: up[2], brightest });
   await game.wait(3); // The voice may still be naming the sector
@@ -44,6 +45,10 @@ export async function run(game) {
   await game.wait(2.5); // It blinks: gone after 1 second, back after 2, as alert() in HUD.swift
   sounds = await game.sounds();
   game.expect('a hit at the last points destroys the shields', !state?.shieldsUp && !state?.gameOver, state?.shieldStrength);
+  await game.wait(4);
+  const later = await game.sounds();
+  game.expect('the alarm sounds once, not again and again', !later.includes('alert'), later);
+  await game.wait(0.1);
   game.expect('SHIELD FAILURE! is shown and sounds an alarm', await game.shows('SHIELD FAILURE') && sounds.includes('alert'), { text: await game.text(), sounds });
   await game.screenshot('failure');
   game.expect('the voice says so', sounds.includes('ShieldsFailure'), sounds);
