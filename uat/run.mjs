@@ -8,7 +8,7 @@
  *   npm run uat -- --browsers 1        all of them in one browser (default 3)
  *
  * Exit code: 0 all passed (known failures allowed), 1 something needs attention,
- * 2 the suite could not run, or a journey could not load its page.
+ * 2 the suite could not run, a browser crashed, or a journey could not load its page.
  */
 
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
@@ -19,8 +19,9 @@ import { chromium } from 'playwright';
 import { Game } from './driver.mjs';
 import { KNOWN_FAILURES } from './known-failures.mjs';
 import { createNetLog } from './lib/net-log.mjs';
-import { errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from './lib/outcome.mjs';
+import { BrowserFailed, errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from './lib/outcome.mjs';
 import { untilStuck } from './lib/patience.mjs';
+import { explain, playAll } from './lib/pool.mjs';
 import { markdown } from './lib/report.mjs';
 import { startServer } from './lib/server.mjs';
 import { createWebGlLog } from './lib/webgl.mjs';
@@ -48,10 +49,32 @@ async function loadJourneys({ only }) {
   return all.filter(j => !wanted || wanted.includes(j.name));
 }
 
+/** A browser that hangs gives no page and no error either */
+async function openPage(browser, options) {
+  try {
+    return await untilStuck((async () => (await browser.newContext(options)).newPage())(), () => 0);
+  } catch (error) {
+    throw new BrowserFailed(`The browser gave no page: ${error.message}`);
+  }
+}
+
+/** The result of a journey that never had a page */
+const notPlayed = (seed, { name }, error) => ({
+  name,
+  seed,
+  seconds: 0,
+  ...judge([], {}, error),
+  pageNotLoaded: false,
+  browserFailed: error instanceof BrowserFailed,
+  error: error.stack ?? String(error),
+  screenshots: [],
+  repeatedTaps: 0,
+  webGlWarnings: [],
+});
+
 async function runJourney(browser, url, journey, seed) {
   const started = performance.now();
-  const context = await browser.newContext({ viewport: { width: 960, height: 540 }, ...journey.context });
-  const page = await context.newPage();
+  const page = await openPage(browser, { viewport: { width: 960, height: 540 }, ...journey.context });
   const game = new Game(page, { url, seed, name: journey.name, resultsDir: RESULTS });
   const { pageErrors, outsideRequests } = game;
   const webGl = createWebGlLog();
@@ -69,22 +92,23 @@ async function runJourney(browser, url, journey, seed) {
   try {
     await untilStuck(journey.run(game), () => `${game.played} ${game.checks.length}`);
   } catch (e) {
-    error = e;
+    error = await explain(e, browser);
   }
   if (!error && game.checks.length === 0) error = new Error('The journey checked nothing');
 
   const known = KNOWN_FAILURES[journey.name] ?? {};
   const pageNotLoaded = error instanceof PageNotLoaded;
+  const browserFailed = error instanceof BrowserFailed;
   const surprised = error || game.checks.some(c => c.status === 'fail' && !known[c.label]);
-  if (surprised && !pageNotLoaded) await orGiveUp(game.screenshot('failed'));
+  if (surprised && !pageNotLoaded && !browserFailed) await orGiveUp(game.screenshot('failed'));
   const errors = errorsOfTheGame(pageErrors, error);
-  // Without a page there was nothing to check
-  if (!pageNotLoaded || game.checks.length > 0 || errors.length > 0) {
+  // Without a page there was nothing to check, and a crash may have come before what it would have reported
+  if (!(pageNotLoaded || browserFailed) || game.checks.length > 0 || errors.length > 0) {
     game.expect(NO_ERRORS, errors.length === 0, errors.slice(0, 5));
     game.expect(NO_WEBGL_ERRORS, webGl.errors().length === 0, webGl.errors().slice(0, 5));
     game.expect(NO_OUTSIDE, outsideRequests.length === 0, outsideRequests.slice(0, 5));
   }
-  await orGiveUp(context.close());
+  await orGiveUp(page.context().close());
 
   return {
     name: journey.name,
@@ -92,6 +116,7 @@ async function runJourney(browser, url, journey, seed) {
     seconds: Number(((performance.now() - started) / 1000).toFixed(1)),
     ...judge(game.checks, known, error),
     pageNotLoaded,
+    browserFailed,
     error: error && (error.stack ?? String(error)),
     screenshots: game.screenshots,
     repeatedTaps: game.repeatedTaps,
@@ -124,21 +149,20 @@ async function main() {
   const server = await startServer(ROOT);
   // All pages of one browser are drawn by one process, so a second browser draws while the first one does
   const opened = [];
-  const results = [];
+  let results = [];
   try {
     for (let i = 0; i < Math.min(browsers, jobs, queue.length); i++) {
       const netLog = await createNetLog();
       opened.push({ netLog });
       opened[i].browser = await chromium.launch({ args: netLog.browserArgs });
     }
-    await Promise.all(Array.from({ length: jobs }, async (_, i) => {
-      const { browser } = opened[i % opened.length];
-      for (let journey = queue.shift(); journey; journey = queue.shift()) {
-        const result = await runJourney(browser, server.url, journey, seed);
-        results.push(result);
-        console.log(`${result.status.toUpperCase().padEnd(16)} ${result.name} (${result.seconds} s)`);
-      }
-    }));
+    const say = result => {
+      console.log(`${result.status.toUpperCase().padEnd(16)} ${result.name} (${result.seconds} s)`);
+      return result;
+    };
+    results = await playAll(queue, opened.map(o => o.browser), jobs,
+      async (browser, journey) => say(await runJourney(browser, server.url, journey, seed)),
+      (journey, error) => say(notPlayed(seed, journey, error)));
   } finally {
     for (const [i, { browser, netLog }] of opened.entries()) {
       await orGiveUp(browser?.close() ?? Promise.resolve());
@@ -153,7 +177,7 @@ async function main() {
     date: new Date().toISOString(),
     filters: { only: options.only ?? null, seed: seed === 7 ? null : seed },
     seconds: Number(((performance.now() - started) / 1000).toFixed(1)),
-    exitCode: exitCode(results.map(r => r.status)),
+    exitCode: exitCode(results.map(r => r.status), results.some(r => r.browserFailed)),
     journeys: results,
   };
   await writeFile(join(RESULTS, 'report.json'), JSON.stringify(report, null, 2));

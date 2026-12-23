@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from '../../uat/lib/outcome.mjs';
+import { BrowserFailed, errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from '../../uat/lib/outcome.mjs';
 
 const pass = label => ({ label, status: 'pass' });
 const fail = label => ({ label, status: 'fail' });
@@ -78,6 +78,14 @@ describe('the exit code', () => {
       expect(exitCode(['not run', bad])).toBe(1);
     }
   });
+});
+
+it('a crash of the browser is no verdict on the game, but what failed before it still counts', () => {
+  const crash = new BrowserFailed('Target closed');
+  expect(judge([], {}, crash).status).toBe('not run');
+  expect(judge([fail('a')], {}, crash).status).toBe('fail');
+  expect(exitCode(['pass', 'fail', 'not run'], true)).toBe(2);
+  expect(exitCode(['pass'], true)).toBe(2);
 });
 
 it("tells Vite's own connection errors from errors of the game", () => {

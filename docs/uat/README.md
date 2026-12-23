@@ -28,7 +28,7 @@ both runs write to `uat/results/`. Every run first deletes the old results.
 |---|---|
 | 0 | Everything passed, **apart from known failures**. Read the report before calling the game correct |
 | 1 | Something needs attention |
-| 2 | The suite could not run, or a journey could not load its page. This says nothing about the game: neither green nor red. The console says why |
+| 2 | The suite could not run, a browser crashed, or a journey could not load its page. This is no verdict on the game: neither green nor red. The console says why. If journeys were played, the report has their results, and a failure in it still counts |
 
 | Result | Meaning | What to do |
 |---|---|---|
@@ -38,7 +38,7 @@ both runs write to `uat/results/`. Every run first deletes the old results.
 | not checked | Something could not be checked | Find out why. Never report it as a pass |
 | fail | A check failed | Section 6 |
 | error | The journey stopped early | The game threw or hung, or the journey is broken |
-| not run | The browser got no connection to the test server for the page or one of its scripts, so there was no game to check | Run the suite again. If it comes back, open `uat/results/net-log-1.json` (one for each browser) in <https://netlog-viewer.appspot.com>: Chrome's network log, kept only in this case |
+| not run | The browser got no connection to the test server for the page or one of its scripts, so there was no game to check. Or the browser crashed or gave no page | Run the suite again. If it comes back, open `uat/results/net-log-1.json` (one for each browser) in <https://netlog-viewer.appspot.com>: Chrome's network log, kept only in this case |
 
 Always read "This suite does not check" at the end of the report, and look at the screenshots: the suite
 knows that something was drawn, not that it looks right.

@@ -7,12 +7,17 @@
  * not checked      something could not be checked, and no known failure explains why
  * fail             a check failed
  * error            the journey could not finish
- * not run          the browser could not reach the test server, which says nothing about the game
+ * not run          the browser could not reach the test server, crashed or gave no page, which says nothing about the game
  */
 
 /** The browser got no connection to the test server */
 export class PageNotLoaded extends Error {
   name = 'PageNotLoaded';
+}
+
+/** The browser crashed, or gave no page to play in */
+export class BrowserFailed extends Error {
+  name = 'BrowserFailed';
 }
 
 /** Is this an error of Chrome that means "no connection"? Not ERR_ABORTED or an answer such as 404: the game can cause those */
@@ -32,7 +37,7 @@ export function errorsOfTheGame(pageErrors, error) {
  * @param error whatever stopped the journey early
  */
 export function judge(checks, known = {}, error = null) {
-  const notLoaded = error instanceof PageNotLoaded;
+  const notLoaded = error instanceof PageNotLoaded || error instanceof BrowserFailed;
   const missing = notLoaded ? [] : Object.keys(known)
     .filter(label => !checks.some(c => c.label === label))
     .map(label => ({ label, status: 'not checked', because: 'listed as a known failure, but the journey has no such check' }));
@@ -56,8 +61,9 @@ export function judge(checks, known = {}, error = null) {
   return { status, checks: judged };
 }
 
-/** 0: all fine. 1: something needs attention. 2: nothing ran, or not everything */
-export function exitCode(statuses) {
+/** 0: all fine. 1: something needs attention. 2: nothing ran, or not everything. Always so if a browser failed */
+export function exitCode(statuses, browserFailed = false) {
+  if (browserFailed) return 2;
   if (!statuses.every(s => ['pass', 'known failure', 'not run'].includes(s))) return 1;
   return statuses.length === 0 || statuses.includes('not run') ? 2 : 0;
 }

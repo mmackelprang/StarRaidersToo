@@ -21,3 +21,10 @@ it('lists the warnings of WebGL, and has no such section without any', () => {
   expect(report([warned])).toContain('| kill | GPU stall \\| slow | 3 |');
   expect(report([journey('kill', 0)])).not.toContain('WebGL');
 });
+
+it('says of a crash of the browser that it was not the game', () => {
+  const text = report([{ ...journey('kill', 0), status: 'not run', browserFailed: true, error: 'The browser crashed: Target closed' }]);
+  expect(text).toMatch(/## The browser crashed or gave no page: run these again\n\n### kill\n\n```\nThe browser crashed: Target closed\n```/);
+  expect(text).not.toContain('Stopped early');
+  expect(text).not.toContain('Page could not be loaded');
+});
