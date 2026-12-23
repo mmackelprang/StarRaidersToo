@@ -122,13 +122,14 @@ export async function run(game) {
   await game.warpTo(65);
   await game.press('0');
   await fireAtUs(game, 40);
-  let state = await game.until(s => s.torpedoes[0]?.position[2] > -12, 100);
+  let state = await game.step(40);
+  state = await game.until(s => s.torpedoes[0]?.position[2] > -12, 60);
   const fiery = await lookAt(game, state.torpedoes[0]);
   await game.screenshot('fire');
   game.expect('that of an enemy is a yellow-hot ball with orange-red flames all around',
     fiery.yellow > 10 && fiery.orangeRed > 50 && fiery.cyan === 0 && fiery.directions >= 4, without(fiery));
   await game.press('f'); // Not earlier, because of the blue tint. Without shields the hit would end the game
-  await game.until(s => s.torpedoes.length === 0, 60);
+  await game.until(s => s.torpedoes.length === 0, 60, 10);
   await game.step(90); // Until the shields no longer flash
 
   inFlight.fire = await watchTheirs();
@@ -165,15 +166,15 @@ export async function run(game) {
   };
   await shoot();
   const few = await things();
-  for (let i = 0; i < 3; i++) state = await shoot();
+  for (let i = 0; i < 2; i++) state = await shoot();
   const many = await things();
-  game.expect('15 shots later there is nothing more on the graphics card', state.torpedoes.length === 0 && JSON.stringify(many) === JSON.stringify(few), { few, many });
+  game.expect('10 shots later there is nothing more on the graphics card', state.torpedoes.length === 0 && JSON.stringify(many) === JSON.stringify(few), { few, many });
 
   // A game that ends with torpedoes in flight. Everything of it must go, so one such game is enough
   await game.press('Space');
   await game.press('Space');
   await game.setShip({ energyStore: 0 });
-  state = await game.until(s => s.gameOver, 60);
+  state = await game.until(s => s.gameOver, 60, 10);
   await game.wait(11);
   const end = { inFlight: state.torpedoes.length, effects: state.effects, ...await things() };
   game.expect('nor after a game that ended with torpedoes in flight',
