@@ -17,6 +17,8 @@ export async function run(game) {
   game.expect('it shows 128 sectors with starbases and enemies in place',
     cells.length === 128 && [0, 40, 90, 127].every(i => cells[i] === '\u2726') && [65, 110].every(i => cells[i] === '\u2666'), cells.join(''));
 
+  await signSizes(game);
+
   const from = state.target;
   const targets = [];
   for (const key of ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp']) targets.push((await game.press(key)).target - from);
@@ -41,8 +43,10 @@ export async function run(game) {
 
   await game.chooseSector(state.sector);
   await game.sounds();
-  state = await game.press('Enter');
-  game.expect('a warp to the own sector is refused with the failure sound', !state.warping && (await game.sounds()).includes('torpedo_fail'), 'refused in silence');
+  for (const key of ['Enter', 'NumpadEnter']) {
+    state = await game.press(key);
+    game.expect(`${key}: a warp to the own sector is refused with the failure sound`, !state.warping && (await game.sounds()).includes('torpedo_fail'), 'refused in silence');
+  }
   state = await game.press('g');
   game.expect('G closes the map', state.view === 'foreView' && !await game.shows('ENGAGE WARP'), state.view);
 
@@ -63,6 +67,26 @@ export async function run(game) {
   await game.press('g');
   state = await game.step(5);
   game.expect('a key released on the map no longer turns the ship', turned[1] > 0.005 && state.rotation.join() === turned.join(), { turned, now: state.rotation });
+}
+
+/** iOS: ClassicMap.swift: signs of 24 x 24 points in cells of a ninth of the height of the screen, so a little more than half */
+async function signSizes(game) {
+  const sizes = {};
+  for (const [width, height] of [[1920, 1080], [1280, 720], [2560, 1080], [960, 540]]) {
+    await game.resize({ width, height });
+    for (const [what, sector, isIt] of [
+      ['enemy', 65, c => c >> 16 > 150 && (c & 255) < 90], ['starbase', 40, c => (c & 255) > 150 && c >> 16 < 90],
+    ]) {
+      const box = await game.page.locator('.classic-map > div').nth(sector).boundingBox();
+      const clip = { x: Math.ceil(box.x), y: Math.ceil(box.y), width: Math.floor(box.width), height: Math.floor(box.height) };
+      const lit = (await game.colours(clip)).flatMap((c, i) => (isIt(c) ? [[i % clip.width, Math.floor(i / clip.width)]] : []));
+      const [w, h] = [0, 1].map(axis => 1 + Math.max(...lit.map(p => p[axis])) - Math.min(...lit.map(p => p[axis])));
+      sizes[`${what} at ${width} x ${height}`] = [w / clip.width, h / clip.height].map(share => Number(share.toFixed(2)));
+    }
+    await game.screenshot(`signs-${width}x${height}`);
+  }
+  game.expect('enemies and starbases are as large on the flat map as on iOS, whatever the size of the window',
+    Object.values(sizes).every(shares => Math.max(...shares) >= 0.45 && Math.max(...shares) <= 0.7), sizes);
 }
 
 /** iOS: GalaxyMapDisplay.swift, mapPan(), mapZoom(). Seen from the front, sector 1 of each quadrant is on the left */

@@ -29,10 +29,9 @@ export class TouchControls {
       right: 'calc(10px + var(--safe-right))',
       bottom: 'calc(34px + var(--safe-bottom))', // Above the HUD line
       display: 'none',
-      // As wide as the joystick leaves them on a narrow screen
-      gridTemplateColumns: 'repeat(3, clamp(44px, (100vw - 196px - var(--safe-left) - var(--safe-right)) / 3, 64px))',
+      gridTemplateColumns: 'var(--touch-columns)', // As wide as the joystick leaves them on a narrow screen
       gridTemplateRows: 'repeat(3, 56px)',
-      gap: '8px',
+      gap: '8px var(--touch-column-gap)',
       pointerEvents: 'none', // Between the buttons
       zIndex: '26',
     });
@@ -50,7 +49,7 @@ export class TouchControls {
     for (const [text, name, gridColumn, gridRow, press] of buttons) {
       const button = this.createButton(text, press);
       button.setAttribute('aria-label', name);
-      Object.assign(button.style, { gridColumn, gridRow });
+      Object.assign(button.style, { gridColumn, gridRow, padding: '0' });
       this.flight.appendChild(button);
     }
     parent.appendChild(this.flight);
@@ -59,7 +58,7 @@ export class TouchControls {
     Object.assign(this.pause.style, {
       position: 'absolute',
       top: 'calc(8px + var(--safe-top))',
-      left: 'calc(10px + var(--safe-left))',
+      left: 'calc(var(--pause-left) + var(--safe-left))',
       width: '74px',
       fontSize: '14px', // RESUME is a text of the pause screen, not a label in flight
       display: 'none',

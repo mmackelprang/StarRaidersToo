@@ -11,6 +11,11 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   --tactical-top: 40px;
+  --tactical-gap: 2px;
+  --tactical-padding: 8px;
+  --pause-left: 10px;
+  --touch-columns: repeat(3, clamp(44px, (100vw - 196px - var(--safe-left) - var(--safe-right)) / 3, 64px));
+  --touch-column-gap: 8px;
 
   /* Messages of the ship's computer: beside the joystick */
   --message-top: 67%;
@@ -93,6 +98,36 @@
   }
 }
 
+/* Where a third of that is too narrow for the word SHIELDS */
+@media (max-width: 380px) {
+  :root {
+    --touch-columns: clamp(53px, 100vw - 268px, 57px) repeat(2, clamp(44px, (100vw - 237px) / 2, 64px));
+    --touch-column-gap: 4px;
+  }
+}
+
+/* Between the scanner and the buttons for touch there is no room above the crosshairs, so above both */
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 652px) {
+  :root {
+    --message-top: calc(176px + var(--safe-top));
+    --message-left: 10px;
+  }
+}
+
+/* A small phone on its side: the tactical display fits between the edge and the buttons for touch, beside the alarms. On the
+   smallest ones PAUSE goes beside the scanner */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 374px) {
+  :root {
+    --tactical-top: 8px;
+    --tactical-gap: 0;
+    --tactical-padding: 3px 8px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 356px) {
+  :root { --pause-left: 138px; }
+}
+
 /* The galactic map: the buttons beside it on a wide screen, above it on a tall one */
 .galactic-map-overlay {
   grid-template:
@@ -122,6 +157,13 @@
 .classic-map {
   width: min(100cqw, 200cqh);
   height: min(50cqw, 100cqh);
+}
+
+/* iOS has signs of 24 x 24 in sectors of a ninth of the height of the screen, so a little more than half as large. The
+   characters fill about half of their font size */
+.classic-map > div {
+  font-size: max(var(--text-min), min(5.9cqw, 11.8cqh));
+  line-height: 1;
 }
 
 @media (orientation: portrait) {

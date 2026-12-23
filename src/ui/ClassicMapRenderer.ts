@@ -46,7 +46,6 @@ export class ClassicMapRenderer {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        fontSize: '10px',
         cursor: 'pointer',
       });
       const cellIndex = i;
