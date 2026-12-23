@@ -50,7 +50,8 @@ export interface Raid {
   readonly stepsLeft: number | null;
 }
 export interface RaidEvents {
-  onFleetMoved(): void;
+  /** A raid began, moved, attacked or ended, so a map that shows them is out of date */
+  onChanged(): void;
   onAttack(raid: Raid): void;
   /** The attack is over and the starbase stands */
   onSaved(raid: Raid): void;
@@ -70,6 +71,8 @@ export class FleetRaids {
   update(player: PlayerSectors): void;
   /** Send this fleet to this starbase now, whatever the pace. For tests */
   begin(fleet: number, starbase: number): void;
+  /** Forget all raids and the quiet time, without any event. For tests */
+  clear(): void;
 }
 ```
 
@@ -96,6 +99,7 @@ Decisions that the spec leaves open:
   - `a fleet that is there from the start waits one interval`
   - `a second fleet waits for the end of the first attack and the quiet time` (Commander: 80 s)
   - `with starbasesAreSafe the countdown ends with onSaved, and the starbase stands`
+  - `onChanged comes when a raid begins, moves, attacks and ends, and at no other time`
   - `automatic = false begins nothing, begin() still works`
   - `in 200 random galaxies at each difficulty, 20 minutes each`: the number of ships and starbases changes only by `onLost`; at most one attack; raids never above the limit; no starbase falls without `onAttack` at least 3300 steps before (one ship at Lord). Under 5 s in all, or fewer galaxies
 - [ ] **Step 2:** `npx vitest run tests/galaxy` fails, because the module is missing.
@@ -111,7 +115,7 @@ Decisions that the spec leaves open:
 
 **Interfaces:**
 - Consumes: `FleetRaids`, `Raid` from Task 1
-- Produces: `CombatManager.loseStation(): Vector3 | null` removes the starbase from the scene and returns where the player sees it; `VoiceAnnouncer.announceStationLost(sector: number)`; in the hook `setGalaxy()` also ends all raids and sets `automatic = false`, `beginRaid(fleet, starbase)`, and in `snapshot()` `raids: { fleet, starbase, secondsLeft }[]`
+- Produces: `CombatManager.loseStation(): Vector3 | null` removes the starbase from the scene and returns where the player sees it; `VoiceAnnouncer.announceStationLost(sector: number)`; in the hook `setGalaxy()` also calls `clear()` and sets `automatic = false`, `beginRaid(fleet, starbase)`, and in `snapshot()` `raids: { fleet, starbase, secondsLeft }[]`
 
 Decisions:
 - `Game` keeps the destination of a warp in a field of its own, from `startWarp()` to `arrive()`. `ship.targetSectorNumber` may change during a warp.
@@ -154,7 +158,7 @@ Decisions: it lies above the map (z-index over 50) and below PAUSED and the fina
 - Consumes: `readonly Raid[]`
 - Produces: `updateDisplay(galaxy, shipSector, targetSector, raids: readonly Raid[])` in the overlay and the flat map; `raids` as the last argument of `GalacticMap3D.update()`; `MAP_COLOURS.raid = '#ffaa00'`
 
-Decisions: a raiding fleet and its starbase each get a ring in the colour of raids: thin and dashed on the way, thick and closed during the attack. Shape tells them apart, not only colour. Rings do not pulse. They keep the marks of ship and target readable. `Game` calls `updateGalacticMap()` on every event of `RaidEvents` and when an unseen raid begins or ends, if the map is open.
+Decisions: a raiding fleet and its starbase each get a ring in the colour of raids: thin and dashed on the way, thick and closed during the attack. Shape tells them apart, not only colour. Rings do not pulse. They keep the marks of ship and target readable. `Game` calls `updateGalacticMap()` on `onChanged`, if the map is open.
 
 - [ ] **Step 1: Write the failing tests:** rings at both sectors on each map, dashed before and closed during the attack, none after it; an open map follows a move at once and keeps target and chosen quadrant.
 - [ ] **Step 2:** They fail. **Step 3:** Implement. **Step 4:** They pass, with `npx tsc --noEmit`.
