@@ -1,7 +1,17 @@
 import { BrowserFailed } from './outcome.mjs';
+import { untilStuck } from './patience.mjs';
 
 /** When a browser crashes, a journey may hear of it a moment before isConnected() does */
 const CRASH_MS = 1000;
+
+/** A browser that hangs gives no page and no error either */
+export async function openPage(browser, options, patience) {
+  try {
+    return await untilStuck((async () => (await browser.newContext(options)).newPage())(), () => 0, patience);
+  } catch (error) {
+    throw new BrowserFailed(`The browser gave no page: ${error.message}`);
+  }
+}
 
 /** The error itself, or a BrowserFailed if it came from a crash of the browser */
 export async function explain(error, browser) {

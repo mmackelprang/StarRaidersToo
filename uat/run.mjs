@@ -21,7 +21,7 @@ import { KNOWN_FAILURES } from './known-failures.mjs';
 import { createNetLog } from './lib/net-log.mjs';
 import { BrowserFailed, errorsOfTheGame, exitCode, isFromDevServer, judge, PageNotLoaded } from './lib/outcome.mjs';
 import { untilStuck } from './lib/patience.mjs';
-import { explain, playAll } from './lib/pool.mjs';
+import { explain, openPage, playAll } from './lib/pool.mjs';
 import { markdown } from './lib/report.mjs';
 import { startServer } from './lib/server.mjs';
 import { createWebGlLog } from './lib/webgl.mjs';
@@ -47,15 +47,6 @@ async function loadJourneys({ only }) {
   const unknown = [...(wanted ?? []), ...Object.keys(KNOWN_FAILURES)].filter(n => !names.includes(n));
   if (unknown.length) throw new Error(`No journey named ${unknown.join(', ')}. Journeys: ${names.join(', ')}`);
   return all.filter(j => !wanted || wanted.includes(j.name));
-}
-
-/** A browser that hangs gives no page and no error either */
-async function openPage(browser, options) {
-  try {
-    return await untilStuck((async () => (await browser.newContext(options)).newPage())(), () => 0);
-  } catch (error) {
-    throw new BrowserFailed(`The browser gave no page: ${error.message}`);
-  }
 }
 
 /** The result of a journey that never had a page */

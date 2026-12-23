@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BrowserFailed } from '../../uat/lib/outcome.mjs';
-import { explain, playAll } from '../../uat/lib/pool.mjs';
+import { explain, openPage, playAll } from '../../uat/lib/pool.mjs';
 
 const fakeBrowser = () => ({ alive: true, isConnected() { return this.alive; } });
 const journeys = (...names) => names.map(name => ({ name }));
@@ -61,4 +61,11 @@ it('an error becomes a crash of the browser only if that is gone, which may show
   expect(await explain(error, browser)).toBeInstanceOf(BrowserFailed);
   const bug = new Error('x is undefined');
   expect(await explain(bug, fakeBrowser())).toBe(bug);
+});
+
+it('does not wait for ever for a page of a browser that hangs', async () => {
+  const hanging = { newContext: () => new Promise(() => {}) };
+  await expect(openPage(hanging, {}, { stuckMs: 10 })).rejects.toThrow(BrowserFailed);
+  const working = { newContext: async options => ({ newPage: async () => ({ options }) }) };
+  expect(await openPage(working, { hasTouch: true })).toEqual({ options: { hasTouch: true } });
 });
