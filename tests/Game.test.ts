@@ -1357,20 +1357,23 @@ describe('SHIELD FAILURE!', () => {
 });
 
 describe('The help', () => {
-  it.each([[false, 'down'], [true, 'up']])('says where W looks, with inverted axis %s: %s', async (invertedAxis, looks) => {
+  it.each([
+    [false, 'ahead', 'Down'], [true, 'ahead', 'Up'], [false, 'aft', 'Down'], [true, 'aft', 'Up'],
+  ])('says where W turns the nose, with inverted axis %s, looking %s: %s', async (invertedAxis, view, nose) => {
     vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ invertedAxis }), setItem: () => {} });
     const running = await start({ 66: [0] });
     warpTo(running, 66);
     await running.play(7.1);
     running.press('Digit0');
+    if (view === 'aft') running.press('KeyV');
     running.press('KeyH');
-    expect(running.shows(`W / \u2191        Look ${looks}\n`)).toBe(true);
-    running.uat.holdEnemy(0, [0, 0, -50]);
+    expect(running.shows(`W / \u2191        Nose ${nose}\n`)).toBe(true);
+    running.uat.holdEnemy(0, [0, 0, -50]); // Ahead of the nose, also when the player looks back
     window.dispatchEvent(fakeEvent('keydown', { code: 'KeyW' }));
     await running.play(0.3);
     window.dispatchEvent(fakeEvent('keyup', { code: 'KeyW' }));
-    // Whoever looks down sees what was ahead go up
-    expect(Math.sign(running.state().enemies[0].position[1])).toBe(looks === 'down' ? 1 : -1);
+    // When the nose goes down, what was ahead of it goes up
+    expect(Math.sign(running.state().enemies[0].position[1])).toBe(nose === 'Down' ? 1 : -1);
   });
 
   it('does not cover the end of the game, and H does not bring it back', async () => {
@@ -1448,6 +1451,19 @@ it('a key that comes up while the object viewer is open does not go on turning t
   running.press('Escape');
   await running.play(0.1);
   const { rotation } = running.state();
+  expect(rotation[1]).not.toBe(0);
+  await running.play(0.5);
+  expect(running.state().rotation).toEqual(rotation);
+});
+
+it('nor does one that comes up unheard there, because Cmd is down on a Mac', async () => {
+  const running = await start();
+  window.dispatchEvent(fakeEvent('keydown', { code: 'KeyD' }));
+  await running.play(0.2);
+  running.press('F10');
+  running.press('Escape'); // No keyup, and nobody heard Cmd: the viewer keeps all keys. The journey object-viewer presses it
+  const { rotation, paused } = running.state();
+  expect(paused).toBe(false);
   expect(rotation[1]).not.toBe(0);
   await running.play(0.5);
   expect(running.state().rotation).toEqual(rotation);

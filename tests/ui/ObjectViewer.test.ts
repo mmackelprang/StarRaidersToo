@@ -151,8 +151,12 @@ describe('The object viewer', () => {
         expect(event.defaultPrevented).toBe(false);
       }
     }
+    // Ctrl came up first
+    for (const code of ['Minus', 'ArrowLeft', 'KeyN', 'Escape']) window.dispatchEvent(fakeEvent('keydown', { code, repeat: true }));
     expect(place()).toEqual(before);
     expect(viewer.isActive).toBe(true);
+    press('ArrowLeft');
+    expect(place()).not.toEqual(before);
   });
 
   it('left and right move the camera where the arrow points, as up and down do', () => {

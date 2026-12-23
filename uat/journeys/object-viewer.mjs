@@ -118,6 +118,18 @@ export async function run(game) {
     game.expect(`with ${what} open F10 is refused, and the key still closes it`, isRefused && !await game.shows(text), [isRefused, state.paused]);
   }
 
+  // On a Mac nobody hears that a key comes up while Cmd is down
+  const { keyboard } = game.page;
+  await keyboard.down('d');
+  await game.step(5);
+  await game.press('F10');
+  await game.press('Meta');
+  const { rotation: turned, paused } = await game.press('Escape');
+  state = await game.step(10);
+  await keyboard.up('d');
+  game.expect('the ship does not go on turning by a key held when the viewer opened',
+    !paused && turned[1] !== 0 && state.rotation.join() === turned.join(), [paused, turned, state.rotation]);
+
   await game.engageWarp(75);
   state = await game.press('F10');
   game.expect('during a warp F10 is refused', state.warping && !state.paused && !await game.shows('OBJECT VIEWER'), [state.warping, state.paused]);

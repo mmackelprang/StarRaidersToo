@@ -66,6 +66,28 @@ describe('Keys', () => {
     expect(log).toEqual([]);
   });
 
+  it.each(['ctrlKey', 'altKey', 'metaKey'])('a key that began with %s does nothing when it is held longer, until it is pressed again', (modifier) => {
+    const { log } = setUp();
+    for (const code of ['Digit0', 'Space', 'Minus', 'ArrowLeft']) {
+      press(code, false, { [modifier]: true });
+      press(code, true, { [modifier]: true });
+      press(code, true);
+      press(code, true);
+    }
+    expect(log).toEqual([]);
+    press('Space');
+    press('Space', true);
+    expect(log).toEqual(['fire', 'fire']);
+  });
+
+  it('a held key goes on after a shortcut with another one', () => {
+    const { log } = setUp();
+    press('Space');
+    press('Space', true, { ctrlKey: true });
+    press('Space', true);
+    expect(log).toEqual(['fire', 'fire']);
+  });
+
   it('with Shift they work, as + needs it on some keyboards', () => {
     const { log } = setUp();
     press('Equal', false, { shiftKey: true });

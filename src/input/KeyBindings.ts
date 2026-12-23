@@ -5,7 +5,7 @@
  */
 
 import type { Commands } from '@/input/Commands';
-import { isShortcut } from '@/input/Modifiers';
+import { createShortcutFilter } from '@/input/Modifiers';
 
 /** Keys that act once however long they are held. The browser repeats a held key */
 const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'KeyP', 'Enter', 'NumpadEnter', 'F10']);
@@ -15,6 +15,7 @@ export function bindKeys(
   screens: { toggleHelp(): void; toggleViewer(): void },
   signal: AbortSignal,
 ): void {
+  const isShortcut = createShortcutFilter();
   window.addEventListener('keydown', (e) => {
     if (isShortcut(e)) return;
     // Or Enter would also press the button that was clicked last, and F10 open the menu of the browser

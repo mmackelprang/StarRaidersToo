@@ -75,6 +75,16 @@ describe('Steering', () => {
     expect(input.getInput().yThrust).toBe(KEY);
   });
 
+  it('a key that began as a shortcut does not steer when Ctrl comes up first, until it is pressed again', () => {
+    const { input } = setUp();
+    key('keydown', 'KeyD', { ctrlKey: true });
+    key('keydown', 'KeyD', { repeat: true });
+    expect(input.getInput().yThrust).toBe(0);
+    key('keyup', 'KeyD');
+    key('keydown', 'KeyD');
+    expect(input.getInput().yThrust).toBe(KEY);
+  });
+
   it('steers with Shift too', () => {
     const { input } = setUp();
     key('keydown', 'KeyW', { shiftKey: true });

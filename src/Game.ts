@@ -422,6 +422,7 @@ export class Game {
       return;
     }
     this.objectViewer.enter();
+    this.inputManager.releaseKeys();
     this.applyPause();
   }
 

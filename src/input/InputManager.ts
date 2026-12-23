@@ -9,7 +9,7 @@
  */
 
 import { JoystickController } from '@/input/JoystickController';
-import { isShortcut } from '@/input/Modifiers';
+import { createShortcutFilter } from '@/input/Modifiers';
 
 /** xThrust is pitch, up positive. yThrust is yaw, right positive */
 export interface Thrust {
@@ -31,10 +31,12 @@ export class InputManager {
     this.joystick = new JoystickController(parentElement);
 
     const { signal } = this.listeners;
+    const isShortcut = createShortcutFilter();
     window.addEventListener('keydown', (e) => {
       // macOS does not tell that a key comes up while Cmd is down. One that is still held afterwards repeats
+      const belongsToBrowser = isShortcut(e);
       if (e.key === 'Meta') this.codesDown.clear();
-      else if (!isShortcut(e)) this.codesDown.add(e.code);
+      else if (!belongsToBrowser) this.codesDown.add(e.code);
     }, { signal });
     window.addEventListener('keyup', (e) => this.codesDown.delete(e.code), { signal });
     window.addEventListener('blur', () => this.codesDown.clear(), { signal });
@@ -69,7 +71,12 @@ export class InputManager {
     return { xThrust: this.invertedAxis ? 0 - xThrust : xThrust, yThrust };
   }
 
-  /** Of the joystick only: the browser says for sure when a key comes up */
+  /** For when others keep the keyboard events to themselves, so that a key could come up unheard. One still held repeats */
+  releaseKeys(): void {
+    this.codesDown.clear();
+  }
+
+  /** Not the keys: in a pause this still hears when they come up */
   releaseJoystick(): void {
     this.joystick.release();
   }

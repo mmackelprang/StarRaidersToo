@@ -43,8 +43,12 @@ export async function run(game) {
   await keyboard.press('Digit3');
   await keyboard.down('a');
   const shortcut = await game.step(10);
+  await keyboard.up('Control'); // Before the key itself, which the browser now repeats without it
+  await keyboard.down('a');
+  await game.step(10);
   await keyboard.up('a');
-  await keyboard.up('Control');
+  const { rotation: after10 } = await game.state();
+  game.expect('nor when Ctrl comes up first and the key is held longer', after10[1] === still.rotation[1], [still.rotation, after10]);
   game.expect('a shortcut of the browser neither steers nor sets the speed',
     shortcut.speed === still.speed && shortcut.rotation[1] === still.rotation[1], [still.speed, shortcut.speed, still.rotation, shortcut.rotation]);
 
