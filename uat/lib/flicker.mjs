@@ -252,6 +252,29 @@ export async function filmOfScreen(page, { width, height }, play) {
   return film.map(({ picture }) => Buffer.from(picture, 'base64'));
 }
 
+/**
+ * The same for the page as the player sees it, with everything that lies over the canvas. `playFrame(i)` must play and draw
+ * one frame. Each picture is a screenshot, which takes longer
+ */
+export async function filmOfPage(page, { width, height }, frames, playFrame) {
+  const film = [];
+  for (let i = 0; i < frames; i++) {
+    await playFrame(i);
+    const png = (await page.screenshot()).toString('base64');
+    const picture = await page.evaluate(async ([data, columns, rows]) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))]));
+      const small = new OffscreenCanvas(columns, rows).getContext('2d');
+      small.drawImage(image, 0, 0, columns, rows);
+      const { data: p } = small.getImageData(0, 0, columns, rows);
+      let text = '';
+      for (let at = 0; at < p.length; at += 4) text += String.fromCharCode(p[at], p[at + 1], p[at + 2]);
+      return btoa(text);
+    }, [png, Math.floor(width / SCREEN_CELL), Math.floor(height / SCREEN_CELL)]);
+    film.push(Buffer.from(picture, 'base64'));
+  }
+  return film;
+}
+
 async function record(page, options, play) {
   await page.evaluate(([{ views, scale, columns, rows }, radii]) => {
     const canvas = document.getElementById('gameCanvas');

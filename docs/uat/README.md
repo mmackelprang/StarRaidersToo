@@ -160,7 +160,7 @@ Turning away changes nothing. Warping away ends it without a repair. So does sho
 `alert`. That also loses the station for good, and the voice calls it a bad idea.
 
 **Flashes.** Those of the shields and of the end together are never more than three in one second (`FlashLimit.ts`). Under heavy
-fire some hits do not flash. With reduced motion each is one soft change.
+fire some hits do not flash. With reduced motion each is one soft change. The journey `page-flicker` films them together with torpedoes and an explosion.
 
 **Tactical display (T).** Heading, shields, energy, enemies, distance of the nearest one, and a scanner with a dot for each: red if it is
 on the screen, yellow if not (`Scanner.swift`). Ahead is up, in the aft view too. A starbase has no dot. Both are hidden during a warp
