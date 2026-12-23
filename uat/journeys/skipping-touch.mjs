@@ -52,7 +52,7 @@ export async function run(game) {
   await game.wait(1.9);
   await game.tap(middle);
   await game.wait(0.8);
-  game.expect('which says how to go on, and a tap shows all of it at once', await screen() === 'gameOver' && await game.shows('TAP TO CONTINUE') && /Posthumous Rank: \S/.test(await game.text()), await game.text());
+  game.expect('which says how to go on, and a tap shows all of it at once', await screen() === 'gameOver' && await game.shows('TAP TO CONTINUE') && /Rank: \S/.test(await game.text()), await game.text());
   await game.tap(middle);
   await game.wait(2.1);
   game.expect('a tap on it leads to the menu', await screen() === 'mainMenu', await screen());

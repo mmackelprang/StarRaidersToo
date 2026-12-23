@@ -20,6 +20,6 @@ export async function run(game) {
   await game.wait(12);
   const text = (await game.text()).replace(/\s+/g, ' ');
   game.expect('as a victory', text.includes('Victory is ours. The Humons have been vanquished'), text);
-  game.expect('with the best rank', text.includes('ZYLON HERO'), text);
+  game.expect('with the best rank, which is not posthumous', text.includes('Rank: ZYLON HERO') && !text.includes('Posthumous'), text);
   await game.screenshot('victory');
 }

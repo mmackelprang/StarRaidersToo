@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioManager } from '@/audio/AudioManager';
 import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
 import { ScreenManager } from '@/core/ScreenManager';
+import { END_GAME_CAUSES } from '@/core/RankCalculator';
 import { GameOverScreen } from '@/screens/GameOverScreen';
 import { PrologueScreen } from '@/screens/PrologueScreen';
 import { waitForResult } from '@/screens/ResultWait';
@@ -119,6 +120,20 @@ describe('The wait for the result', () => {
   });
 });
 
+it.each([
+  [END_GAME_CAUSES.victory, false],
+  [END_GAME_CAUSES.allStationsDestroyed, false],
+  [END_GAME_CAUSES.playerDestroyed, true],
+  [END_GAME_CAUSES.energyDepleted, true],
+])('The rank after "%s" is posthumous: %s', async (cause, isPosthumous) => {
+  const screen = new GameOverScreen(page.asHtml(), vi.fn(), audio);
+  screen.showWithResults(cause, 0, 1);
+  await play(12);
+  expect(pageShows(page, 'Rank: SPACE ACE')).toBe(true);
+  expect(pageShows(page, 'Posthumous')).toBe(isPosthumous);
+  screen.hide();
+});
+
 describe('The result', () => {
   const open = () => {
     const leave = vi.fn();
@@ -132,10 +147,10 @@ describe('The result', () => {
     await play(0.9);
     enter(); // Before the change of the screens is over
     screen.show();
-    expect(pageShows(page, 'Posthumous Rank')).toBe(false);
+    expect(pageShows(page, 'Rank: SPACE ACE')).toBe(false);
     await play(seconds);
     click();
-    expect(pageShows(page, 'Posthumous Rank')).toBe(true);
+    expect(pageShows(page, 'Rank: SPACE ACE')).toBe(true);
     expect(FakeAudioContext.looping).toEqual(new Set());
     expect(leave).not.toHaveBeenCalled();
     await play(0.6);
@@ -164,7 +179,7 @@ describe('The result', () => {
       await play(0.2);
     }
     expect(leave).not.toHaveBeenCalled();
-    expect(pageShows(page, 'Posthumous Rank')).toBe(true);
+    expect(pageShows(page, 'Rank: SPACE ACE')).toBe(true);
     await play(0.5);
     click(button);
     expect(leave).toHaveBeenCalledTimes(1);

@@ -15,8 +15,8 @@ export async function run(game) {
     return game.state();
   };
   /** Only the result has it, and it is there before the button is shown */
-  const isComplete = async () => /Posthumous Rank: \S/.test(await game.text());
-  const isTyping = async () => /Zylon Command/.test(await game.text()) && !/Posthumous/.test(await game.text());
+  const isComplete = async () => /Rank: \S/.test(await game.text());
+  const isTyping = async () => /Zylon Command/.test(await game.text()) && !/Rank/.test(await game.text());
   /** End the game that runs now, and look a moment after the end */
   const end = async (how, seconds) => {
     if (how === 'defeat') await game.setShip({ energyStore: 0 });
