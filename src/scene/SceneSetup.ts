@@ -59,6 +59,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneContext {
   const dispose = () => {
     listeners.abort();
     engine.dispose();
+    // A shader that is ready only now would be put to use at once. But the next engine on this canvas has the same WebGL
+    // context, and would go on to set its values in the wrong program
+    engine.bindSamplers = () => {};
   };
 
   return { engine, scene, canvas, dispose };

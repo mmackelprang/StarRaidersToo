@@ -31,7 +31,8 @@ const keyTexts = (invertedAxis: boolean): string => {
     '\n' +
     '  \u2190 / \u2192        Prev / Next Sector\n' +
     '  \u2191 / \u2193        Up / Down Row\n' +
-    '  ENTER        Engage Warp'
+    '  ENTER        Engage Warp\n' +
+    '  ORANGE RING  Raid on a Starbase'
   );
 };
 

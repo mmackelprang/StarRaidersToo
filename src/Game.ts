@@ -3,6 +3,7 @@
  * Creates the Babylon.js scene, manages the game loop, and coordinates subsystems.
  */
 
+import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createScene, SceneContext } from '@/scene/SceneSetup';
 import { StarfieldManager } from '@/scene/StarfieldManager';
@@ -44,7 +45,7 @@ import { Explosions } from '@/particles/ExplosionEffect';
 import { prepareParticles } from '@/particles/GameParticles';
 import { PostProcessing } from '@/scene/PostProcessing';
 import { HapticFeedback } from '@/core/HapticFeedback';
-import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
+import { FleetRaids, type Raid } from '@/galaxy/FleetRaids';
 import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
 import { randIntRange } from '@/utils/MathUtils';
@@ -55,6 +56,7 @@ import { PauseOverlay } from '@/ui/PauseOverlay';
 import { FinalFlash } from '@/ui/FinalFlash';
 import { FlashLimit } from '@/ui/FlashLimit';
 import { MessageDisplay } from '@/ui/MessageDisplay';
+import { RaidLine } from '@/ui/RaidLine';
 import { GameClock } from '@/core/GameClock';
 
 /** iOS: gridWarp(). The sector fills some time after the arrival */
@@ -68,6 +70,8 @@ export class Game {
   private cameraRig!: CameraRig;
   private warpEffect!: WarpEffect;
   private ship!: ZylonShip;
+  /** Null without a warp. The target of the ship may change during one */
+  private warpDestination: number | null = null;
   private commands!: Commands;
   private inputManager!: InputManager;
   private viewModeManager!: ViewModeManager;
@@ -96,12 +100,13 @@ export class Game {
   /** The player has a finger, not a mouse. It may change, as when a tablet gets a keyboard */
   private touchScreen!: MediaQueryList;
   private postProcessing!: PostProcessing;
-  private troopMovement!: TroopMovementManager;
+  private raids!: FleetRaids;
   private objectViewer!: ObjectViewer;
   private loadingScreen: LoadingScreen;
   private pauseOverlay!: PauseOverlay;
   private finalFlash!: FinalFlash;
   private messages!: MessageDisplay;
+  private raidLine!: RaidLine;
   private perfMonitor: PerformanceMonitor;
   private clock = new GameClock();
 
@@ -229,13 +234,12 @@ export class Game {
         HapticFeedback.error();
         this.galaxyModel.removeShip(this.ship.currentSectorNumber, enemy.shipType);
       },
-      onStationDestroyed: (_, at) => {
+      onStationDestroyed: (at) => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
         this.checkForGameEnd(); // Now, or the last starbase would still get an alert
         if (this.gameOver) return;
-        this.explosions.station(at);
-        if (this.entitySpawner.loseStation()) this.soundEffects.alert();
+        this.showStationLoss(at);
         this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
       onPlayerShieldHit: (at) => {
@@ -273,8 +277,15 @@ export class Game {
       },
     });
 
-    // Troop movement manager
-    this.troopMovement = new TroopMovementManager(difficultyScalar(this.difficulty));
+    this.raids = new FleetRaids(difficultyScalar(this.difficulty), this.galaxyModel, {
+      // Comes once more after the last starbase fell, when the map is closed for good
+      onChanged: () => {
+        if (!this.gameOver && this.viewModeManager.currentMode === ViewMode.GalacticMap) this.updateGalacticMap();
+      },
+      onAttack: () => this.soundEffects.alert(this.voiceAnnouncer.speaks),
+      onSaved: ({ starbase }) => this.raidLine.tell('saved', starbase),
+      onLost: (raid) => this.loseStarbase(raid),
+    });
 
     // Start with speed 2 (matches iOS setupShip line 813)
     this.ship.currentSpeed = 2;
@@ -363,6 +374,7 @@ export class Game {
     this.pauseOverlay = new PauseOverlay(parent);
     this.finalFlash = new FinalFlash(parent, flashLimit);
     this.messages = new MessageDisplay(parent, this.audioManager);
+    this.raidLine = new RaidLine(parent);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
       onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
@@ -397,7 +409,8 @@ export class Game {
 
   /**
    * A wish of the owner that players are not told about. The ship and all starbases take no harm and energy never falls, so
-   * the game can only be won. Marks and arrows show the enemies, and torpedoes follow them.
+   * the game can only be won. Raids go on, but a starbase still stands when the countdown ends. Marks and arrows show the
+   * enemies, and torpedoes follow them.
    */
   private toggleGodMode(): void {
     if (this.gameOver) return;
@@ -443,6 +456,7 @@ export class Game {
     this.messages.paused = this.paused;
     this.hud.covered = this.objectViewer.isActive;
     this.messages.covered = this.objectViewer.isActive;
+    this.raidLine.covered = this.objectViewer.isActive;
     this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
     // Whoever lifts the finger during the pause may do it where the browser does not tell
     if (this.paused) this.inputManager.releaseJoystick();
@@ -461,6 +475,7 @@ export class Game {
       this.galacticMapOverlay.hide();
       this.hud.show();
     }
+    this.raidLine.overMap = this.viewModeManager.currentMode === ViewMode.GalacticMap;
     this.updateControls();
   }
 
@@ -469,6 +484,7 @@ export class Game {
       this.galaxyModel,
       this.ship.currentSectorNumber,
       this.ship.targetSectorNumber,
+      this.raids.raids,
     );
   }
 
@@ -479,7 +495,8 @@ export class Game {
   private startWarp(): void {
     this.leaveSector();
     const speedBeforeWarp = this.ship.currentSpeed;
-    const targetAtWarp = this.ship.targetSectorNumber;
+    const destination = this.ship.targetSectorNumber;
+    this.warpDestination = destination;
 
     // Deduct energy
     const energyUsed =
@@ -508,7 +525,7 @@ export class Game {
     this.postProcessing.enableMotionBlur();
 
     this.warpEffect.start();
-    this.clock.after(WARP_SECONDS, () => this.arrive(targetAtWarp, speedBeforeWarp), 'sector');
+    this.clock.after(WARP_SECONDS, () => this.arrive(destination, speedBeforeWarp), 'sector');
   }
 
   /** By warp, death or the end of the game: nothing that is still going on there may outlast it */
@@ -526,6 +543,7 @@ export class Game {
     this.ship.currentSpeed = speed;
     this.ship.isCurrentlyInWarp = false;
     this.ship.currentSectorNumber = sector;
+    this.warpDestination = null;
 
     // Pick a new random target
     this.ship.targetSectorNumber = randIntRange(0, 126);
@@ -537,6 +555,33 @@ export class Game {
     this.clock.after(SECONDS_UNTIL_POPULATED, () => {
       this.entitySpawner.populateSector(this.ship, this.galaxyModel);
     }, 'sector');
+  }
+
+  /** No fleet leaves or enters these, so whoever warps to a fleet finds it */
+  private get playerSectors(): number[] {
+    const { currentSectorNumber } = this.ship;
+    return this.warpDestination === null ? [currentSectorNumber] : [currentSectorNumber, this.warpDestination];
+  }
+
+  /** A raid has taken it. The galaxy knows already */
+  private loseStarbase({ starbase }: Raid): void {
+    this.checkForGameEnd(); // Now, or the last one would still be announced
+    if (this.gameOver) return;
+    this.raidLine.tell('lost', starbase);
+    this.voiceAnnouncer.announceStationLost(starbase);
+    if (starbase !== this.ship.currentSectorNumber) return;
+    // Null just after the arrival, when it has not appeared yet and never will, or once a warp away from it has begun.
+    // Then the timers of the sector must go on: the arrival is one of them
+    const at = this.combatManager.loseStation();
+    if (!at) return;
+    this.soundEffects.explosion();
+    this.showStationLoss(at);
+  }
+
+  /** The starbase in this sector explodes, whoever did it */
+  private showStationLoss(at: Vector3): void {
+    this.explosions.station(at);
+    if (this.entitySpawner.loseStation()) this.soundEffects.alert();
   }
 
   private startGameLoop(): void {
@@ -567,10 +612,13 @@ export class Game {
     this.warpEffect.update(GameClock.STEP);
     if (this.gameOver) return;
 
-    // Troop movements and game-end checks
-    this.troopMovement.update(this.galaxyModel);
+    // Raids and game-end checks
+    this.raids.update(this.playerSectors);
     this.checkForGameEnd();
     if (this.gameOver) return;
+    // In every step, because neither onSaved nor onLost comes if the player shoots the starbase under attack
+    this.raidLine.show(this.raids.attack);
+    this.raidLine.update();
 
     // Phase 1: updateAtTime equivalent
     this.starfieldManager.updateStars(this.ship.currentSpeed);
@@ -688,6 +736,8 @@ export class Game {
     this.updateHud(); // The game loop does it no more
     this.updateControls();
     this.alertSystem.deactivateAlert();
+    this.raidLine.clear();
+    this.voiceAnnouncer.forgetWaiting(); // Or it would talk about shields and starbases over the ending
     // iOS: boomAndLose() and justWin()
     if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
     this.hud.endShieldFlash();
@@ -743,6 +793,7 @@ export class Game {
     this.pauseOverlay?.dispose();
     this.finalFlash?.dispose();
     this.messages?.dispose();
+    this.raidLine?.dispose();
     this.repairBeam?.dispose();
     this.galacticMapOverlay?.dispose();
     this.touchControls?.dispose();

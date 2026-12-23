@@ -29,6 +29,11 @@ export function sectorQuadrantNumber(sectorNumber: number): number {
   return sectorNumber;
 }
 
+/** As the player reads it, such as GAMMA 7. For a sector from 0 to 127 */
+export function sectorLabel(sector: number): string {
+  return `${sectorQuadrant(sector + 1).toUpperCase()} ${sectorQuadrantNumber(sector + 1)}`;
+}
+
 /** Quadrant sector ranges (0-based array indices) */
 export const QUADRANT_RANGES: Record<KnownQuadrants, { min: number; max: number }> = {
   [KnownQuadrants.Alpha]: { min: 0, max: 31 },

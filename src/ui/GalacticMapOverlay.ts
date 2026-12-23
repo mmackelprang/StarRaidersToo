@@ -8,8 +8,9 @@
  */
 
 import { KnownQuadrants } from '@/core/types';
+import type { Raid } from '@/galaxy/FleetRaids';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
-import { sectorQuadrant, sectorQuadrantNumber, QUADRANT_RANGES } from '@/galaxy/SectorGrid';
+import { sectorLabel, QUADRANT_RANGES } from '@/galaxy/SectorGrid';
 import { ClassicMapRenderer } from '@/ui/ClassicMapRenderer';
 import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { START_VIEW } from '@/ui/GalaxyDisc';
@@ -40,7 +41,7 @@ export class GalacticMapOverlay {
   private is3D = OPENS_IN_3D;
   private isOpen = false;
   /** What updateDisplay() showed last, for a 3D map that is made later */
-  private shown: { galaxy: GalaxyMapModel; ship: number; target: number } | null = null;
+  private shown: { galaxy: GalaxyMapModel; ship: number; target: number; raids: readonly Raid[] } | null = null;
   private dimensionButton: HTMLButtonElement;
   private sectorSlider: HTMLInputElement;
   private targetLabel: HTMLSpanElement;
@@ -179,23 +180,21 @@ export class GalacticMapOverlay {
 
   private update3D(): void {
     if (!this.map3D || !this.shown) return;
-    const { galaxy, ship, target } = this.shown;
-    this.map3D.update(galaxy, ship, target, { min: Number(this.sectorSlider.min), max: Number(this.sectorSlider.max) });
+    const { galaxy, ship, target, raids } = this.shown;
+    this.map3D.update(galaxy, ship, target, { min: Number(this.sectorSlider.min), max: Number(this.sectorSlider.max) }, raids);
   }
 
-  updateDisplay(galaxy: GalaxyMapModel, shipSector: number, targetSector: number): void {
+  updateDisplay(galaxy: GalaxyMapModel, shipSector: number, targetSector: number, raids: readonly Raid[]): void {
     // The target after an arrival may be anywhere, and the slider cannot go outside its range
     if (targetSector < Number(this.sectorSlider.min) || targetSector > Number(this.sectorSlider.max)) {
       this.showQuadrant(null);
     }
-    this.classicMap.updateDisplay(galaxy, shipSector, targetSector);
-    this.shown = { galaxy, ship: shipSector, target: targetSector };
+    this.classicMap.updateDisplay(galaxy, shipSector, targetSector, raids);
+    this.shown = { galaxy, ship: shipSector, target: targetSector, raids };
     this.update3D();
     this.sectorSlider.value = String(targetSector);
 
-    const quad = sectorQuadrant(targetSector + 1); // 1-based for quadrant calc
-    const qNum = sectorQuadrantNumber(targetSector + 1);
-    this.targetLabel.textContent = `Target: ${quad.toUpperCase()} ${qNum}`;
+    this.targetLabel.textContent = `Target: ${sectorLabel(targetSector)}`;
   }
 
   /** Once in every frame. Only the map in 3D moves */

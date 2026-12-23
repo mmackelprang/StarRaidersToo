@@ -109,7 +109,7 @@
 /* Between the scanner and the buttons for touch there is no room above the crosshairs, so above both */
 @media (pointer: coarse) and (orientation: portrait) and (max-height: 652px) {
   :root {
-    --message-top: calc(176px + var(--safe-top));
+    --message-top: calc(207px + var(--safe-top)); /* Below the line about an attack */
     --message-left: 10px;
   }
 }
@@ -126,6 +126,67 @@
 
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 356px) {
   :root { --pause-left: 138px; }
+}
+
+/* The line about an attack. In flight below the alert and the line about the enemies, left of the tactical display. It
+   breaks in two where it does not fit */
+.raid-line {
+  top: calc(58px + var(--safe-top));
+  left: calc(194px + var(--safe-left));
+  right: calc(194px + var(--safe-right));
+  width: fit-content;
+  margin: 0 auto;
+  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 14px;
+  line-height: 16px;
+}
+
+.raid-line > span {
+  display: inline-block;
+}
+
+/* A small phone on its side: from the scanner to the tactical display */
+@media (orientation: landscape) and (max-width: 660px) {
+  .raid-line {
+    left: calc(134px + var(--safe-left));
+    font-size: 13px;
+  }
+}
+
+/* With the widest letters a third line would cover MAP. And over the map two lines must end above the sectors */
+@media (orientation: landscape) and (max-width: 580px) {
+  .raid-line {
+    padding: 1px 6px;
+    font-size: 12px;
+    line-height: 14px;
+  }
+}
+
+/* Beside the tactical display there is no room, so below it */
+@media (orientation: portrait) and (max-width: 640px) {
+  .raid-line {
+    top: calc(170px + var(--safe-top));
+    left: calc(4px + var(--safe-left));
+    right: calc(4px + var(--safe-right));
+  }
+}
+
+/* Over the map between PAUSE and CLOSE, below the word PAUSED. The lines under the map must not shine through */
+.raid-line.over-map {
+  top: calc(40px + var(--safe-top));
+  left: calc(var(--pause-left) + 82px + var(--safe-left));
+  right: calc(92px + var(--safe-right));
+  background: #000;
+}
+
+/* Where the map has a row for it */
+@media (orientation: portrait) {
+  .raid-line.over-map {
+    top: calc(56px + var(--safe-top));
+    left: calc(4px + var(--safe-left));
+    right: calc(4px + var(--safe-right));
+  }
 }
 
 /* The galactic map: the buttons beside it on a wide screen, above it on a tall one */
@@ -170,6 +231,7 @@
   .galactic-map-overlay {
     grid-template:
       '. close' 44px
+      '. .' 28px /* For the line about an attack, always, or the buttons would jump */
       'panel panel' auto
       'map map' minmax(0, 1fr)
       'slider slider' 44px / minmax(0, 1fr) 74px;
@@ -209,5 +271,22 @@
   .enemy-arrows {
     left: calc(136px + var(--safe-left));
     bottom: calc(50% + 20px);
+  }
+}
+
+/* Below the line about an attack */
+@media (orientation: landscape) {
+  .raid-line.shown ~ .enemy-marks > .enemy-arrows { top: calc(96px + var(--safe-top)); }
+}
+
+@media (orientation: portrait) and (max-width: 640px) {
+  .raid-line.shown ~ .enemy-marks > .enemy-arrows { top: calc(208px + var(--safe-top)); }
+}
+
+/* On a low screen that would leave too little above the scanner, so beside it, down to the buttons for touch */
+@media (orientation: portrait) and (max-width: 640px) and (max-height: 636px) {
+  .raid-line.shown ~ .enemy-marks > .enemy-arrows {
+    left: calc(131px + var(--safe-left));
+    bottom: calc(224px + var(--safe-bottom));
   }
 }

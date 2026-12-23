@@ -121,3 +121,70 @@ describe('Shield announcements', () => {
     expect(started.at(-1)).toBe('Shields70');
   });
 });
+
+describe('A lost starbase', () => {
+  it.each([[31, 'alpha'], [32, 'beta'], [64, 'gamma'], [127, 'delta']])('in sector %i is one of the %s quadrant', (sector, quadrant) => {
+    const { voice, started } = setUp();
+    voice.announceStationLost(sector);
+    expect(started).toEqual([`${quadrant}StationDestroyed`]);
+  });
+
+  it('waits for the end of another message, and comes before the strength of the shields', () => {
+    const { voice, started, stopped, play } = setUp();
+    voice.announceSector(0); // 4 clips
+    voice.announceShields(90);
+    voice.announceStationLost(0);
+    play(3.9);
+    expect(started).toHaveLength(4);
+    play(0.2);
+    expect(started.slice(4)).toEqual(['alphaStationDestroyed']);
+    voice.announceShields(80);
+    play(5);
+    expect(started.slice(4)).toEqual(['alphaStationDestroyed', 'Shields80']);
+    expect(stopped).toEqual([]);
+  });
+
+  it('is still told after the failure of the shields, which cut the message before it short', () => {
+    const { voice, started, play } = setUp();
+    voice.announceSector(0);
+    voice.announceStationLost(0);
+    voice.announceShields(10);
+    voice.announceShields(0);
+    play(5);
+    expect(started.slice(4)).toEqual(['ShieldsFailure', 'alphaStationDestroyed']);
+  });
+
+  it('is told again after the failure of the shields, if that cut it short, and only once', () => {
+    const { voice, started, stopped, play } = setUp();
+    voice.announceStationLost(0);
+    play(0.5);
+    voice.announceShields(0);
+    expect(stopped).toEqual(['alphaStationDestroyed']);
+    play(5);
+    voice.announceShields(0);
+    play(5);
+    expect(started).toEqual(['alphaStationDestroyed', 'ShieldsFailure', 'alphaStationDestroyed', 'ShieldsFailure']);
+  });
+
+  it.each(['starbase', 'strength'])('forgetWaiting() drops a %s that waits, but lets the voice finish', (what) => {
+    const { voice, started, stopped, play } = setUp();
+    voice.announceSector(0);
+    if (what === 'starbase') voice.announceStationLost(0);
+    else voice.announceShields(50);
+    voice.forgetWaiting();
+    play(5);
+    expect(started).toHaveLength(4);
+    expect(stopped).toEqual([]);
+  });
+
+  it('is not told any more when the voice falls silent', () => {
+    const { voice, started, play } = setUp();
+    voice.announceSector(0);
+    voice.announceStationLost(0);
+    voice.stop();
+    play(5);
+    voice.announceSector(0);
+    play(5);
+    expect(started).toHaveLength(8);
+  });
+});

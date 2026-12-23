@@ -5,6 +5,7 @@ import { PhotonSoundPool } from '@/audio/PhotonSoundPool';
 import { SoundEffects } from '@/audio/SoundEffects';
 import { sectorClips } from '@/audio/VoiceAnnouncer';
 import { VOLUMES } from '@/audio/volumes';
+import { KnownQuadrants } from '@/core/types';
 import { FakeAudioContext, soundServer } from '../helpers/audio';
 
 const IOS: [number, string[]][] = [
@@ -84,6 +85,11 @@ describe('Sound files', () => {
 
   it('every sector can be named', () => {
     const clips = Array.from({ length: 128 }, (_, index) => sectorClips(index)).flat();
+    expect(clips.filter((name) => !files.includes(name))).toEqual([]);
+  });
+
+  it('a lost starbase can be told in every quadrant', () => {
+    const clips = Object.values(KnownQuadrants).map((quadrant) => `${quadrant}StationDestroyed`);
     expect(clips.filter((name) => !files.includes(name))).toEqual([]);
   });
 });

@@ -73,7 +73,8 @@ npx vite --port 3417 --strictPort     # then open http://localhost:3417/?uat
 |---|---|
 | `__uat.snapshot()` | The game in plain values: view, energy, shields, sector, enemies, torpedoes, galaxy and so on |
 | `__uat.setShip({ energyStore: 50 })` | Set fields of `ZylonShip` |
-| `__uat.setGalaxy({ 65: [0, 2], 70: 'starbase' })` | Lay out the whole galaxy. 0 scout, 1 fighter, 2 destroyer. Sectors left out are empty |
+| `__uat.setGalaxy({ 65: [0, 2], 70: 'starbase' })` | Lay out the whole galaxy. 0 scout, 1 fighter, 2 destroyer. Sectors left out are empty. From then on no raid begins by itself. Call it before the map is opened, or old rings stay |
+| `__uat.beginRaid(72, 70)` | Send the fleet in sector 72 to the starbase in 70. It moves and attacks at the pace of the game. `snapshot().raids` tells how far it is |
 | `__uat.holdEnemy(0, [0, 0, -40])` | Put an enemy at a place, as the player sees it: x right, y up, **negative z is ahead**. It no longer flies or shoots by itself, but the ship's speed still brings it closer: use speed 0 to keep it there |
 | `__uat.orderEnemyToFire(0)` | That enemy fires in the next frame |
 
@@ -143,11 +144,31 @@ degree per pixel, so that the near side follows the finger, and tilts it a littl
 A tap chooses the enemy or starbase there, up to 12 px beside it, or else the sector that is seen there. Sectors behind others can be tapped after a
 quadrant button, which takes the other quadrants away.
 
+**Raids.** (Not on iOS, where `updateHumonTroopMovements()` only counts. The [design](../superpowers/specs/2026-12-23-fleet-raids-design.md) has
+all rules, `src/galaxy/FleetRaids.ts` the numbers. Journeys `raid`, `raid-lost` and `raid-touch`)
+- A fleet of at most 4 ships sets out for the nearest starbase and moves one sector at a time, up, down, left or right. Only the map shows it: a dashed orange
+  ring around the fleet and one around the starbase. They follow the fleet while the map is open.
+- Next to the starbase it attacks. `alert` sounds once, the rings are thicker and closed, and a line at the top says
+  STARBASE GAMMA 7 UNDER ATTACK FROM GAMMA 8 and the time left, in flight and over the map. In the last 15 seconds it is red with a `!`. It never blinks.
+- The second sector is where to go: a fleet does not leave the sector of the player, nor the one to which the player is warping. All its ships must be
+  destroyed. Then STARBASE GAMMA 7 IS SAFE stays for 4 seconds. A fleet that is destroyed on its way ends the raid without a word.
+- Otherwise the starbase is gone when the countdown ends, also if the player is there or fights that very fleet. The voice names its quadrant, and the line says DESTROYED
+  for 4 seconds. The last starbase ends the game at once.
+- The countdown stops only in a pause and in the object viewer. There is one attack at a time, and a quiet time after it.
+
+| | Cadet | Pilot | Commander | Warrior | Zylon Lord |
+|---|---|---|---|---|---|
+| Seconds between two moves, and until the first raid | 80 | 40 | 27 | 20 | 16 |
+| Countdown in seconds: 45, and for each ship | 15 | 15 | 12 | 10 | 10 |
+| Quiet seconds after an attack | 120 | 100 | 80 | 60 | 45 |
+| Raids at once | 1 | 1 | 2 | 2 | 3 |
+
 **Touch.** On a touch screen there are buttons beside the joystick. Each acts once, when the finger comes down, and does and
 sounds what its key does. PAUSE is top left, also on the map, and turns into RESUME, which everyone gets, also with a mouse or
 a gamepad. Buttons and joystick are gone on the map, in the object viewer, after the end and while a gamepad is connected.
 The journey `touch-layout` checks 667 x 375, 844 x 390, 1024 x 768 and 390 x 844, with and without a notch: nothing overlaps.
 In flight it also checks 320 x 568, 360 x 640, 568 x 320 and 640 x 360, where the tactical display is smaller and PAUSE may be beside the scanner.
+The journey `raid-touch` checks the line about an attack, with the longest names, at 667 x 375, 375 x 667, 568 x 320 and 375 x 553.
 
 **Texts on a phone.** The journey `touch-screens` goes from the menu through the prologue to the end screen and back by touch, and
 checks each of these screens at the same sizes: letters of at least 14 px, buttons of at least 44 px, nothing cut off. The
@@ -198,16 +219,16 @@ what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
   a pause too, and every game starts without it. A voice says something about an improbability drive, or at the end about a governor, and
   while it is on there is a small diamond at the end of the HUD line. In a pause the voice waits until the game goes on.
 - Hits are heard, and flash the shields if they are up, but cost nothing. Energy never falls. No starbase can be lost, not even by the
-  player's own torpedoes, which vanish in it. So the game can only be won. What was lost before stays lost.
+  player's own torpedoes, which vanish in it, nor by a raid: when the countdown ends, the line says that it is safe. So the game can only be won. What was lost before stays lost.
 - Every enemy in the view has a square with its distance. For every other one there is an arrow at the edge, on the side to which the
   view must turn: for one above, the nose goes up, which is S or down arrow, as with a flight stick. In the aft view that is W. Several
   arrows move apart. Under the arrows are neither buttons nor displays (`.enemy-arrows` in `src/ui/layout.css`),
-  and on a low upright screen they stay above the crosshairs. An arrow over the square of an enemy has no number.
+  and on a low upright screen they stay above the crosshairs, except below the line about an attack, where they need the room around them. An arrow over the square of an enemy has no number.
 - A torpedo follows the enemy in the view that is nearest to the crosshairs when it is fired, and a diamond in the square or arrow of
   that enemy says so. Quick shots share out. If its enemy is gone it takes the next one in front of it, or flies straight on
   (`src/combat/Homing.ts`). Without an enemy in the view it flies straight. How many may be in flight stays the same.
 
-**Unfinished on iOS too, so not bugs:** enemy fleets moving through the galaxy, sieges, and damage to single systems.
+**Unfinished on iOS too, so not a bug:** damage to single systems.
 
 ## 5. Exploration missions
 
@@ -223,7 +244,8 @@ throughout. Vary the difficulty.
 7. **Window.** Resize, zoom, a narrow and a tall window, a phone turned sideways.
 8. **Tabs.** Hold an arrow key and switch tabs, come back after some minutes, in flight and during a warp.
 9. **Again and again.** Play several games without reloading. Does anything get faster, louder or doubled?
-10. **Gamepad**, if there is one: every button, and unplug it while steering.
+10. **Raids.** Save a starbase, and let one fall. Stop a fleet on its way. Is there time to get there, and is it exciting? Try the lowest and a high difficulty.
+11. **Gamepad**, if there is one: every button, and unplug it while steering.
 
 ## 6. Judge and report a bug
 
@@ -252,7 +274,7 @@ If you cannot reproduce it, say so and report what you saw. If you could not che
 A file in `uat/journeys/` exports `name` and `run(game)`, and `context` for a special device. `uat/driver.mjs` documents
 what `game` offers.
 
-- Act with `press`, `hold` and `click`. Use `setShip`, `setGalaxy` and `holdEnemy` only to arrange the situation.
+- Act with `press`, `hold` and `click`. Use `setShip`, `setGalaxy`, `beginRaid` and `holdEnemy` only to arrange the situation.
 - The clock stands still between calls. `step(steps)`, `wait(seconds)` and `until(condition, steps)` move it. A step is 1/60 s of the
   game, and exactly so many are played. Nothing jumps ahead: the game would drop the time.
 - Give every check its own label that states the correct behaviour, and pass what was seen as the last argument.

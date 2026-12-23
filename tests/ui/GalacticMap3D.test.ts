@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { GalacticMap3D, visibleSides } from '@/ui/GalacticMap3D';
 import { createProjection, placeOnScreen, sectorCorners, sectorPlace, START_VIEW, type DiscView } from '@/ui/GalaxyDisc';
+import type { Raid } from '@/galaxy/FleetRaids';
 import { FakeElement, fakeEvent, stubBrowser } from '../helpers/dom';
 
 const SCREEN = { width: 640, height: 320 };
@@ -61,7 +62,7 @@ describe('Fingers on the 3D map', () => {
     const chosen: number[] = [];
     const game = { goesOn: true };
     const map = new GalacticMap3D(parent.asHtml(), view, { mayChoose: () => game.goesOn, onSectorSelected: (sector) => { chosen.push(sector); } });
-    map.update(new GalaxyMapModel(1), 64, 68, { min: 0, max: 127 });
+    map.update(new GalaxyMapModel(1), 64, 68, { min: 0, max: 127 }, []);
     const canvas = parent.children[0];
     const finger = (type: string, pointerId: number, clientX: number, clientY = 75) =>
       canvas.dispatchEvent(fakeEvent(type, { pointerId, clientX, clientY }));
@@ -149,5 +150,92 @@ describe('Fingers on the 3D map', () => {
     expect(parent.children).toEqual([]);
     canvas.dispatchEvent(fakeEvent('wheel', { deltaY: -100 }));
     expect(view).toEqual(START_VIEW);
+  });
+});
+
+describe('Raids on the map in 3D', () => {
+  const ALL = { min: 0, max: 127 };
+  const ON_THE_WAY: Raid = { fleet: 70, starbase: 40, stepsLeft: null };
+  const ATTACKING: Raid = { fleet: 91, starbase: 90, stepsLeft: 600 };
+
+  beforeEach(() => { stubBrowser(); });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  interface Stroke { arc: number[] | null; dashed: boolean; width: number; colour: string; alpha: number }
+
+  /** A canvas that notes every line. Only rings are drawn with arc() */
+  function setUp() {
+    const strokes: Stroke[] = [];
+    let arc: number[] | null = null;
+    let dash: number[] = [];
+    const ctx: Record<string, unknown> = {
+      beginPath: () => { arc = null; },
+      arc: (...args: number[]) => { arc = args; },
+      setLineDash: (pattern: number[]) => { dash = pattern; },
+      stroke: () => {
+        strokes.push({
+          arc, dashed: dash.length > 0, width: ctx.lineWidth as number, colour: ctx.strokeStyle as string, alpha: ctx.globalAlpha as number,
+        });
+      },
+    };
+    for (const name of ['clearRect', 'fillRect', 'lineTo', 'closePath', 'fill', 'setTransform']) ctx[name] = () => {};
+    vi.spyOn(FakeElement.prototype, 'getContext').mockReturnValue(ctx);
+
+    const map = new GalacticMap3D(new FakeElement().asHtml(), { ...START_VIEW }, { mayChoose: () => true, onSectorSelected: () => {} });
+    const draw = (raids: readonly Raid[], available = ALL) => {
+      map.update(new GalaxyMapModel(1), 64, 68, available, raids);
+      strokes.length = 0;
+      map.render(0);
+      return strokes;
+    };
+    /** By sector: the rings around its middle */
+    const rings = (raids: readonly Raid[], available = ALL) => Object.fromEntries(draw(raids, available).flatMap(({ arc: ring, ...look }) => {
+      if (!ring) return [];
+      const sector = Array.from({ length: 128 }, (_, i) => placeOnScreen(START_VIEW, { width: 150, height: 150 }, i))
+        .findIndex(([x, y]) => Math.hypot(x - ring[0], y - ring[1]) < 0.01);
+      return [[sector, look]];
+    }));
+    return { draw, rings };
+  }
+
+  it('fleet and starbase get a ring, dashed on the way and thicker and closed during the attack, and none afterwards', () => {
+    const { rings } = setUp();
+    const seen = rings([ON_THE_WAY, ATTACKING]);
+    expect(Object.keys(seen)).toEqual(['40', '70', '90', '91']);
+    for (const sector of [40, 70]) expect(seen[sector]).toMatchObject({ dashed: true, colour: '#ffaa00', alpha: 1 });
+    for (const sector of [90, 91]) expect(seen[sector]).toMatchObject({ dashed: false, colour: '#ffaa00', alpha: 1 });
+    expect(seen[90].width).toBeGreaterThanOrEqual(2 * seen[40].width);
+    expect(rings([])).toEqual({});
+  });
+
+  it('the rings lie over all sectors and under all enemies and starbases, and nothing else is dashed, in the next picture either', () => {
+    const { draw } = setUp();
+    for (let picture = 0; picture < 2; picture++) {
+      const strokes = draw([ON_THE_WAY]);
+      const kinds = strokes.map(({ arc, width }) => (arc ? 'ring' : width === 1 ? 'blip' : 'sector'));
+      // Two rings, each with its edge
+      expect(kinds.filter((kind, i) => kind !== kinds[i - 1])).toEqual(['sector', 'ring', 'blip']);
+      expect(kinds.filter((kind) => kind === 'ring')).toHaveLength(4);
+      expect(strokes.filter(({ dashed }) => dashed)).toHaveLength(2);
+    }
+  });
+
+  it('each ring lies on a black edge, a pixel wider on both sides, that is closed', () => {
+    const { draw } = setUp();
+    const strokes = draw([ON_THE_WAY, ATTACKING]).filter(({ arc }) => arc);
+    expect(strokes).toHaveLength(8);
+    for (let i = 0; i < strokes.length; i += 2) {
+      const [edge, ring] = [strokes[i], strokes[i + 1]];
+      expect(edge).toEqual({ arc: ring.arc, dashed: false, width: ring.width + 2, colour: '#000', alpha: ring.alpha });
+    }
+  });
+
+  it('a ring outside the chosen quadrant is fainter, but can still be seen', () => {
+    const { rings } = setUp();
+    const { 40: starbase, 70: fleet } = rings([ON_THE_WAY], { min: 32, max: 63 });
+    expect([starbase.alpha, fleet.alpha]).toEqual([1, 0.25]);
   });
 });

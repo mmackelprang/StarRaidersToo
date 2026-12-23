@@ -10,7 +10,8 @@ export const NOT_COVERED = [
   'Speed on a real display: the clock is stepped and drawing is done in software.',
   'Real gamepads, touch screens and vibration: the browser APIs are simulated.',
   'Browsers other than Chromium, and the production build.',
-  'The companion controller, troop movement, sieges and system damage: not in the game yet, and not specified.',
+  'The pace of the raids: whether there is time enough, and whether it is exciting, only a player can say.',
+  'The companion controller and system damage: not in the game yet, and not specified.',
 ];
 
 export function markdown({ date, filters, seconds, journeys }) {

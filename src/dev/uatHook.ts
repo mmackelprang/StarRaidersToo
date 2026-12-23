@@ -11,6 +11,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Game } from '@/Game';
 import { ManeuverType } from '@/entities/HumonShip';
+import { GameClock } from '@/core/GameClock';
 import { ModelLibrary } from '@/models/ModelLibrary';
 import type { SectorGrid } from '@/galaxy/SectorGrid';
 import { SectorGridType, ShipType, TorpType } from '@/core/types';
@@ -39,6 +40,7 @@ interface GameParts {
   scannerDisplay: { targets: unknown[]; isVisible: boolean };
   starfieldManager: { stars: TransformNode[] };
   clock: import('@/core/GameClock').GameClock;
+  raids: import('@/galaxy/FleetRaids').FleetRaids;
   gameOver: boolean;
   paused: boolean;
   ctx: { scene: import('@babylonjs/core/scene').Scene };
@@ -123,6 +125,10 @@ export function installUatHook(sources: UatSources) {
         galaxy: galaxyModel.map.map((s) => ({
           type: s.sectorType, ships: s.numberOfSectorObjects, enemyTypes: s.enemyTypes && [...s.enemyTypes],
         })),
+        /** Seconds until the starbase falls, or null before the attack */
+        raids: game.raids.raids.map(({ fleet, starbase, stepsLeft }) => ({
+          fleet, starbase, secondsLeft: stepsLeft === null ? null : stepsLeft * GameClock.STEP,
+        })),
       };
     },
 
@@ -157,11 +163,18 @@ export function installUatHook(sources: UatSources) {
       }
     },
 
-    /** Replace the whole galaxy. Sectors that are not named become empty */
+    /** Replace the whole galaxy. Sectors that are not named become empty. From now on no raid begins by itself */
     setGalaxy(sectors: Record<number, SectorSetup>): void {
-      const { galaxyModel } = need();
+      const { galaxyModel, raids } = need();
+      raids.clear();
+      raids.automatic = false;
       galaxyModel.map.forEach((sector, i) => setSector(sector, sectors[i] ?? 'empty'));
       galaxyModel.initialNumberOfOccupiedSectors = galaxyModel.currentNumberOfOccupiedSectors;
+    },
+
+    /** Send the fleet in one sector to the starbase in another. It moves and attacks at the pace of the game */
+    beginRaid(fleet: number, starbase: number): void {
+      need().raids.begin(fleet, starbase);
     },
 
     /**
