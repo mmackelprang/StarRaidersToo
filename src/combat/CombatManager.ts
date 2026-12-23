@@ -266,6 +266,15 @@ export class CombatManager {
     }
   }
 
+  /** Enemies far away have destroyed it. Returns where the player saw it, or null if it was not there */
+  loseStation(): Vector3 | null {
+    if (!this.station) return null;
+    const at = this.sector.toWorld(this.station.position);
+    this.station.dispose();
+    this.station = null;
+    return at;
+  }
+
   /** Those in flight disappear, with their trails */
   clearTorpedoes(): void {
     this.torpedoPool.clearAll();

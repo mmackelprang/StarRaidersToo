@@ -55,6 +55,14 @@ describe('The start of a raid', () => {
     expect(raids.raids).toMatchObject([{ fleet: 5, starbase: 0, stepsLeft: null }]);
   });
 
+  it.each([0, 6, NaN])('an unknown difficulty, as from a damaged setting, has the pace of the lowest: %d', (difficulty) => {
+    const { raids, run } = play(galaxyOf({ 0: 'starbase', 1: [Scout] }), difficulty);
+    run(intervalAt(1) - 1);
+    expect(raids.raids).toHaveLength(0);
+    run(1 + intervalAt(1));
+    expect(raids.attack?.stepsLeft).toBe(60 * SECOND);
+  });
+
   it('fleets with 5 ships stay at home', () => {
     const { raids, run, changes } = play(galaxyOf({ 0: 'starbase', 3: ships(5) }));
     run(4 * intervalAt(1));

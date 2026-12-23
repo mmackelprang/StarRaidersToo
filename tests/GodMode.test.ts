@@ -138,6 +138,21 @@ describe('In god mode', () => {
     expect(running.state().energy).toBe(10000);
   });
 
+  it('raids go on, but the starbase stands after the countdown', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ difficulty: 'Zylon Lord' }), setItem: () => {} });
+    const running = await start({ 0: 'empty', 90: 'empty', 127: 'empty', 39: [Scout] }); // 40 is the last starbase
+    type(running);
+    running.uat.beginRaid(39, 40);
+    await running.play(17);
+    expect(running.state().raids[0].secondsLeft).toBeGreaterThan(50);
+    running.sounds();
+    await running.play(56);
+    expect(running.state()).toMatchObject({ raids: [], gameOver: false });
+    expect(running.state().galaxy[40].type).toBe('starbase');
+    expect(running.state().galaxy[39].ships).toBe(1);
+    expect(running.sounds()).toEqual([]);
+  });
+
   it('marks show enemies, but not on the map, in a warp, in the viewer or after the end', async () => {
     const running = await start({ 65: [Scout, Scout], 66: [Scout] });
     const marks = () => named(running, 'enemy-mark').length + named(running, 'enemy-arrow').length;

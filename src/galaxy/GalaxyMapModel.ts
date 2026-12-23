@@ -31,7 +31,7 @@ const DIFFICULTY_TABLE: Record<number, DifficultyConfig> = {
 export class GalaxyMapModel {
   map: SectorGrid[] = [];
   initialNumberOfOccupiedSectors = 0;
-  /** No starbase can be lost, whoever attacks it. See Game.toggleGodMode() */
+  /** No starbase can be lost, neither to a raid nor to the player. See Game.toggleGodMode() */
   starbasesAreSafe = false;
 
   constructor(difficulty: number) {

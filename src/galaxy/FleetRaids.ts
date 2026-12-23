@@ -101,7 +101,7 @@ export class FleetRaids {
     private readonly events: RaidEvents,
     private readonly random: () => number = Math.random,
   ) {
-    this.pace = PACE[difficulty];
+    this.pace = PACE[difficulty] ?? PACE[1]; // A stored setting may be damaged
     this.interval = inSteps(this.pace.interval);
     this.nextRaid = this.interval;
   }
