@@ -1,26 +1,6 @@
 # Future Work — StarRaidersToo
 
-What the port does not have. iOS has only stubs for the first four, so each needs a design before any code: these are the questions to answer first.
-
-## Fleets that move
-
-iOS: `updateHumonTroopMovements()` in `GalaxyMapModel.swift` counts to 4800 / difficulty frames, and then does nothing but start again.
-Here `src/galaxy/TroopMovementManager.ts` counts the same and looks for starbases with enemies on all four sides, but nothing moves.
-
-- How many sectors move in one update, how far, and by what rule: at random, or towards the nearest starbase?
-- What happens when a fleet arrives in a sector that has one already, or in the sector of the player during a fight?
-- Does the galaxy go on during a warp, on the map, and while a starbase repairs the ship?
-- How does the player learn of it: only from the map, or by voice?
-
-## Sieges
-
-iOS: a comment in the same function ("check if it is surrounded, if it is, begin a timer") and nothing else.
-
-- What counts as surrounded at the edge of the galaxy, where a sector has two or three neighbours? Today those are enough.
-- How long does a siege last at each difficulty, and does one cleared neighbour end it or only stop the timer?
-- Is the player warned, how often, and does the map show it?
-- Losing all starbases ends the game. May a siege do that while the player is far away?
-- The end of a starbase must go through `GalaxyMapModel.clearSector()`.
+What the port does not have. iOS has only stubs for the first two, so each needs a design before any code: these are the questions to answer first.
 
 ## Damage to systems
 

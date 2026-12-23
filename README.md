@@ -101,10 +101,10 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 | `src/scene/` | Babylon.js scene setup, starfield, camera rig, warp effect, entity spawner |
 | `src/entities/` | ZylonShip (player), HumonShip (enemy AI), ZylonStation, Torpedo |
 | `src/combat/` | CombatManager, CollisionHandler, TorpedoPool |
-| `src/galaxy/` | GalaxyMapModel (128 sectors), SectorGrid, TroopMovementManager |
+| `src/galaxy/` | GalaxyMapModel (128 sectors), SectorGrid, FleetRaids |
 | `src/input/` | Commands (what the player can do), InputManager (steering), JoystickController, TouchControls, KeyBindings, GamepadController |
 | `src/audio/` | AudioManager, PhotonSoundPool, EngineSound, VoiceAnnouncer, SoundEffects |
-| `src/ui/` | HudOverlay, ScannerDisplay, TacticalDisplay, AlertSystem, GalacticMap3D |
+| `src/ui/` | HudOverlay, ScannerDisplay, TacticalDisplay, AlertSystem, RaidLine, GalacticMap3D |
 | `src/screens/` | MainMenu, PrologueScreen, GameOverScreen, FailureNotice |
 | `src/models/` | ModelLibrary (the detailed ships and station), and simple shapes for as long as those are not there; TorpedoModel with its shader |
 | `src/particles/` | ExplosionEffect, CloseUp, TorpedoTrail, GameParticles |
@@ -125,6 +125,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 - **128-sector galaxy**: 4 quadrants (Alpha, Beta, Gamma, Delta), each with 32 sectors
 - **Enemy types**: Scouts, fighters, and destroyers with zig-zag AI and homing torpedoes
 - **Starbases**: Dock to repair shields and refuel energy
+- **Raids**: Enemy fleets set out for your starbases. Orange rings on the map show which one and where the fleet is. Once it is next to the starbase a countdown begins, and only destroying the whole fleet in time saves the starbase
 - **13 ranks**: From "Zylon Hero" (best) to "Galactic Cook" (worst), based on enemies defeated and difficulty
 - **Energy management**: Shields, speed, and torpedoes all drain energy — balance aggression with survival
 
