@@ -78,7 +78,7 @@ Decisions that the spec leaves open:
 - A fleet in one of the player's sectors is not chosen for a new raid.
 - A blocked fleet counts as waiting because of the player if there would be a way without the player's sectors.
 - The first move comes one interval after the raid began. A fleet that is there already begins its attack then.
-- Order within a step: end raids whose fleet or starbase is gone; count down; move; begin. So a fleet destroyed in the step before the end has lost.
+- Order within a step: end raids whose fleet or starbase is gone; count down; move; begin. So a fleet destroyed in the last step before the end still saves the starbase, and nothing can be both saved and lost.
 - Quiet time follows every attack, whether won or lost. A raid that is beaten before its attack causes none.
 
 - [ ] **Step 1: Write the failing tests.** A helper `galaxyOf({ 0: 'starbase', 5: [0, 1] })` makes a galaxy with only these sectors. Each is a test of its own, with difficulty 1 unless named:
@@ -97,7 +97,7 @@ Decisions that the spec leaves open:
   - `a second fleet waits for the end of the first attack and the quiet time` (Commander: 80 s)
   - `with starbasesAreSafe the countdown ends with onSaved, and the starbase stands`
   - `automatic = false begins nothing, begin() still works`
-  - `in 200 random galaxies at each difficulty, 20 minutes each`: the number of ships and starbases changes only by `onLost`; at most one attack; raids never above the limit; no starbase falls without `onAttack` at least 3600 steps before. Under 5 s in all, or fewer galaxies
+  - `in 200 random galaxies at each difficulty, 20 minutes each`: the number of ships and starbases changes only by `onLost`; at most one attack; raids never above the limit; no starbase falls without `onAttack` at least 3300 steps before (one ship at Lord). Under 5 s in all, or fewer galaxies
 - [ ] **Step 2:** `npx vitest run tests/galaxy` fails, because the module is missing.
 - [ ] **Step 3:** Implement both. **Step 4:** the same command passes.
 - [ ] **Step 5:** Commit `feat: rules of fleet raids`.
