@@ -83,6 +83,18 @@ describe('Gamepad buttons', () => {
     controller.poll();
     expect(log).toEqual(['fire', 'fire']);
   });
+
+  it('a button that was held before the game began does nothing until it is pressed again', () => {
+    pad = gamepad([0, 0], [0, 6]);
+    const { controller, log } = setUp();
+    controller.poll();
+    expect(log).toEqual([]);
+    pad = gamepad([0, 0], [6]);
+    controller.poll();
+    pad = gamepad([0, 0], [0, 6]);
+    controller.poll();
+    expect(log).toEqual(['fire']);
+  });
 });
 
 describe('Connecting a gamepad', () => {
@@ -93,9 +105,26 @@ describe('Connecting a gamepad', () => {
     controller.onConnect(() => heard.push('on'));
     controller.onDisconnect(() => heard.push('off'));
     expect(heard).toEqual([]);
-    window.dispatchEvent(fakeEvent('gamepadconnected', { gamepad: gamepad() }));
+    pad = gamepad();
+    window.dispatchEvent(fakeEvent('gamepadconnected', { gamepad: pad }));
+    pad = null;
     window.dispatchEvent(fakeEvent('gamepaddisconnected'));
     expect(heard).toEqual(['on', 'off']);
+  });
+
+  it('knows the end of one that the browser still lists', () => {
+    const { controller } = setUp();
+    pad = Object.assign(gamepad(), { connected: false });
+    window.dispatchEvent(fakeEvent('gamepaddisconnected', { gamepad: pad }));
+    expect(controller.isConnected).toBe(false);
+  });
+
+  it('goes on when another one is unplugged', () => {
+    const { controller } = setUp();
+    const gone = vi.fn();
+    controller.onDisconnect(gone);
+    window.dispatchEvent(fakeEvent('gamepaddisconnected', { gamepad: { ...gamepad(), mapping: '' } }));
+    expect([controller.isConnected, gone.mock.calls.length]).toEqual([true, 0]);
   });
 
   it('knows one that was connected before, for the browser tells that only once a page', () => {

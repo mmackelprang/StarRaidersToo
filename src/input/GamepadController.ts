@@ -1,6 +1,7 @@
 /**
  * Gamepad controller input via the Gamepad API.
- * Ported from ZylonGameViewController processGameControllerInput() lines 88-246.
+ * Ported from processGameControllerInput() in UtilityFunctions.swift. As there, it has no button for speed, target, warp or
+ * tactical display.
  *
  * Button mapping:
  *   LStick = steer (÷40), RT/A = fire, LT = shields,
@@ -41,7 +42,10 @@ export class GamepadController {
 
   constructor(private readonly commands: GamepadCommands) {
     // The browser reports a gamepad once a page, so a second game must look for itself
-    this.connected = this.getGamepad() !== null;
+    const gp = this.getGamepad();
+    this.connected = gp !== null;
+    // Pressed for the screen before, not for this game
+    gp?.buttons.forEach(({ pressed }, index) => this.prevButtons.set(index, pressed));
 
     const { signal } = this.listeners;
     window.addEventListener('gamepadconnected', (e) => {
@@ -51,6 +55,7 @@ export class GamepadController {
       }
     }, { signal });
     window.addEventListener('gamepaddisconnected', () => {
+      if (this.getGamepad()) return; // It was another one
       this.connected = false;
       this.onDisconnectCallback?.();
     }, { signal });
@@ -75,7 +80,8 @@ export class GamepadController {
     try {
       // Missing in some browsers on plain http addresses, whatever the types say
       for (const gp of navigator.getGamepads?.() ?? []) {
-        if (gp && gp.mapping === 'standard') return gp;
+        // While a browser tells of the end of one, it may still list it
+        if (gp && gp.connected !== false && gp.mapping === 'standard') return gp;
       }
     } catch {
       // Forbidden, for example in a frame of another site
