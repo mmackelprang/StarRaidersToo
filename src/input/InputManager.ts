@@ -9,6 +9,7 @@
  */
 
 import { JoystickController } from '@/input/JoystickController';
+import { isShortcut } from '@/input/Modifiers';
 
 /** xThrust is pitch, up positive. yThrust is yaw, right positive */
 export interface Thrust {
@@ -30,7 +31,11 @@ export class InputManager {
     this.joystick = new JoystickController(parentElement);
 
     const { signal } = this.listeners;
-    window.addEventListener('keydown', (e) => this.codesDown.add(e.code), { signal });
+    window.addEventListener('keydown', (e) => {
+      // macOS does not tell that a key comes up while Cmd is down. One that is still held afterwards repeats
+      if (e.key === 'Meta') this.codesDown.clear();
+      else if (!isShortcut(e)) this.codesDown.add(e.code);
+    }, { signal });
     window.addEventListener('keyup', (e) => this.codesDown.delete(e.code), { signal });
     window.addEventListener('blur', () => this.codesDown.clear(), { signal });
   }

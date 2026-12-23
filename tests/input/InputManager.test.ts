@@ -15,7 +15,7 @@ function setUp(invertedAxis = false) {
   return { input, stick: parent.children[0] };
 }
 
-const key = (type: 'keydown' | 'keyup', code: string) => window.dispatchEvent(fakeEvent(type, { code }));
+const key = (type: 'keydown' | 'keyup', code: string, modifiers: object = {}) => window.dispatchEvent(fakeEvent(type, { code, ...modifiers }));
 /** Drag the joystick to its edge. It is 150 pixels wide */
 const drag = (stick: FakeElement, clientX: number, clientY: number) =>
   stick.dispatchEvent(fakeEvent('pointerdown', { clientX, clientY, pointerId: 1 }));
@@ -52,6 +52,33 @@ describe('Steering', () => {
     expect(input.getInput().yThrust).toBe(KEY);
     key('keyup', 'KeyD'); // The map is open, so the game does not steer
     expect(input.getInput().yThrust).toBe(0);
+  });
+
+  it.each(['ctrlKey', 'altKey', 'metaKey'])('a key pressed with %s does not steer, but one held before is still released', (modifier) => {
+    const { input } = setUp();
+    key('keydown', 'KeyD', { [modifier]: true });
+    expect(input.getInput().yThrust).toBe(0);
+    key('keydown', 'KeyD');
+    key('keydown', 'KeyD', { [modifier]: true });
+    expect(input.getInput().yThrust).toBe(KEY);
+    key('keyup', 'KeyD', { [modifier]: true });
+    expect(input.getInput().yThrust).toBe(0);
+  });
+
+  it('Cmd lets go of all keys, because macOS does not tell when they come up while it is down', () => {
+    const { input } = setUp();
+    key('keydown', 'KeyD');
+    window.dispatchEvent(fakeEvent('keydown', { code: 'MetaLeft', key: 'Meta', metaKey: true }));
+    expect(input.getInput().yThrust).toBe(0);
+    window.dispatchEvent(fakeEvent('keyup', { code: 'MetaLeft', key: 'Meta' }));
+    key('keydown', 'KeyD'); // Still held: the browser repeats it
+    expect(input.getInput().yThrust).toBe(KEY);
+  });
+
+  it('steers with Shift too', () => {
+    const { input } = setUp();
+    key('keydown', 'KeyW', { shiftKey: true });
+    expect(input.getInput().xThrust).toBe(KEY);
   });
 
   it('stops when the window loses the focus', () => {

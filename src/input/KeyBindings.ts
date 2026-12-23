@@ -1,12 +1,14 @@
 /**
  * The keys of the game, apart from steering, which InputManager reads.
  * They go by e.code (the physical key), so that an active IME on Windows cannot break them.
+ * With Ctrl, Alt or Cmd they belong to the browser, as Ctrl and - to zoom.
  */
 
 import type { Commands } from '@/input/Commands';
+import { isShortcut } from '@/input/Modifiers';
 
 /** Keys that act once however long they are held. The browser repeats a held key */
-const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'KeyP', 'Enter', 'F10']);
+const ONCE = new Set(['KeyV', 'KeyG', 'KeyH', 'KeyT', 'KeyF', 'KeyP', 'Enter', 'NumpadEnter', 'F10']);
 
 export function bindKeys(
   commands: Omit<Commands, 'allowed' | 'setTarget' | 'pause'>,
@@ -14,8 +16,9 @@ export function bindKeys(
   signal: AbortSignal,
 ): void {
   window.addEventListener('keydown', (e) => {
+    if (isShortcut(e)) return;
     // Or Enter would also press the button that was clicked last, and F10 open the menu of the browser
-    if (e.code === 'Enter' || e.code === 'F10') e.preventDefault();
+    if (['Enter', 'NumpadEnter', 'F10'].includes(e.code)) e.preventDefault();
     if (e.repeat && ONCE.has(e.code)) return;
 
     const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
@@ -35,7 +38,7 @@ export function bindKeys(
       case 'ArrowRight': commands.moveTarget(1); break;
       case 'ArrowUp': commands.moveTarget(-16); break;
       case 'ArrowDown': commands.moveTarget(16); break;
-      case 'Enter': commands.engageWarp(); break;
+      case 'Enter': case 'NumpadEnter': commands.engageWarp(); break;
       case 'KeyP': commands.togglePause(); break;
       case 'KeyH': screens.toggleHelp(); break;
       case 'F10': screens.toggleViewer(); break;

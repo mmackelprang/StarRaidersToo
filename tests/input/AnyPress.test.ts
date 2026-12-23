@@ -20,8 +20,8 @@ const send = (type: string, fields: object = {}) => {
   window.dispatchEvent(event);
   return event;
 };
-const down = () => send('pointerdown', { button: 0 });
-const click = () => send('click');
+const down = (pointerId = 1) => send('pointerdown', { button: 0, pointerId });
+const click = (pointerId = 1) => send('click', { pointerId });
 const enter = (fields: object = {}) => send('keydown', { code: 'Enter', repeat: false, ...fields });
 
 function listen(guardSeconds?: number) {
@@ -62,11 +62,41 @@ it('a press that began before does not count', () => {
 it('a finger that scrolls does not count, nor the click a key makes of a button', () => {
   const act = listen();
   down();
-  send('pointercancel');
+  send('pointercancel', { pointerId: 1 });
   click();
   down(); // And leaves the page before it is lifted
   send('keydown', { code: 'Space' });
-  click();
+  click(-1); // So browsers mark the click of a key
+  send('click'); // Or not
+  expect(act).not.toHaveBeenCalled();
+});
+
+it('each finger counts for itself, whatever another one does', async () => {
+  const act = listen(0.5);
+  down(1); // Too early
+  await vi.advanceTimersByTimeAsync(600);
+  down(2);
+  click(1);
+  expect(act).toHaveBeenCalledTimes(0);
+  down(3);
+  send('pointercancel', { pointerId: 3 });
+  click(2);
+  expect(act).toHaveBeenCalledTimes(1);
+  click(3);
+  expect(act).toHaveBeenCalledTimes(1);
+});
+
+it('a click counts too in a browser that does not say of which finger it is', () => {
+  const act = listen();
+  down();
+  send('click');
+  send('click');
+  expect(act).toHaveBeenCalledTimes(1);
+});
+
+it.each(['ctrlKey', 'altKey', 'metaKey'])('Enter with %s is not for the game', (modifier) => {
+  const act = listen();
+  expect(enter({ [modifier]: true }).defaultPrevented).toBe(false);
   expect(act).not.toHaveBeenCalled();
 });
 

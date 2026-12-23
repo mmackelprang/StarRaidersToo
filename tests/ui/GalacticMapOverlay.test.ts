@@ -62,6 +62,15 @@ describe('Galactic map', () => {
     }
   });
 
+  it.each(['altKey', 'metaKey'])('and with %s left and right to the browser, which goes back and forward by them', (modifier) => {
+    const { slider } = setUp();
+    for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp']) {
+      const event = fakeEvent('keydown', { code, [modifier]: true });
+      slider.dispatchEvent(event);
+      expect(event.defaultPrevented, code).toBe(code === 'ArrowUp');
+    }
+  });
+
   it.each([['SHIELDS', 'shields'], ['CLOSE', 'close'], ['ENGAGE WARP', 'warp']])('%s calls %s', (text, call) => {
     const { button, log } = setUp();
     button(text).dispatchEvent(fakeEvent('click'));

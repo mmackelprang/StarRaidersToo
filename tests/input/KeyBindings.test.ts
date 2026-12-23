@@ -25,8 +25,8 @@ function setUp() {
   return { log, listeners };
 }
 
-const press = (code: string, repeat = false) => {
-  const event = fakeEvent('keydown', { code, repeat });
+const press = (code: string, repeat = false, modifiers: object = {}) => {
+  const event = fakeEvent('keydown', { code, repeat, ...modifiers });
   window.dispatchEvent(event);
   return event;
 };
@@ -34,7 +34,7 @@ const press = (code: string, repeat = false) => {
 describe('Keys', () => {
   it.each([
     ['Space', 'fire'], ['KeyF', 'shields'], ['KeyV', 'view'], ['KeyG', 'map'], ['KeyT', 'tactical'], ['KeyH', 'help'], ['KeyP', 'pause'],
-    ['F10', 'viewer'], ['Enter', 'warp'], ['Digit0', 'speed 0'], ['Digit9', 'speed 9'], ['Numpad3', 'speed 3'],
+    ['F10', 'viewer'], ['Enter', 'warp'], ['NumpadEnter', 'warp'], ['Digit0', 'speed 0'], ['Digit9', 'speed 9'], ['Numpad3', 'speed 3'],
     ['Equal', 'change 1 false'], ['NumpadAdd', 'change 1 false'], ['Minus', 'change -1 false'], ['NumpadSubtract', 'change -1 false'],
     ['ArrowLeft', 'target -1'], ['ArrowRight', 'target 1'], ['ArrowUp', 'target -16'], ['ArrowDown', 'target 16'],
   ])('%s calls %s', (code, call) => {
@@ -45,7 +45,7 @@ describe('Keys', () => {
 
   it('a held key toggles once, but goes on firing and moving the target', () => {
     const { log } = setUp();
-    for (const code of ['KeyF', 'KeyV', 'KeyG', 'KeyT', 'KeyP', 'KeyH', 'F10', 'Enter']) press(code, true);
+    for (const code of ['KeyF', 'KeyV', 'KeyG', 'KeyT', 'KeyP', 'KeyH', 'F10', 'Enter', 'NumpadEnter']) press(code, true);
     expect(log).toEqual([]);
     press('Space', true);
     press('ArrowRight', true);
@@ -53,9 +53,24 @@ describe('Keys', () => {
     expect(log).toEqual(['fire', 'target 1', 'change 1 true']);
   });
 
-  it('Enter does not also press the map button that was clicked last', () => {
+  it.each(['Enter', 'NumpadEnter'])('%s does not also press the map button that was clicked last', (code) => {
     setUp();
-    expect(press('Enter').defaultPrevented).toBe(true);
+    expect(press(code).defaultPrevented).toBe(true);
+  });
+
+  it.each(['ctrlKey', 'altKey', 'metaKey'])('with %s they belong to the browser', (modifier) => {
+    const { log } = setUp();
+    for (const code of ['Space', 'KeyF', 'KeyV', 'KeyG', 'KeyT', 'KeyP', 'KeyH', 'Equal', 'Minus', 'NumpadAdd', 'Digit0', 'Digit3', 'ArrowLeft', 'Enter', 'F10']) {
+      expect(press(code, false, { [modifier]: true }).defaultPrevented).toBe(false);
+    }
+    expect(log).toEqual([]);
+  });
+
+  it('with Shift they work, as + needs it on some keyboards', () => {
+    const { log } = setUp();
+    press('Equal', false, { shiftKey: true });
+    press('KeyF', false, { shiftKey: true });
+    expect(log).toEqual(['change 1 false', 'shields']);
   });
 
   it('a new game does not double them, and the old one no longer acts', () => {

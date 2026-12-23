@@ -138,6 +138,23 @@ describe('The object viewer', () => {
     expect(seesTrail()).toBe(true);
   });
 
+  it('leaves keys with Ctrl, Alt or Cmd to the browser, such as those that zoom, print and reload', () => {
+    viewer.enter();
+    const camera = scene.activeCamera as ArcRotateCamera;
+    const place = () => [camera.alpha, camera.beta, camera.radius, page.visibleText()];
+    press('ArrowLeft');
+    const before = place();
+    for (const modifier of ['ctrlKey', 'altKey', 'metaKey']) {
+      for (const code of ['Minus', 'Equal', 'KeyP', 'KeyN', 'KeyR', 'ArrowLeft', 'F10', 'Escape']) {
+        const event = fakeEvent('keydown', { code, [modifier]: true });
+        window.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+      }
+    }
+    expect(place()).toEqual(before);
+    expect(viewer.isActive).toBe(true);
+  });
+
   it('left and right move the camera where the arrow points, as up and down do', () => {
     viewer.enter();
     const camera = scene.activeCamera as ArcRotateCamera;

@@ -19,6 +19,7 @@ import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createModel } from '@/models/createModel';
 import { TorpedoModel } from '@/models/TorpedoModel';
 import { GameClock } from '@/core/GameClock';
+import { isShortcut } from '@/input/Modifiers';
 
 interface ObjectEntry {
   name: string;
@@ -185,6 +186,7 @@ export class ObjectViewer {
     this.keyHandler = (e: KeyboardEvent) => {
       if (!this.active || !this.camera) return;
       e.stopPropagation();
+      if (isShortcut(e)) return;
       switch (e.code) {
         case 'ArrowLeft':
           this.camera.alpha += 0.1; // To the left, because the scene is right-handed

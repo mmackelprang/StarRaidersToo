@@ -111,9 +111,11 @@ export class GalacticMapOverlay {
       const idx = parseInt(this.sectorSlider.value, 10);
       this.callbacks.onTargetChanged(idx);
     });
-    // The game moves the target by the arrow keys, so the slider must not do it too
+    // The game moves the target by the arrow keys, so the slider must not do it too. With Alt or Cmd, left and right are
+    // those of the browser: back and forward
     this.sectorSlider.addEventListener('keydown', (e) => {
-      if (e.code.startsWith('Arrow')) e.preventDefault();
+      const isHistory = (e.altKey || e.metaKey) && ['ArrowLeft', 'ArrowRight'].includes(e.code);
+      if (e.code.startsWith('Arrow') && !isHistory) e.preventDefault();
     });
     this.overlay.appendChild(this.sectorSlider);
 
