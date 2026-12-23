@@ -32,8 +32,11 @@ export async function startServer(root) {
     async close() {
       server.closeAllConnections();
       server.close();
-      await vite.close();
-      await removeCache();
+      try {
+        await vite.close();
+      } finally {
+        await removeCache();
+      }
     },
   };
 }

@@ -36,6 +36,13 @@ describe('startServer', () => {
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('EBUSY'));
   });
 
+  it('removes its cache folder also if Vite does not close, and tells why it did not', async () => {
+    vi.mocked(createServer).mockResolvedValue({ middlewares: () => {}, close: async () => { throw new Error('still busy'); } });
+    const server = await startServer('.');
+    await expect(server.close()).rejects.toThrow('still busy');
+    expect(rm).toHaveBeenCalledWith(CACHE, expect.anything());
+  });
+
   it('leaves no cache folder behind if Vite does not start', async () => {
     vi.mocked(createServer).mockRejectedValue(new Error('bad config'));
     await expect(startServer('.')).rejects.toThrow('bad config');
