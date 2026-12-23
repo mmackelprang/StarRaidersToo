@@ -346,6 +346,13 @@ describe('The line that tells of an attack', () => {
     expect(element(running).className).not.toContain('over-map');
   });
 
+  it('lies above the map and below the help', async () => {
+    const { page } = await start();
+    const layer = (name: string) => Number(page.all().find((e) => e.className.split(' ').includes(name))!.style.zIndex);
+    expect(layer('raid-line')).toBeGreaterThan(layer('galactic-map-overlay'));
+    expect(layer('raid-line')).toBeLessThan(layer('help-overlay'));
+  });
+
   it('says for 4 seconds that the starbase was destroyed', async () => {
     const running = await attacked();
     await playUntil(running, 0);
