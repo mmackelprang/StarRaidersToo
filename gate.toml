@@ -1,4 +1,4 @@
-# What `gate` runs here. https://github.com/mmackelprang/agent-gate
+# What `gate` runs here.
 #
 # node_modules is installed by Windows npm, so from WSL the steps go through
 # cmd.exe. Linux node cannot load the Windows builds of rollup and esbuild.

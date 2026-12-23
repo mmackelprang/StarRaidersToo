@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "Port of Zylon Defenders to TypeScript — a Star Raiders tribute game",
   "type": "module",
+  "engines": {
+    "node": "^18.0.0 || ^20.0.0 || >=22.0.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",

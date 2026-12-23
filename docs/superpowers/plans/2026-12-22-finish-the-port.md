@@ -37,7 +37,7 @@ Defaults this plan uses unless the owner says otherwise.
 | D4 | Does Invert Axis also apply to keys and gamepad? | Yes. A setting that works for one device only looks broken |
 | D5 | Shield strength by voice (iOS has the files, never plays them) | Play it after each hit. `VoiceAnnouncer.announceShields()` exists for it |
 | D6 | Pause | P, as `pauseGame()` on iOS. Hiding the tab pauses too |
-| D7 | Start the galactic map in 2D or 3D? | 2D, with a button for 3D. iOS starts in 3D, but 2D works for keyboard and touch today |
+| D7 | Start the galactic map in 2D or 3D? | 2D, with a button for 3D. iOS starts in 3D, but 2D works for keyboard and touch today. *Changed later: it opens in 3D, as on iOS* |
 | D8 | Detailed iOS models | Task 14. The owner approved publishing the four restored models on 2026-12-22, knowing that the iOS repository has no licence. Fighters use their own model, where iOS shows the Scout |
 | D9 | System damage, fleets that move, sieges, companion controller | Not in this plan. iOS has only stubs, so each needs a design first |
 
@@ -342,7 +342,7 @@ Runs after Task 12 and before Task 13. The owner approved on 2026-12-22 that the
 Runs after Task 14 and before Task 13. These go beyond iOS where they say so.
 
 - [ ] **Story text:** no letter moves once it is on the screen, and letters appear evenly. Average speed as before, 0.037 s per character.
-- [ ] **Skipping:** a click, a tap or Enter skips the prologue, the 2 s after the end of a game, and the result screen. One press is one step; presses in the first 0.5 s after the end and of the result screen do not count.
+- [ ] **Skipping:** a click, a tap or Enter skips the prologue, the 2 s after the end of a game, and the result screen. One press is one step; presses in the first 0.5 s after the end and of the result screen do not count. *Changed later: 1.5 s on the result screen, still 0.5 s right after the end.*
 - [ ] **Credits:** `iOS Version Programmed and designed by Jeff Glasse`, then `Typescript port by Mark Mackelprang`.
 - [ ] **Torpedoes** (beyond iOS): electricity for the player, fire for the enemy. Made in code, on game steps, soft in brightness.
 

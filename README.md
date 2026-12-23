@@ -15,6 +15,8 @@ Defend the Zylon Empire against Humon invaders across a 128-sector galaxy. Warp 
 
 ## Getting Started
 
+Needs Node.js 18, 20, or 22 and later, as Vite 6 and Vitest 3 do.
+
 ```bash
 npm install
 npm run dev       # Start dev server at localhost:5173
@@ -71,6 +73,8 @@ A joystick steers, and pushing it up does the same as **W**. Buttons beside it f
 | Start | Pause |
 
 Joystick and touch buttons are hidden while a gamepad is connected.
+
+A gamepad alone is not enough for a whole game, because it has the same buttons as on iOS. Speed, target, warp, the tactical display, and skipping the prologue or the result need a keyboard, a mouse or a finger. On a phone with a gamepad the buttons for speed and the tactical display are hidden too, so there it takes a keyboard, or the gamepad must be disconnected for a moment.
 
 ### Settings in the menu
 

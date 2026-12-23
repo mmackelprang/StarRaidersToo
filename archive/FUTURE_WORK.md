@@ -47,5 +47,6 @@ iOS: `MCController.swift` connects a second device in the same network. Here `sr
 - **Glow of the scanner beam.** iOS blurs it (`Scanner.swift`, radius 5). Here it is a plain line.
 - **Picture for the crosshairs.** iOS has one for each view (`xenonHUD` and `xenonHUDAFT` in `HUD.swift`). Here they are two lines.
 - **Leaving a game early.** On iOS the pause shows a button that goes back to the menu (`restartGame()`). Here a player has to reload the page.
+- **A whole game by gamepad.** As on iOS, no button sets speed or target, warps, opens the tactical display, or skips prologue and result (`src/input/GamepadController.ts`). On a phone a connected gamepad also hides the touch buttons, so speed and tactical display cannot be reached at all without a keyboard. Which buttons should do it, and should the touch buttons stay?
 - **Adaptive quality.** `src/core/PerformanceMonitor.ts` counts frames, but nothing reacts to a slow device.
 - **Real devices.** Touch, vibration and gamepads are only tested with simulated ones.
