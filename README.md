@@ -28,25 +28,57 @@ npm run uat       # Play the game in a real browser and check it (needs: npx pla
 
 | Input | Action |
 |-------|--------|
-| **WASD / Arrow keys** | Steer ship |
+| **W / Up arrow** | Look down, as with the stick of an aircraft. With INVERT AXIS ON: look up |
+| **S / Down arrow** | Look up. With INVERT AXIS ON: look down |
+| **A, D / Left, Right arrow** | Turn left, right |
 | **Space** | Fire torpedo |
+| **0** to **9** | Set the speed |
+| **+ / -** | One faster or slower |
+| **F** | Raise or lower the shields |
 | **V** | Toggle fore/aft view |
 | **G** | Toggle galactic map |
-| **T** | Toggle tactical display |
+| **T** | Toggle tactical display and scanner |
 | **P** | Pause. Hiding the tab pauses too |
+| **H** | Show or hide the list of keys |
+| **F10** | Object viewer: a look at ships, station and torpedoes. **N** and **P** show the next and the previous one, arrows and **+ / -** move the camera, **F10** or **Escape** goes back |
 
-On a touch screen there are a joystick and buttons for all of this. On the galactic map, drag to turn the 3D view and pinch to zoom.
+On the galactic map:
+
+| Input | Action |
+|-------|--------|
+| **Arrow keys**, slider, click | Choose the target sector |
+| **ALPHA** to **DELTA**, **ALL** | Show one quarter of the galaxy, or all of it |
+| **2D / 3D** | Swap the flat map and the disc. Drag the disc to turn it, zoom with the wheel |
+| **Enter**, **ENGAGE WARP** | Warp there |
+
+A click anywhere or **Enter** skips the prologue and goes on after the end of a game. Keys with Ctrl, Alt or Cmd are left to the browser.
+
+### Touch
+
+A joystick steers, and pushing it up does the same as **W**. Buttons beside it fire, raise the shields, change the speed and the view, and open the map and the tactical display. **PAUSE** is at the top left. On the map, tap a sector, drag to turn the disc and pinch to zoom. A tap anywhere skips the prologue and goes on after the end.
 
 ### Gamepad (Standard mapping)
 
 | Button | Action |
 |--------|--------|
-| Left Stick | Steer (scaled /40) |
+| Left Stick | Steer. Forward does the same as **W** |
 | RT / A | Fire torpedo |
 | LT | Toggle shields |
 | B | Toggle fore/aft view |
 | LB | Toggle galactic map |
 | Start | Pause |
+
+Joystick and touch buttons are hidden while a gamepad is connected.
+
+### Settings in the menu
+
+| Button | Choices |
+|--------|---------|
+| Difficulty | Cadet, Pilot, Commander, Warrior, Zylon Lord, from easy to hard |
+| PROLOGUE | ON tells the story before each game, OFF starts at once |
+| INVERT AXIS | OFF: pushing up (**W**, joystick, gamepad) looks down. ON: it looks up |
+
+The browser remembers them.
 
 ## Architecture
 
