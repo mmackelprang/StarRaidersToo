@@ -26,6 +26,8 @@ export class CreditsDisplay {
   private textElement: HTMLDivElement;
   private creditIndex = 0;
   private cycleTimer: ReturnType<typeof setInterval> | null = null;
+  /** To the next change of the credit that is shown */
+  private fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(parent: HTMLElement) {
     this.container = document.createElement('div');
@@ -63,13 +65,14 @@ export class CreditsDisplay {
     this.textElement.style.opacity = '0';
 
     // After fade-out, set new text and fade in
-    setTimeout(() => {
+    clearTimeout(this.fadeTimer);
+    this.fadeTimer = setTimeout(() => {
       this.textElement.textContent = CREDIT_MESSAGES[this.creditIndex];
       this.textElement.style.transition = `opacity ${FADE_IN_DURATION}s ease-in`;
       this.textElement.style.opacity = '1';
 
       // Schedule fade-out after hold
-      setTimeout(() => {
+      this.fadeTimer = setTimeout(() => {
         this.textElement.style.transition = `opacity ${FADE_OUT_DURATION}s ease-out`;
         this.textElement.style.opacity = '0';
       }, (FADE_IN_DURATION + HOLD_DURATION) * 1000);
@@ -77,6 +80,7 @@ export class CreditsDisplay {
   }
 
   stop(): void {
+    clearTimeout(this.fadeTimer);
     if (this.cycleTimer) {
       clearInterval(this.cycleTimer);
       this.cycleTimer = null;

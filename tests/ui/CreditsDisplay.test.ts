@@ -31,3 +31,12 @@ it('the credits take turns, and begin again after the last', async () => {
     'based on STAR RAIDERS by Doug Neubauer',
   ]);
 });
+
+it.each([0.5, 3])('stopped after %s seconds, nothing of them comes later', async (seconds) => {
+  const page = new FakeElement();
+  const credits = new CreditsDisplay(page.asHtml());
+  credits.start();
+  await vi.advanceTimersByTimeAsync(seconds * 1000);
+  credits.stop();
+  expect(vi.getTimerCount()).toBe(0);
+});
