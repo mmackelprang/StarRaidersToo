@@ -4,7 +4,7 @@
 | Timestamp | Action | Result |
 |-----------|--------|--------|
 | Feb 2026 | Investigated 3D model status | iOS .scn models NOT migrated; only procedural primitives exist |
-| Feb 2026 | Searched for iOS source assets | Found .scn models + PBR texture sets in /d/prj/zylondefenders/ |
+| Feb 2026 | Searched for iOS source assets | Found .scn models + PBR texture sets in the iOS repository |
 | Feb 2026 | Checked iOS screenshots | Station is highly detailed high-poly model; huge gap from current |
 | Feb 2026 | Checked PBR textures | UV atlas textures — won't map to procedural geometry |
 | Feb 2026 | Checked available tools | No Mac, no Blender, no assimp; Python available |

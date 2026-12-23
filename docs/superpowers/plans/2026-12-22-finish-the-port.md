@@ -9,7 +9,7 @@ coordinate system with explicit conversions, a game clock that owns all timing, 
 
 **Tech Stack:** TypeScript strict, Babylon.js 7, Vite 6, Vitest 3 (`NullEngine` for real game classes), Playwright 1.58.2, Python 3 with numpy and ffmpeg for sounds.
 
-**Spec:** The Swift source of the iOS game (<https://github.com/jglasse/ZylonDefenders>, locally `D:/prj/zylondefenders/zylons/`). `docs/uat/README.md` section 4 sums up its behaviour, and the Decisions below say where we depart from it.
+**Spec:** The Swift source of the iOS game (<https://github.com/jglasse/ZylonDefenders>, locally `../zylondefenders/zylons/`). `docs/uat/README.md` section 4 sums up its behaviour, and the Decisions below say where we depart from it.
 
 ## Where the project stands (2026-12-22)
 
@@ -170,7 +170,7 @@ Turning on `scene.useRightHandedSystem` was tried on this branch: all four steer
   - with the map open `fire()` does nothing, and `toggleMap()` closes it
 - [ ] **Step 2:** Implement `Commands` and use it everywhere. Poll the gamepad in every frame, also with the map open.
 - [ ] **Step 3:** Register every window listener with an `AbortController` signal and abort it in `dispose()`: `Game`, `InputManager`, `createScene` (return a `dispose`), joystick.
-- [ ] **Step 4:** Small ones: Invert Axis also turns keys and gamepad around (D4); the map slider ignores arrow keys, because the game handles them; a warp to the own sector plays `torpedo_fail`; quadrant buttons choose index 16, 48, 80 and 112, as `alpha()` to `delta()` on iOS; F10 closes the viewer; help says "W / ↑ Look down", "S / ↓ Look up" as with a flight stick, the other way round with Invert Axis on, and lists P.
+- [ ] **Step 4:** Small ones: Invert Axis also turns keys and gamepad around (D4); the map slider ignores arrow keys, because the game handles them; a warp to the own sector plays `torpedo_fail`; quadrant buttons choose index 16, 48, 80 and 112, as `alpha()` to `delta()` on iOS; F10 closes the viewer; help says "W / ↑ Nose Down", "S / ↓ Nose Up" as with a flight stick, the other way round with Invert Axis on, and lists P.
 - [ ] **Step 5:** Remove the `Task 5` entries, run everything, commit `fix: one set of commands for all input devices`.
 
 ### Task 6: Time
@@ -275,7 +275,7 @@ The files are right since `tools/port_audio.py`; this task plays them as iOS doe
 - [ ] **Step 3:** Menu: difficulty Cadet, Pilot, Commander, Warrior, Zylon Lord; every button beeps; `dreadnaught` from the first click or key, fading over 1.5 s at the start. `MusicPlayer.fadeOut` stops at once today, because `currentGain` is never set: fix it.
 - [ ] **Step 4:** Prologue: `zylonHope`, and `wopr` in a loop while letters appear, also on the end screen and at the starbase.
 - [ ] **Step 5:** Victory plays no `death`; the screen flashes white four times, as `HUD.finalFlash()`. Never more than three flashes in one second.
-- [ ] **Step 6:** Remove the `Task 10` entries, run everything and `python tools/port_audio.py check --source D:/prj/zylondefenders/zylons`, expect exit 0. Commit `fix: sounds, music and volumes as on iOS`.
+- [ ] **Step 6:** Remove the `Task 10` entries, run everything and `python tools/port_audio.py check --source ../zylondefenders/zylons`, expect exit 0. Commit `fix: sounds, music and volumes as on iOS`.
 - [ ] **Step 7:** Ask the owner to listen: hum, torpedo, explosions, voices, music. No tool here can judge that.
 
 ### Task 11: Loading and offline

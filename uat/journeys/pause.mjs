@@ -1,4 +1,4 @@
-/** iOS: pauseGame(). Here on P, as FUTURE-WORK.md proposes */
+/** iOS: pauseGame(). Here on P */
 export const name = 'pause';
 
 export async function run(game) {

@@ -5,7 +5,7 @@
 ### Answer: iOS 3D models were NOT migrated
 Audio was migrated (78 .mp3 files), but all 3D models were **procedurally generated** from Babylon.js primitives (CreateBox, CreateSphere, CreateCylinder). This is why enemies looked "blocky."
 
-### iOS Source Assets (at /d/prj/zylondefenders/zylons/)
+### iOS Source Assets (in `zylons/` of the iOS repository)
 
 | File | Size | Description |
 |------|------|-------------|
