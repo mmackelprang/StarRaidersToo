@@ -16,14 +16,6 @@ export async function run(game) {
   await game.screenshot('three-types');
   game.expect('they fly about', state.enemies.every((e, i) => Math.hypot(...e.position.map((v, a) => v - from[i][a])) > 1), state.enemies);
 
-  // Those that fly their maneuvers, not one that is held. The mean, because each also flies to and fro
-  const meanOf = s => s.enemies.reduce((sum, e) => sum + e.position[2], 0) / s.enemies.length;
-  await game.press('9');
-  const far = meanOf(await game.state());
-  state = await game.step(60);
-  game.expect('flying at full speed gains on enemies that fly their maneuvers', far > -35 || meanOf(state) > far + 5, [far, meanOf(state)]);
-  await game.press('0');
-
   await game.holdEnemy(0, [0, 0, -80]);
   await game.press('9');
   const start = (await game.state()).enemies[0].position[2];

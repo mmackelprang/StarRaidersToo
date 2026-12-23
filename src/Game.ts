@@ -240,7 +240,8 @@ export class Game {
       },
       onPlayerShieldHit: (at) => {
         this.hud.shieldFlash();
-        if (this.ship.shieldsAreUp) this.explosions.shield(at);
+        // Also when this hit destroyed them, because they still stopped it
+        if (this.ship.shieldsAreUp || !this.ship.godMode) this.explosions.shield(at);
         if (this.ship.godMode) {
           if (this.ship.shieldsAreUp) this.soundEffects.shieldHit();
           else this.soundEffects.hullHit(); // As zylonShipHitBy() on iOS
@@ -515,6 +516,7 @@ export class Game {
     this.entitySpawner.leaveSector();
     this.combatManager.clearTorpedoes();
     this.explosions.clear();
+    this.warpEffect.stop(); // The energy may run out in it, and nothing may move under the final flash
     this.postProcessing.disableMotionBlur();
   }
 

@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController combat methods.
  *
  * Each frame:
- *   1. Move enemies between maneuvers by the ship's speed, update their AI (maneuver + fire decision)
+ *   1. Move enemies by the ship's speed, during a maneuver by a part of it, update their AI (maneuver + fire decision)
  *   2. Update torpedo positions
  *   3. Check collisions
  *   4. Process hits (damage, explosions, cleanup)

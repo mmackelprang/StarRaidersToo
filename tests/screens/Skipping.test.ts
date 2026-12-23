@@ -156,17 +156,26 @@ describe('The result', () => {
     screen.hide();
   });
 
-  it('is not left by a player who still fires as fast as possible, but by the first press after that', async () => {
+  it.each([['anywhere', undefined], ['on RETURN TO BASE', 'RETURN']])('is not left by a player who still fires as fast as possible %s, but by the first press after that', async (_, button) => {
     const { screen, leave } = open();
     screen.show();
     for (let i = 0; i < 20; i++) {
-      click();
+      click(button);
       await play(0.2);
     }
     expect(leave).not.toHaveBeenCalled();
     expect(pageShows(page, 'Posthumous Rank')).toBe(true);
     await play(0.5);
-    click();
+    click(button);
+    expect(leave).toHaveBeenCalledTimes(1);
+    screen.hide();
+  });
+
+  it('is left by Space on the button, which makes a click without a pointer', async () => {
+    const { screen, leave } = open();
+    screen.show();
+    await play(8);
+    page.all().find((e) => e.tag === 'button' && e.textContent.includes('RETURN'))!.dispatchEvent(fakeEvent('click'));
     expect(leave).toHaveBeenCalledTimes(1);
     screen.hide();
   });

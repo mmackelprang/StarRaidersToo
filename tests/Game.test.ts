@@ -1316,6 +1316,19 @@ describe('Beeps', () => {
   });
 });
 
+it('when the energy runs out in a warp, nothing of the warp moves under the final flash', async () => {
+  const running = await start({ 66: [0] });
+  const sceneOf = ({ game }: RunningGame) => (game as unknown as { ctx: { scene: Scene } }).ctx.scene;
+  const warpParts = () => sceneOf(running).meshes.filter(({ name, isVisible }) => /warp/i.test(name) && isVisible).length;
+  warpTo(running, 66);
+  await running.play(0.5);
+  expect(warpParts()).toBeGreaterThan(3);
+  running.uat.setShip({ energyStore: 0 });
+  await running.play(0.1);
+  expect(running.state().gameOver).toBe(true);
+  expect(warpParts()).toBe(0);
+});
+
 describe('SHIELD FAILURE!', () => {
   /** In 66, just after the shields were destroyed by a hit */
   async function fail(others: Parameters<typeof start>[0] = {}): Promise<RunningGame> {
@@ -1332,6 +1345,10 @@ describe('SHIELD FAILURE!', () => {
     return running;
   }
   const alerts = (running: RunningGame) => running.sounds().filter((name) => name === 'alert').length;
+
+  it('comes with sparks, because the shields still stopped that torpedo', async () => {
+    expect((await fail()).state().effects).toEqual(['shieldExplosion']);
+  });
 
   it('sounds once, 2 seconds after the voice began to say so', async () => {
     const running = await fail();

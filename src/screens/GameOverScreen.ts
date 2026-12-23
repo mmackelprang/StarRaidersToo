@@ -52,7 +52,7 @@ export class GameOverScreen implements Screen {
       'font-family:"Courier New",monospace;font-size:max(var(--text-min),1.5vw);min-height:var(--button-min);' +
       'padding:1vh 3vw;cursor:pointer;opacity:0;' +
       'transition:opacity 1s ease;pointer-events:none;z-index:110;';
-    this.restartButton.addEventListener('click', () => this.leave());
+    this.restartButton.addEventListener('click', () => this.pressButton());
     this.container.appendChild(this.restartButton);
 
     this.hint = document.createElement('div');
@@ -111,6 +111,11 @@ export class GameOverScreen implements Screen {
     }
   }
 
+  /** A click or tap on it has just gone through press(), which decides. Space or a screen reader makes only a click */
+  private pressButton(): void {
+    if (performance.now() - this.lastPress >= HAMMERING_SECONDS * 1000) this.leave();
+  }
+
   /** The change of the screens is over. Before that, showWithResults() has begun to type */
   show(): void {
     this.container.style.display = 'block';
@@ -122,7 +127,7 @@ export class GameOverScreen implements Screen {
     onAnyPress(() => this.press(), this.presses.signal);
   }
 
-  /** Once: a click on the button is also a click on the page */
+  /** Once */
   private leave(): void {
     if (!this.presses) return;
     this.stop();
