@@ -3,6 +3,7 @@ import { END_GAME_CAUSES } from '@/core/RankCalculator';
 import { ShipType } from '@/core/types';
 import type { FleetRaids } from '@/galaxy/FleetRaids';
 import { fakeEvent } from './helpers/dom';
+import { FakeAudioContext } from './helpers/audio';
 import { startGame, stubPage, type RunningGame } from './helpers/game';
 
 vi.mock('@babylonjs/core/Engines/engine', async () => (await import('./helpers/engine')).fakeEngineModule());
@@ -252,5 +253,133 @@ describe('The countdown', () => {
     await running.play(5);
     expect(running.state().warping).toBe(true);
     expect(secondsLeft(running)).toBeCloseTo(before - 10, 1);
+  });
+});
+
+describe('The line that tells of an attack', () => {
+  const UNDER_ATTACK = 'STARBASE BETA 9 UNDER ATTACK FROM BETA 8';
+  const SAFE = 'STARBASE BETA 9 IS SAFE';
+  const DESTROYED = 'STARBASE BETA 9 DESTROYED';
+  const element = (running: RunningGame) => running.page.all().find((e) => e.className.split(' ').includes('raid-line'))!;
+  const line = (running: RunningGame) => element(running).visibleText().trim();
+  const alerts = (running: RunningGame) => running.sounds().filter((name) => name === 'alert').length;
+
+  it('comes with one alert when the attack begins, not before', async () => {
+    const running = await start();
+    running.uat.beginRaid(FLEET, STARBASE);
+    await running.play(INTERVAL - 0.2);
+    expect([line(running), alerts(running)]).toEqual(['', 0]);
+    await running.play(0.4);
+    expect([line(running), alerts(running)]).toEqual([`${UNDER_ATTACK}   0:55`, 1]);
+    expect(FakeAudioContext.gainOf('alert')).toBe(0.5);
+    await playUntil(running, 14.5);
+    expect([line(running), alerts(running)]).toEqual([`${UNDER_ATTACK}   ! 0:15`, 0]);
+  });
+
+  it('sounds quieter while the voice speaks', async () => {
+    const running = await start({ 66: [Scout] });
+    running.uat.beginRaid(FLEET, STARBASE);
+    await running.play(INTERVAL - WARP - 0.2);
+    warpTo(running, 66);
+    await running.play(WARP + 0.4); // The voice names the sector
+    expect(line(running)).toContain(UNDER_ATTACK);
+    expect(FakeAudioContext.gainOf('alert')).toBeCloseTo(0.15);
+  });
+
+  it('stays during a warp and over the map, and stands beside SHIELD FAILURE', async () => {
+    const running = await attacked({ 66: [Scout] });
+    warpTo(running, 66);
+    await running.play(1);
+    expect(line(running)).toContain(UNDER_ATTACK);
+    await running.play(APPEARS);
+    running.press('Digit0');
+    running.press('KeyF');
+    running.uat.setShip({ shieldStrength: 1 });
+    running.uat.holdEnemy(0, [0, 0, -30]);
+    running.uat.orderEnemyToFire(0);
+    for (let i = 0; i < 50 && !running.shows('SHIELD FAILURE!'); i++) await running.play(0.1);
+    expect(running.shows('SHIELD FAILURE!')).toBe(true);
+    expect(line(running)).toContain(UNDER_ATTACK);
+    expect(element(running).className).not.toContain('over-map');
+    running.press('KeyG');
+    expect(line(running)).toContain(UNDER_ATTACK);
+    expect(element(running).className).toContain('over-map');
+    running.press('KeyG');
+    expect(element(running).className).not.toContain('over-map');
+  });
+
+  it('says for 4 seconds that the starbase was destroyed', async () => {
+    const running = await attacked();
+    await playUntil(running, 0);
+    await running.play(0.1);
+    expect(line(running)).toBe(DESTROYED);
+    await running.play(3.7);
+    expect(line(running)).toBe(DESTROYED);
+    await running.play(0.4);
+    expect(line(running)).toBe('');
+  });
+
+  it('says that it is safe once the fleet is destroyed', async () => {
+    const running = await attacked();
+    warpTo(running, FLEET);
+    await running.play(APPEARS + 0.1);
+    running.press('Digit0');
+    running.uat.holdEnemy(0, [0, 0, -40]);
+    running.press('Space');
+    await running.play(1);
+    expect(line(running)).toBe(SAFE);
+  });
+
+  it('says so in god mode when the countdown ends', async () => {
+    const running = await attacked();
+    for (const letter of 'ZYLON') running.press(`Key${letter}`);
+    expect(running.state().godMode).toBe(true);
+    await playUntil(running, 0);
+    await running.play(0.1);
+    expect(line(running)).toBe(SAFE);
+  });
+
+  it('goes without a word when the player shoots the starbase', async () => {
+    const running = await attacked();
+    warpTo(running, STARBASE);
+    await running.play(APPEARS + 0.5);
+    running.press('Space');
+    await running.play(1);
+    expect(running.state().raids).toEqual([]);
+    expect(line(running)).toBe('');
+  });
+
+  it('stands still in a pause and is hidden in the object viewer', async () => {
+    const running = await attacked();
+    const before = line(running);
+    running.press('KeyP');
+    await running.play(10);
+    expect(line(running)).toBe(before);
+    running.press('KeyP');
+    running.press('F10');
+    expect(running.state().paused).toBe(true);
+    expect(line(running)).toBe('');
+    running.press('Escape');
+    expect(line(running)).toBe(before);
+  });
+
+  it('is gone at the end of the game, when the last starbase falls', async () => {
+    const running = await attacked(Object.fromEntries(OTHER_STARBASES.map((sector) => [sector, 'empty'])));
+    await playUntil(running, 0);
+    await running.play(1);
+    expect(running.end()).toBe(END_GAME_CAUSES.allStationsDestroyed);
+    expect(line(running)).toBe('');
+  });
+
+  it('is gone at the end of the game, when the last fleet was the attacking one', async () => {
+    const running = await attacked({ 110: 'empty' });
+    warpTo(running, FLEET);
+    await running.play(APPEARS + 0.1);
+    running.press('Digit0');
+    running.uat.holdEnemy(0, [0, 0, -40]);
+    running.press('Space');
+    await running.play(1);
+    expect(running.end()).toBe(END_GAME_CAUSES.victory);
+    expect(line(running)).toBe('');
   });
 });

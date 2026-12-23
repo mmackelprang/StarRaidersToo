@@ -56,6 +56,7 @@ import { PauseOverlay } from '@/ui/PauseOverlay';
 import { FinalFlash } from '@/ui/FinalFlash';
 import { FlashLimit } from '@/ui/FlashLimit';
 import { MessageDisplay } from '@/ui/MessageDisplay';
+import { RaidLine } from '@/ui/RaidLine';
 import { GameClock } from '@/core/GameClock';
 
 /** iOS: gridWarp(). The sector fills some time after the arrival */
@@ -105,6 +106,7 @@ export class Game {
   private pauseOverlay!: PauseOverlay;
   private finalFlash!: FinalFlash;
   private messages!: MessageDisplay;
+  private raidLine!: RaidLine;
   private perfMonitor: PerformanceMonitor;
   private clock = new GameClock();
 
@@ -277,8 +279,8 @@ export class Game {
 
     this.raids = new FleetRaids(difficultyScalar(this.difficulty), this.galaxyModel, {
       onChanged: () => {},
-      onAttack: () => {},
-      onSaved: () => {},
+      onAttack: () => this.soundEffects.alert(this.voiceAnnouncer.speaks),
+      onSaved: ({ starbase }) => this.raidLine.tell('saved', starbase),
       onLost: (raid) => this.loseStarbase(raid),
     });
 
@@ -369,6 +371,7 @@ export class Game {
     this.pauseOverlay = new PauseOverlay(parent);
     this.finalFlash = new FinalFlash(parent, flashLimit);
     this.messages = new MessageDisplay(parent, this.audioManager);
+    this.raidLine = new RaidLine(parent);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
       onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
@@ -450,6 +453,7 @@ export class Game {
     this.messages.paused = this.paused;
     this.hud.covered = this.objectViewer.isActive;
     this.messages.covered = this.objectViewer.isActive;
+    this.raidLine.covered = this.objectViewer.isActive;
     this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
     // Whoever lifts the finger during the pause may do it where the browser does not tell
     if (this.paused) this.inputManager.releaseJoystick();
@@ -468,6 +472,7 @@ export class Game {
       this.galacticMapOverlay.hide();
       this.hud.show();
     }
+    this.raidLine.overMap = this.viewModeManager.currentMode === ViewMode.GalacticMap;
     this.updateControls();
   }
 
@@ -558,6 +563,7 @@ export class Game {
   private loseStarbase({ starbase }: Raid): void {
     this.checkForGameEnd(); // Now, or the last one would still be announced
     if (this.gameOver) return;
+    this.raidLine.tell('lost', starbase);
     this.voiceAnnouncer.announceStationLost(starbase);
     if (starbase !== this.ship.currentSectorNumber) return;
     // Null just after the arrival, when it has not appeared yet and never will, or once a warp away from it has begun.
@@ -606,6 +612,9 @@ export class Game {
     this.raids.update(this.playerSectors);
     this.checkForGameEnd();
     if (this.gameOver) return;
+    // In every step, because neither onSaved nor onLost comes if the player shoots the starbase under attack
+    this.raidLine.show(this.raids.attack);
+    this.raidLine.update();
 
     // Phase 1: updateAtTime equivalent
     this.starfieldManager.updateStars(this.ship.currentSpeed);
@@ -723,6 +732,7 @@ export class Game {
     this.updateHud(); // The game loop does it no more
     this.updateControls();
     this.alertSystem.deactivateAlert();
+    this.raidLine.clear();
     // iOS: boomAndLose() and justWin()
     if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
     this.hud.endShieldFlash();
@@ -778,6 +788,7 @@ export class Game {
     this.pauseOverlay?.dispose();
     this.finalFlash?.dispose();
     this.messages?.dispose();
+    this.raidLine?.dispose();
     this.repairBeam?.dispose();
     this.galacticMapOverlay?.dispose();
     this.touchControls?.dispose();

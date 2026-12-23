@@ -3,6 +3,7 @@ import { KnownQuadrants } from '@/core/types';
 import {
   sectorQuadrant,
   sectorQuadrantNumber,
+  sectorLabel,
   createEmptySector,
   QUADRANT_RANGES,
 } from '@/galaxy/SectorGrid';
@@ -52,6 +53,12 @@ describe('SectorGrid quadrant number', () => {
   it('returns 1-32 within Delta', () => {
     expect(sectorQuadrantNumber(97)).toBe(1);
     expect(sectorQuadrantNumber(128)).toBe(32);
+  });
+});
+
+describe('sectorLabel', () => {
+  it('names a sector, by its index, as the player reads it', () => {
+    expect([0, 31, 32, 70, 127].map(sectorLabel)).toEqual(['ALPHA 1', 'ALPHA 32', 'BETA 1', 'GAMMA 7', 'DELTA 32']);
   });
 });
 

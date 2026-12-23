@@ -7,6 +7,7 @@
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { alertVolume } from '@/audio/volumes';
 import { randIntRange } from '@/utils/MathUtils';
 
 const EXPLOSION_VARIANTS = ['explosion', 'explosion2', 'explosion3', 'explosion4'];
@@ -55,9 +56,9 @@ export class SoundEffects {
     this.audioManager.playOneShot('hullHit');
   }
 
-  /** Alert sound */
-  alert(): void {
-    this.audioManager.playOneShot('alert');
+  /** Alert sound, quieter while the voice speaks */
+  alert(voiceSpeaks = false): void {
+    this.audioManager.playOneShot('alert', alertVolume(voiceSpeaks));
   }
 
   /** All-clear: the last enemy of a sector is destroyed, as in decrementEnemyCount() */

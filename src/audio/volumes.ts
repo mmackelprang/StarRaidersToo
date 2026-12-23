@@ -21,3 +21,8 @@ export const VOLUMES: Record<string, number> = {
 };
 
 export const volumeOf = (name: string): number => VOLUMES[name] ?? 1;
+
+/** Of its usual volume, while the voice speaks. On iOS no voice says that the shields failed */
+const BEHIND_VOICE = 0.3;
+
+export const alertVolume = (voiceSpeaks: boolean): number => volumeOf('alert') * (voiceSpeaks ? BEHIND_VOICE : 1);

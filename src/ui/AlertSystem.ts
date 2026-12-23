@@ -7,12 +7,10 @@
  */
 
 import { AudioManager } from '@/audio/AudioManager';
-import { volumeOf } from '@/audio/volumes';
+import { alertVolume } from '@/audio/volumes';
 import { GameClock } from '@/core/GameClock';
 
 const STEPS_PER_CHANGE = Math.round(1 / GameClock.STEP);
-/** Of its usual volume, while the voice speaks. On iOS no voice says that the shields failed */
-const VOLUME_BEHIND_VOICE = 0.3;
 
 export class AlertSystem {
   private container: HTMLDivElement;
@@ -72,8 +70,7 @@ export class AlertSystem {
   }
 
   private playSound(): void {
-    const volume = volumeOf('alert') * (this.voiceSpeaks() ? VOLUME_BEHIND_VOICE : 1);
-    this.sound = this.audioManager.playSound('alert', false, volume);
+    this.sound = this.audioManager.playSound('alert', false, alertVolume(this.voiceSpeaks()));
   }
 
   deactivateAlert(): void {

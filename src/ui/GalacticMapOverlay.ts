@@ -9,7 +9,7 @@
 
 import { KnownQuadrants } from '@/core/types';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
-import { sectorQuadrant, sectorQuadrantNumber, QUADRANT_RANGES } from '@/galaxy/SectorGrid';
+import { sectorLabel, QUADRANT_RANGES } from '@/galaxy/SectorGrid';
 import { ClassicMapRenderer } from '@/ui/ClassicMapRenderer';
 import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { START_VIEW } from '@/ui/GalaxyDisc';
@@ -193,9 +193,7 @@ export class GalacticMapOverlay {
     this.update3D();
     this.sectorSlider.value = String(targetSector);
 
-    const quad = sectorQuadrant(targetSector + 1); // 1-based for quadrant calc
-    const qNum = sectorQuadrantNumber(targetSector + 1);
-    this.targetLabel.textContent = `Target: ${quad.toUpperCase()} ${qNum}`;
+    this.targetLabel.textContent = `Target: ${sectorLabel(targetSector)}`;
   }
 
   /** Once in every frame. Only the map in 3D moves */
