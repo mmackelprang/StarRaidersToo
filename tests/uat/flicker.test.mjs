@@ -64,12 +64,17 @@ describe('The check of the whole screen', () => {
     expect(places).toEqual({ general: 4, red: 4 });
   });
 
+  it.each([['light', ORANGE_RED, BLACK], ['dark', BLACK, ORANGE_RED]])('finds seven changes in a second, the first one to %s', (_, one, other) => {
+    const pictures = film((x, y, frame) => (Math.min(7, Math.floor(frame / 8)) % 2 ? one : other));
+    expect(flickerIn(pictures).together).toEqual({ general: 4, red: 4 });
+  });
+
   it('lets three flashes per second pass', () => {
     expect(flickerIn(flashing(3, ORANGE_RED))).toEqual({ together: NONE, places: NONE });
   });
 
   it.each([
-    [3.5, 2, 0, 2], [7, 3, 0, 1.4], [7, 3, 1, 1.4], [15, 5, 0, 0.8],
+    [3.5, 2, 0, 2], [7, 3, 0, 1.4], [7, 3, 1, 1.4], [15, 5, 0, 0.8], [15, 5, 1, 0.32], [30, 10, 0, 0.4],
   ])('finds %s flashes per second that jump between %s places in one field; its rows follow each other by %s frames', (perSecond, places, delay, share) => {
     const wide = FIELD / places;
     const flicker = flickerIn(film((x, y, frame) => {

@@ -162,7 +162,9 @@ function alternates(up, down, much) {
  * the same for dark:
  * - of the whole field, less what grows dark at the same time. So sparks that only move count little, as there is always
  *   about as much of both
- * - only the places that flash too often, in the same frame. That also finds two halves that flash by turns
+ * - only the places that flash too often, in the same frame. That also finds two halves that flash by turns. Its limit: if
+ *   the places of a half change a few frames apart, it sees only those of one frame, a part of the half. A longer time would
+ *   take places for one flash that each flash at a time of their own
  */
 function areaTogether(changes, turns, field, columns, rows) {
   const wide = columns + 1;

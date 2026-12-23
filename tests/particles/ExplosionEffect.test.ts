@@ -209,7 +209,7 @@ describe('An explosion near the camera', () => {
   });
 
   it('gets dim sooner while the ship turns, when there are more of them, and when many torpedoes come', () => {
-    const [distance, steps] = [24, 60];
+    const [distance, steps] = [30, 60];
     const one = mean(flight({ distance, steps }));
     expect(mean(flight({ distance, steps, turn: 0.008 }))).toBeLessThan(0.6 * one);
     expect(mean(flight({ distance, steps, others: 3 }))).toBeLessThan(0.9 * one);
