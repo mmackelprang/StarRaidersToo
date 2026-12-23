@@ -1,0 +1,19 @@
+# What `gate` runs here.
+#
+# node_modules is installed by Windows npm, so from WSL the steps go through
+# cmd.exe. Linux node cannot load the Windows builds of rollup and esbuild.
+[gate]
+base = "origin/main"
+
+[full]
+steps = [
+  { name = "type-check", run = 'cmd.exe /d /c "npx tsc --noEmit"', run_windows = "npx tsc --noEmit" },
+  { name = "unit tests", run = 'cmd.exe /d /c "npm test"', run_windows = "npm test" },
+  { name = "build", run = 'cmd.exe /d /c "npx vite build"', run_windows = "npx vite build" },
+]
+
+# Plays the game in a real browser. See docs/uat/README.md
+[nightly]
+steps = [
+  { name = "uat", run = 'cmd.exe /d /c "npm run uat"', run_windows = "npm run uat" },
+]

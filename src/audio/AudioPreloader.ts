@@ -1,125 +1,156 @@
 /**
- * Audio manifest and preloader.
- * Loads all game audio files into AudioManager's buffer cache at startup.
+ * The list of sounds, and the only place that loads them.
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { type Progress, waitForAll } from '@/core/Loading';
 
 const AUDIO_BASE = 'audio/';
 
-/** All audio files used by the game, keyed by their buffer name */
-const AUDIO_MANIFEST: Record<string, string> = {
+/** Most of the bytes, so they come last. A screen starts its music as soon as it is there */
+export const MUSIC = ['dreadnaught', 'zylonHope'] as const;
+
+/** Effects and voices, each the name of its file. The menu and the prologue need the first two at once */
+export const EFFECTS = [
+  'beep',
+  'wopr',
+
   // Ship / engine
-  ship_hum: 'ship_hum.mp3',
+  'ship_hum',
 
   // Torpedoes
-  photon_sound: 'photon_sound.mp3',
-  torpedo_fail: 'torpedo_fail.mp3',
+  'photon_sound',
+  'torpedo_fail',
 
   // Explosions
-  explosion: 'explosion.mp3',
-  explosion2: 'explosion2.mp3',
-  explosion3: 'explosion3.mp3',
-  explosion4: 'explosion4.mp3',
-  death: 'death.mp3',
+  'explosion',
+  'explosion2',
+  'explosion3',
+  'explosion4',
+  'death',
 
   // Shields
-  shieldsUp: 'shieldsUp.mp3',
-  shieldsDown: 'shieldsDown.mp3',
-  forcefieldHit: 'forcefieldHit.mp3',
-  hullHit: 'hullHit.mp3',
-  shipHullHit: 'shipHullHit.mp3',
-  shields: 'shields.mp3',
+  'shieldsUp',
+  'shieldsDown',
+  'forcefieldHit',
+  'hullHit',
+  'shipHullHit',
+  'shields',
 
   // UI / alerts
-  beep: 'beep.mp3',
-  alert: 'alert.mp3',
-  enemyAlert: 'enemyAlert.mp3',
-  badIdea: 'badIdea.mp3',
-  refuelComplete: 'refuelComplete.mp3',
-  galacticMap: 'galacticMap.mp3',
+  'alert',
+  'enemyAlert',
+  'badIdea',
+  'refuelComplete',
+  'galacticMap',
 
   // Warp
-  warpStart: 'warpStart.mp3',
-  warpEnd: 'warpEnd.mp3',
-  warpStartStop: 'warpStartStop.mp3',
+  'warpStart',
+  'warpEnd',
+  'warpStartStop',
 
   // Telemetry
-  wopr: 'wopr.mp3',
-  wopr2: 'wopr2.mp3',
+  'wopr2',
 
   // Voice — sector entry
-  entering_sector: 'entering_sector.mp3',
-  alpha: 'alpha.mp3',
-  beta: 'beta.mp3',
-  gamma: 'gamma.mp3',
-  delta: 'delta.mp3',
-  alpha_2: 'alpha_2.mp3',
-  beta_2: 'beta_2.mp3',
-  gamma_2: 'gamma_2.mp3',
-  delta_2: 'delta_2.mp3',
-  AlphaSector: 'AlphaSector.mp3',
-  BetaSector: 'BetaSector.mp3',
-  GammaSector: 'GammaSector.mp3',
-  DeltaSector: 'DeltaSector.mp3',
+  'entering_sector',
+  'alpha',
+  'beta',
+  'gamma',
+  'delta',
+  'alpha_2',
+  'beta_2',
+  'gamma_2',
+  'delta_2',
+  'AlphaSector',
+  'BetaSector',
+  'GammaSector',
+  'DeltaSector',
 
   // Voice — numbers
-  zero: 'zero.mp3',
-  one: 'one.mp3',
-  two: 'two.mp3',
-  three: 'three.mp3',
-  four: 'four.mp3',
-  five: 'five.mp3',
-  six: 'six.mp3',
-  seven: 'seven.mp3',
-  eight: 'eight.mp3',
-  nine: 'nine.mp3',
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
 
   // Voice — shield status
-  Shields10: 'Shields10.mp3',
-  Shields20: 'Shields20.mp3',
-  Shields30: 'Shields30.mp3',
-  Shields40: 'Shields40.mp3',
-  Shields50: 'Shields50.mp3',
-  Shields60: 'Shields60.mp3',
-  Shields70: 'Shields70.mp3',
-  Shields80: 'Shields80.mp3',
-  Shields90: 'Shields90.mp3',
-  Shields100: 'Shields100.mp3',
-  ShieldsFailure: 'ShieldsFailure.mp3',
-  percent: 'percent.mp3',
+  'Shields10',
+  'Shields20',
+  'Shields30',
+  'Shields40',
+  'Shields50',
+  'Shields60',
+  'Shields70',
+  'Shields80',
+  'Shields90',
+  'Shields100',
+  'ShieldsFailure',
+  'percent',
 
   // Voice — damage reports
-  ReallyreallyBad: 'ReallyreallyBad.mp3',
-  babelfishCircuitFailure: 'babelfishCircuitFailure.mp3',
-  empathyCircuitDamaged: 'empathyCircuitDamaged.mp3',
-  genderIdentityEnforcement: 'genderIdentityEnforcement.mp3',
-  gridCoreFailureImminent: 'gridCoreFailureImminent.mp3',
-  gridwarpGovernorMalfunction: 'gridwarpGovernorMalfunction.mp3',
-  innerHullFailure: 'innerHullFailure.mp3',
-  outerHullFailure: 'outerHullFailure.mp3',
-  plasmaManifoldFailure: 'plasmaManifoldFailure.mp3',
-  proximateImprobabilityDriveDetected: 'proximateImprobabilityDriveDetected.mp3',
-  viralIntrusionDetected: 'viralIntrusionDetected.mp3',
+  'ReallyreallyBad',
+  'babelfishCircuitFailure',
+  'empathyCircuitDamaged',
+  'genderIdentityEnforcement',
+  'gridCoreFailureImminent',
+  'gridwarpGovernorMalfunction',
+  'innerHullFailure',
+  'outerHullFailure',
+  'plasmaManifoldFailure',
+  'proximateImprobabilityDriveDetected',
+  'viralIntrusionDetected',
 
   // Voice — station destroyed
-  alphaStationDestroyed: 'alphaStationDestroyed.mp3',
-  betaStationDestroyed: 'betaStationDestroyed.mp3',
-  gammaStationDestroyed: 'gammaStationDestroyed.mp3',
-  deltaStationDestroyed: 'deltaStationDestroyed.mp3',
+  'alphaStationDestroyed',
+  'betaStationDestroyed',
+  'gammaStationDestroyed',
+  'deltaStationDestroyed',
+] as const;
 
-  // Music
-  dreadnaught: 'dreadnaught.mp3',
-  zylonHope: 'zylonHope.mp3',
-};
+/** The effects first */
+export const ALL_AUDIO = [...EFFECTS, ...MUSIC] as const;
+
+const load = (audioManager: AudioManager, name: string) => audioManager.loadSound(name, `${AUDIO_BASE}${name}.mp3`);
 
 /**
- * Preload all audio files in parallel.
- * Failures are silently handled by AudioManager (returns silent buffer).
+ * Load the sounds that are not there yet, however long it takes, and return the names of those that failed.
+ * main.ts does that when the page opens. Sounds are decoded only after the first click.
  */
-export async function preloadAllAudio(audioManager: AudioManager): Promise<void> {
-  const promises = Object.entries(AUDIO_MANIFEST).map(([name, file]) =>
-    audioManager.loadSound(name, AUDIO_BASE + file),
-  );
-  await Promise.all(promises);
+export async function loadAudio(audioManager: AudioManager, names: readonly string[]): Promise<string[]> {
+  const sounds = await Promise.all(names.map((name) => load(audioManager, name)));
+  return names.filter((_, i) => !sounds[i]);
+}
+
+/**
+ * The same for who cannot go on without them, but never for long: see PATIENCE. Returns the names of those that
+ * are not there. It waits for each sound only once: one that was in vain is tried again, but in the background.
+ */
+export async function preloadAudio(
+  audioManager: AudioManager,
+  names: readonly string[],
+  onProgress: Progress = () => {},
+): Promise<string[]> {
+  const loads: Promise<unknown>[] = [];
+  for (const name of names) {
+    if (audioManager.hasSound(name)) continue;
+    const sound = load(audioManager, name);
+    if (!audioManager.waitedInVain.has(name)) loads.push(sound);
+  }
+  const others = names.length - loads.length;
+  await waitForAll(loads, (done) => onProgress(others + done, names.length));
+
+  const missing = names.filter((name) => !audioManager.hasSound(name));
+  for (const name of missing) audioManager.waitedInVain.add(name);
+  return missing;
+}
+
+/** For who looks into the console because something cannot be heard */
+export function warnOfMissing(names: readonly string[]): void {
+  if (names.length > 0) console.warn(`Sounds that could not be loaded: ${names.join(', ')}`);
 }

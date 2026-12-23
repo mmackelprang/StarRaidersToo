@@ -9,6 +9,7 @@
 
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { SectorGridType } from '@/core/types';
+import { MAP_COLOURS } from '@/ui/mapColours';
 
 const ROWS = 8;
 const COLS = 16;
@@ -18,6 +19,7 @@ export class ClassicMapRenderer {
   private cells: HTMLDivElement[] = [];
   private currentSectorHighlight: HTMLDivElement | null = null;
   private targetSectorHighlight: HTMLDivElement | null = null;
+  private onCellClicked: ((index: number) => void) | null = null;
 
   /** Visible quadrant range (0-based indices, inclusive) */
   private visibleMin = 0;
@@ -28,11 +30,9 @@ export class ClassicMapRenderer {
     this.container.className = 'classic-map';
     Object.assign(this.container.style, {
       display: 'grid',
-      gridTemplateColumns: `repeat(${COLS}, 1fr)`,
-      gridTemplateRows: `repeat(${ROWS}, 1fr)`,
+      gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
+      gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
       gap: '1px',
-      width: '100%',
-      height: '100%',
       background: '#000',
     });
 
@@ -46,7 +46,11 @@ export class ClassicMapRenderer {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        fontSize: '10px',
+        cursor: 'pointer',
+      });
+      const cellIndex = i;
+      cell.addEventListener('click', () => {
+        if (this.onCellClicked) this.onCellClicked(cellIndex);
       });
       this.container.appendChild(cell);
       this.cells.push(cell);
@@ -54,6 +58,10 @@ export class ClassicMapRenderer {
 
     parentElement.appendChild(this.container);
     this.hide();
+  }
+
+  setCellClickHandler(handler: (index: number) => void): void {
+    this.onCellClicked = handler;
   }
 
   setAvailable(min: number, max: number): void {
@@ -82,11 +90,11 @@ export class ClassicMapRenderer {
         case SectorGridType.Enemy2:
         case SectorGridType.Enemy3:
           cell.textContent = '\u2666'; // diamond
-          cell.style.color = '#ff3333';
+          cell.style.color = MAP_COLOURS.enemy;
           break;
         case SectorGridType.Starbase:
           cell.textContent = '\u2726'; // star
-          cell.style.color = '#3399ff';
+          cell.style.color = MAP_COLOURS.starbase;
           break;
         case SectorGridType.Empty:
           cell.textContent = '\u00B7'; // middle dot
@@ -97,12 +105,12 @@ export class ClassicMapRenderer {
 
     // Highlight current ship sector
     if (shipSector >= 0 && shipSector < 128) {
-      this.cells[shipSector].style.background = 'rgba(255, 255, 255, 0.3)';
+      this.cells[shipSector].style.background = MAP_COLOURS.ship;
     }
 
     // Highlight target sector
     if (targetSector >= 0 && targetSector < 128) {
-      this.cells[targetSector].style.background = 'rgba(255, 0, 0, 0.3)';
+      this.cells[targetSector].style.background = MAP_COLOURS.target;
     }
   }
 

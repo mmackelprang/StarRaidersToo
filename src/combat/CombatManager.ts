@@ -3,7 +3,7 @@
  * Ported from ZylonGameViewController combat methods.
  *
  * Each frame:
- *   1. Update enemy AI (maneuver + fire decision)
+ *   1. Move enemies between maneuvers by the ship's speed, update their AI (maneuver + fire decision)
  *   2. Update torpedo positions
  *   3. Check collisions
  *   4. Process hits (damage, explosions, cleanup)
@@ -11,22 +11,27 @@
 
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { HumonShip } from '@/entities/HumonShip';
+import { HumonShip, ManeuverType } from '@/entities/HumonShip';
 import { ZylonShip } from '@/entities/ZylonShip';
 import { ZylonStation } from '@/entities/ZylonStation';
 import { Torpedo } from '@/entities/Torpedo';
 import { TorpedoPool } from '@/combat/TorpedoPool';
 import { CollisionHandler, CollisionEvent } from '@/combat/CollisionHandler';
-import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
+import { Homing } from '@/combat/Homing';
+import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
+import type { Sighting } from '@/scene/Sight';
 import { Constants } from '@/core/Constants';
-import { ShipType, DamageAmount, ViewMode } from '@/core/types';
+import { ShipType, ViewMode } from '@/core/types';
 
 export interface CombatCallbacks {
   onPlayerDestroyed: (cause: string) => void;
-  onEnemyDestroyed: (enemy: HumonShip) => void;
-  onStationDestroyed: (station: ZylonStation) => void;
+  /** `at` is where the player sees it */
+  onEnemyDestroyed: (enemy: HumonShip, at: Vector3) => void;
+  onStationDestroyed: (station: ZylonStation, at: Vector3) => void;
+  /** In god mode also without shields */
   onPlayerShieldHit: () => void;
+  /** The hit just reported by onPlayerShieldHit destroyed the shields */
+  onShieldsFailed: () => void;
   onSectorCleared: () => void;
 }
 
@@ -36,32 +41,36 @@ export class CombatManager {
   private collisionHandler: CollisionHandler;
   private enemies: HumonShip[] = [];
   private station: ZylonStation | null = null;
-  private sectorObjectsNode: TransformNode;
+  private sector: SectorObjectsNode;
   private callbacks: CombatCallbacks;
+  private homing: Homing;
 
   /** Alternating torpedo bay: 1 or 2 */
   private currentTorpedoBay: 1 | 2 = 1;
 
   constructor(
     scene: Scene,
-    sectorObjectsNode: TransformNode,
+    sector: SectorObjectsNode,
     callbacks: CombatCallbacks,
   ) {
     this.scene = scene;
-    this.sectorObjectsNode = sectorObjectsNode;
+    this.sector = sector;
     this.torpedoPool = new TorpedoPool(scene);
     this.collisionHandler = new CollisionHandler();
     this.callbacks = callbacks;
+    this.homing = new Homing(sector);
   }
 
   /**
    * Fire a Zylon torpedo from the player.
    * Ported from ZylonGameViewController.fireTorp() lines 336-364.
+   * In god mode Game hands over the enemies, and the torpedo follows one of those in the view.
    */
   fireZylonTorpedo(
     ship: ZylonShip,
     difficultyScalar: number,
     viewMode: ViewMode,
+    enemiesToFollow: readonly Sighting[] = [],
   ): boolean {
     const maxTorps = Constants.maxTorpedoes - difficultyScalar;
     const maxForView = viewMode === ViewMode.AftView
@@ -71,10 +80,10 @@ export class CombatManager {
     if (this.torpedoPool.zylonCount >= maxForView) return false;
 
     // Deduct energy
-    ship.energyStore -= 5 * difficultyScalar;
+    ship.useEnergy(5 * difficultyScalar);
 
     const driftAmount = 2 / 60;
-    const forceZ = viewMode === ViewMode.AftView ? 95 / 60 : -95 / 60;
+    const forceZ = 95 / 60;
     const offset = 4;
 
     let position: Vector3;
@@ -82,37 +91,52 @@ export class CombatManager {
 
     if (viewMode === ViewMode.AftView) {
       position = new Vector3(-0.1, 2, 0);
-      velocity = new Vector3(0, 0, -forceZ);
+      velocity = new Vector3(0, 0, forceZ);
     } else if (this.currentTorpedoBay === 1) {
       this.currentTorpedoBay = 2;
       position = new Vector3(offset, -2, 0);
-      velocity = new Vector3(-driftAmount, 1.7 / 60, forceZ);
+      velocity = new Vector3(-driftAmount, 1.7 / 60, -forceZ);
     } else {
       this.currentTorpedoBay = 1;
       position = new Vector3(-offset, -2, 0);
-      velocity = new Vector3(driftAmount, 1.7 / 60, forceZ);
+      velocity = new Vector3(driftAmount, 1.7 / 60, -forceZ);
     }
 
-    this.torpedoPool.fireZylon(position, velocity);
+    const torpedo = this.torpedoPool.fireZylon(position, velocity);
+    if (torpedo) this.homing.aim(torpedo, enemiesToFollow);
     return true;
+  }
+
+  /** Does a torpedo of the player follow it? */
+  isLockedOn(enemy: HumonShip): boolean {
+    return this.homing.isTarget(enemy);
+  }
+
+  /** Those that follow an enemy fly straight on */
+  releaseTorpedoes(): void {
+    this.homing.release();
   }
 
   /**
    * Spawn enemies in the current sector.
-   * Ported from ZylonGameViewController.spawnEnemies().
+   * Ported from ZylonGameViewController.spawnEnemies(). They appear ahead of the player,
+   * however the sector is turned.
    */
   spawnEnemies(shipTypes: ShipType[]): void {
     for (const type of shipTypes) {
       const enemy = new HumonShip(this.scene, type);
       this.enemies.push(enemy);
-      enemy.parent = this.sectorObjectsNode;
+      enemy.parent = this.sector.node;
+      enemy.position = this.sector.toLocal(enemy.position);
     }
   }
 
-  /** Spawn a starbase in the current sector */
+  /** Spawn a starbase straight ahead of the player, upright however the ship turns */
   spawnStation(): void {
     this.station = new ZylonStation(this.scene);
-    this.station.parent = this.sectorObjectsNode;
+    this.station.parent = this.sector.node;
+    this.station.position = this.sector.toLocal(this.station.position);
+    this.station.update(0, this.sector.upright());
   }
 
   /**
@@ -122,20 +146,26 @@ export class CombatManager {
   update(ship: ZylonShip, difficultyScalar: number, deltaSeconds: number): boolean {
     // Update station rotation
     if (this.station) {
-      this.station.update(deltaSeconds);
+      this.station.update(deltaSeconds, this.sector.upright());
     }
+
+    // The ship stays at the origin, so its speed brings the enemies closer. Not during a
+    // maneuver: that ends at a fixed target, as SCNAction.move(to:) does
+    const approach = this.sector.toLocal(new Vector3(0, 0, ship.currentSpeed / 5));
 
     // Update enemy AI
     for (const enemy of this.enemies) {
-      const wantsToFire = enemy.maneuver();
+      if (enemy.currentManeuverType === ManeuverType.FullStop) enemy.position.addInPlace(approach);
+      const wantsToFire = enemy.maneuver(this.sector);
       enemy.lookAtPlayer();
 
       if (wantsToFire) {
-        this.torpedoPool.fireHumon(enemy.position.clone());
+        this.torpedoPool.fireHumon(this.sector.toWorld(enemy.position));
       }
     }
 
     // Update torpedoes
+    this.homing.step(this.enemies, this.torpedoPool.activeTorpedoes);
     this.torpedoPool.update();
 
     // Check collisions
@@ -143,6 +173,7 @@ export class CombatManager {
       this.torpedoPool,
       this.enemies,
       this.station,
+      this.sector,
     );
 
     // Process collision events
@@ -156,13 +187,14 @@ export class CombatManager {
           this.handleEnemyHit(event, ship);
           break;
         case 'stationHit':
-          this.handleStationHit(event);
+          this.handleStationHit(event, ship);
           break;
       }
     }
 
-    // Check if sector is cleared
+    // Check if sector is cleared, and report that once
     if (this.enemies.length === 0 && this.enemyCountAtSpawn > 0) {
+      this.enemyCountAtSpawn = 0;
       this.callbacks.onSectorCleared();
     }
 
@@ -178,6 +210,11 @@ export class CombatManager {
   ): boolean {
     this.torpedoPool.remove(event.torpedo);
 
+    if (ship.godMode) {
+      this.callbacks.onPlayerShieldHit();
+      return false;
+    }
+
     if (!ship.shieldsAreUp) {
       this.callbacks.onPlayerDestroyed('Prototype defense ship destroyed by Humon Fire');
       return true;
@@ -185,16 +222,14 @@ export class CombatManager {
 
     // Shield absorbs hit
     if (difficultyScalar > 1) {
-      ship.energyStore -= 5 * difficultyScalar;
+      ship.useEnergy(5 * difficultyScalar);
     }
     ship.shieldStrength -= 5 * difficultyScalar;
 
-    if (ship.shieldStrength <= 0) {
-      ship.shipSystems.shieldIntegrity = DamageAmount.Destroyed;
-      ship.shieldsAreUp = false;
-    }
+    ship.takeDamage();
 
     this.callbacks.onPlayerShieldHit();
+    if (!ship.shieldsAreUp) this.callbacks.onShieldsFailed();
     return false;
   }
 
@@ -206,22 +241,28 @@ export class CombatManager {
     const idx = this.enemies.indexOf(enemy);
     if (idx >= 0) this.enemies.splice(idx, 1);
 
-    this.callbacks.onEnemyDestroyed(enemy);
+    this.callbacks.onEnemyDestroyed(enemy, this.sector.toWorld(enemy.position));
     enemy.dispose();
   }
 
-  private handleStationHit(event: CollisionEvent): void {
+  private handleStationHit(event: CollisionEvent, ship: ZylonShip): void {
     this.torpedoPool.remove(event.torpedo);
+    if (ship.godMode) return;
     if (this.station) {
-      this.callbacks.onStationDestroyed(this.station);
+      this.callbacks.onStationDestroyed(this.station, this.sector.toWorld(this.station.position));
       this.station.dispose();
       this.station = null;
     }
   }
 
+  /** Those in flight disappear, with their trails */
+  clearTorpedoes(): void {
+    this.torpedoPool.clearAll();
+  }
+
   /** Clear all sector objects (e.g. before warp or sector change) */
   clearSector(): void {
-    this.torpedoPool.clearAll();
+    this.clearTorpedoes();
     for (const enemy of this.enemies) {
       enemy.dispose();
     }
@@ -242,6 +283,15 @@ export class CombatManager {
     return this.enemies.length;
   }
 
+  /** Torpedoes of enemies in flight */
+  get enemyTorpedoCount(): number {
+    return this.torpedoPool.humonCount;
+  }
+
+  get activeEnemies(): readonly HumonShip[] {
+    return this.enemies;
+  }
+
   get activeStation(): ZylonStation | null {
     return this.station;
   }
@@ -251,7 +301,7 @@ export class CombatManager {
     if (this.enemies.length === 0) return null;
     let minDist = Infinity;
     for (const enemy of this.enemies) {
-      const dist = enemy.position.length();
+      const dist = this.sector.toWorld(enemy.position).length();
       if (dist < minDist) minDist = dist;
     }
     return minDist;

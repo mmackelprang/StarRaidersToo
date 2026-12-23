@@ -13,9 +13,9 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Constants } from '@/core/Constants';
+import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { randRange } from '@/utils/MathUtils';
 
 export class StarfieldManager {
@@ -24,7 +24,7 @@ export class StarfieldManager {
 
   constructor(
     private scene: Scene,
-    private sectorObjectsNode: TransformNode,
+    private sector: SectorObjectsNode,
   ) {
     // Background starfield sphere (radius 1200, opacity 0.6)
     this.backgroundSphere = MeshBuilder.CreateSphere(
@@ -38,7 +38,10 @@ export class StarfieldManager {
     bgMaterial.disableLighting = true;
     bgMaterial.alpha = 0.6;
     this.backgroundSphere.material = bgMaterial;
-    this.backgroundSphere.parent = sectorObjectsNode;
+    // Drawn before everything else that is transparent. By its centre, which is the player, it would come last and
+    // darken the light of beams behind it
+    this.backgroundSphere.alphaIndex = 0;
+    this.backgroundSphere.parent = sector.node;
 
     // Create 100 individual star sprites
     this.createStars();
@@ -61,31 +64,33 @@ export class StarfieldManager {
         randRange(-50, 50),
         randRange(-500, 500),
       );
-      star.parent = this.sectorObjectsNode;
+      star.parent = this.sector.node;
       this.stars.push(star);
     }
   }
 
   /**
    * Update star positions each frame based on ship speed.
-   * Stars drift toward the camera (positive Z) and reset when out of bounds.
+   * Stars drift toward the player (positive Z in the player's view, however the sector is turned)
+   * and reset when out of bounds.
    * Ported from ZylonGameViewController.updateStars().
    */
   updateStars(currentSpeed: number): void {
-    const moveDelta = currentSpeed * Constants.starMoveDivider;
+    const move = this.sector.toLocal(new Vector3(0, 0, currentSpeed * Constants.starMoveDivider));
+    const toWorld = this.sector.node.getWorldMatrix(); // toLocal() has just computed it
+    const seen = new Vector3();
 
     for (const star of this.stars) {
-      star.position.z += moveDelta;
+      star.position.addInPlace(move);
+      Vector3.TransformCoordinatesToRef(star.position, toWorld, seen);
 
       // Reset stars that move out of bounds
       if (
-        star.position.z > 400 ||
-        star.position.y > 250 ||
-        star.position.y < -250
+        seen.z > 400 ||
+        seen.y > 250 ||
+        seen.y < -250
       ) {
-        star.position.z = randRange(-600, -400);
-        star.position.x = randRange(-50, 50);
-        star.position.y = randRange(-50, 50);
+        star.position = this.sector.toLocal(new Vector3(randRange(-200, 200), randRange(-200, 200), randRange(-600, -400)));
       }
     }
   }

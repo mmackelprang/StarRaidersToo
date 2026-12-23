@@ -1,13 +1,16 @@
 /**
  * Gamepad controller input via the Gamepad API.
- * Ported from ZylonGameViewController processGameControllerInput() lines 88-246.
+ * Ported from processGameControllerInput() in UtilityFunctions.swift. As there, it has no button for speed, target, warp or
+ * tactical display.
  *
  * Button mapping:
  *   LStick = steer (÷40), RT/A = fire, LT = shields,
- *   B = toggle view, LB = galactic map
+ *   B = toggle view, LB = galactic map, Start = pause (not on iOS)
  *
- * Hides touch joystick when a gamepad is connected.
+ * Game hides joystick and touch buttons while a gamepad is connected.
  */
+
+import type { Commands } from '@/input/Commands';
 
 /** Gamepad axis scaling factor (matches iOS leftThumbstick ÷ 40) */
 const GAMEPAD_STICK_DIVISOR = 40;
@@ -22,90 +25,89 @@ const BUTTON = {
   RB: 5,
   LT: 6,
   RT: 7,
+  START: 9,
 } as const;
 
-export interface GamepadActions {
-  onFire(): void;
-  onToggleShields(): void;
-  onToggleView(): void;
-  onToggleGalacticMap(): void;
-}
+/** Below this the stick counts as centred */
+const DEADZONE = 0.1;
+
+export type GamepadCommands = Pick<Commands, 'fire' | 'toggleShields' | 'toggleView' | 'toggleMap' | 'togglePause'>;
 
 export class GamepadController {
-  private actions: GamepadActions;
-  private connected = false;
+  private connected: boolean;
   private prevButtons = new Map<number, boolean>();
   private onConnectCallback: (() => void) | null = null;
   private onDisconnectCallback: (() => void) | null = null;
+  private listeners = new AbortController();
 
-  private connectHandler: (e: GamepadEvent) => void;
-  private disconnectHandler: (e: GamepadEvent) => void;
+  constructor(private readonly commands: GamepadCommands) {
+    // The browser reports a gamepad once a page, so a second game must look for itself
+    const gp = this.getGamepad();
+    this.connected = gp !== null;
+    // Pressed for the screen before, not for this game
+    gp?.buttons.forEach(({ pressed }, index) => this.prevButtons.set(index, pressed));
 
-  constructor(actions: GamepadActions) {
-    this.actions = actions;
-
-    this.connectHandler = (e) => {
+    const { signal } = this.listeners;
+    window.addEventListener('gamepadconnected', (e) => {
       if (e.gamepad.mapping === 'standard') {
         this.connected = true;
         this.onConnectCallback?.();
       }
-    };
-
-    this.disconnectHandler = () => {
+    }, { signal });
+    window.addEventListener('gamepaddisconnected', () => {
+      if (this.getGamepad()) return; // It was another one
       this.connected = false;
       this.onDisconnectCallback?.();
-    };
-
-    window.addEventListener('gamepadconnected', this.connectHandler);
-    window.addEventListener('gamepaddisconnected', this.disconnectHandler);
-  }
-
-  onConnect(cb: () => void): void {
-    this.onConnectCallback = cb;
-  }
-
-  onDisconnect(cb: () => void): void {
-    this.onDisconnectCallback = cb;
+    }, { signal });
   }
 
   get isConnected(): boolean {
     return this.connected;
   }
 
+  /** Called at once if a gamepad is already connected */
+  onConnect(cb: () => void): void {
+    this.onConnectCallback = cb;
+    if (this.connected) cb();
+  }
+
+  onDisconnect(cb: () => void): void {
+    this.onDisconnectCallback = cb;
+  }
+
   /** Get the current gamepad (if any) */
   private getGamepad(): Gamepad | null {
-    const gamepads = navigator.getGamepads();
-    for (const gp of gamepads) {
-      if (gp && gp.mapping === 'standard') return gp;
+    try {
+      // Missing in some browsers on plain http addresses, whatever the types say
+      for (const gp of navigator.getGamepads?.() ?? []) {
+        // While a browser tells of the end of one, it may still list it
+        if (gp && gp.connected !== false && gp.mapping === 'standard') return gp;
+      }
+    } catch {
+      // Forbidden, for example in a frame of another site
     }
     return null;
   }
 
   /**
-   * Poll gamepad state. Call once per frame.
-   * Returns stick axes for steering.
+   * Poll gamepad state. Call once in every frame, or a press is missed.
+   * Returns the stick for steering, as InputManager does: xThrust is pitch, up positive, yThrust is yaw.
    */
   poll(): { xThrust: number; yThrust: number } {
     const gp = this.getGamepad();
     if (!gp) return { xThrust: 0, yThrust: 0 };
 
     // Process button presses (edge-triggered)
-    this.checkButton(gp, BUTTON.A, () => this.actions.onFire());
-    this.checkButton(gp, BUTTON.RT, () => this.actions.onFire());
-    this.checkButton(gp, BUTTON.LT, () => this.actions.onToggleShields());
-    this.checkButton(gp, BUTTON.B, () => this.actions.onToggleView());
-    this.checkButton(gp, BUTTON.LB, () => this.actions.onToggleGalacticMap());
+    this.checkButton(gp, BUTTON.A, () => this.commands.fire());
+    this.checkButton(gp, BUTTON.RT, () => this.commands.fire());
+    this.checkButton(gp, BUTTON.LT, () => this.commands.toggleShields());
+    this.checkButton(gp, BUTTON.B, () => this.commands.toggleView());
+    this.checkButton(gp, BUTTON.LB, () => this.commands.toggleMap());
+    this.checkButton(gp, BUTTON.START, () => this.commands.togglePause());
 
-    // Left stick axes (÷40, matching iOS)
-    const rawX = gp.axes[0] ?? 0;
-    const rawY = gp.axes[1] ?? 0;
-
-    // Apply deadzone
-    const deadzone = 0.1;
-    const x = Math.abs(rawX) > deadzone ? rawX / GAMEPAD_STICK_DIVISOR : 0;
-    const y = Math.abs(rawY) > deadzone ? rawY / GAMEPAD_STICK_DIVISOR : 0;
-
-    return { xThrust: x, yThrust: -y }; // Invert Y (gamepad Y is down-positive)
+    const thrust = (axis: number) => (Math.abs(axis) > DEADZONE ? axis / GAMEPAD_STICK_DIVISOR : 0);
+    // The second axis is positive when the stick is pulled down
+    return { xThrust: thrust(-(gp.axes[1] ?? 0)), yThrust: thrust(gp.axes[0] ?? 0) };
   }
 
   /** Edge-detect: fire action only on press, not hold */
@@ -120,7 +122,6 @@ export class GamepadController {
   }
 
   dispose(): void {
-    window.removeEventListener('gamepadconnected', this.connectHandler);
-    window.removeEventListener('gamepaddisconnected', this.disconnectHandler);
+    this.listeners.abort();
   }
 }

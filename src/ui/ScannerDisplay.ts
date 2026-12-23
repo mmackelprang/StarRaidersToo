@@ -2,17 +2,51 @@
  * Mini radar display with rotating beam and enemy blips.
  * Ported from Scanner.swift.
  *
- * The scanner is a small circular radar in the bottom-left of the screen.
+ * The scanner is a small circular radar in the bottom-left of the screen. It looks down on the ship in the
+ * middle: ahead is up, in the aft view too.
  * A beam rotates 360 degrees in 1.5 seconds.
- * Enemy blips appear as dots scaled from world position (x/100, y/90, z/90).
+ * Enemy blips appear as dots scaled from world position (x/100, z/90). Those farther away stay on the rim.
  * Color: yellow (off-screen) or red (on-screen).
  */
 
+import type { Camera } from '@babylonjs/core/Cameras/camera';
+import { Frustum } from '@babylonjs/core/Maths/math.frustum';
+import type { Plane } from '@babylonjs/core/Maths/math.plane';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { HumonShip } from '@/entities/HumonShip';
+import type { SectorObjectsNode } from '@/scene/SectorObjectsNode';
+
+/** Cross and range ring: easy to see, but darker than the beam and the dots */
+const GRID = '#008c00';
+
 export interface ScannerTarget {
+  /** Where the player sees it: x is right, negative z is ahead */
   worldX: number;
-  worldY: number;
   worldZ: number;
+  /** On the screen, at least in part */
   isVisible: boolean;
+}
+
+/** What the scanner shows. As on iOS that is the enemies only, not a starbase. `camera` is that of the player's view */
+export function scannerTargets(enemies: readonly HumonShip[], sector: SectorObjectsNode, camera: Camera): ScannerTarget[] {
+  // getTransformationMatrix() uses these as they are, and a camera that never drew has none yet
+  camera.getViewMatrix();
+  camera.getProjectionMatrix();
+  const view = Frustum.GetPlanes(camera.getTransformationMatrix());
+  return enemies.map((enemy) => {
+    const { x, z } = sector.toWorld(enemy.position);
+    return { worldX: x, worldZ: z, isVisible: isInView(enemy, view) };
+  });
+}
+
+/** Call it after sector.toWorld(), which brings the matrix of the sector up to date */
+function isInView(enemy: HumonShip, view: Plane[]): boolean {
+  enemy.computeWorldMatrix(true);
+  return enemy.getChildMeshes().some((mesh) => {
+    mesh.computeWorldMatrix(true);
+    // By its box, as on iOS. The spheres that meshes use by default reach far beyond the wings
+    return mesh.getBoundingInfo().isInFrustum(view, AbstractMesh.CULLINGSTRATEGY_STANDARD);
+  });
 }
 
 export class ScannerDisplay {
@@ -30,14 +64,15 @@ export class ScannerDisplay {
 
   constructor(parentElement: HTMLElement) {
     this.container = document.createElement('div');
+    this.container.className = 'scanner-display';
     Object.assign(this.container.style, {
       position: 'absolute',
-      bottom: '50px',
-      left: '10px',
+      bottom: 'calc(185px + var(--safe-bottom))', // Above the joystick
+      left: 'calc(10px + var(--safe-left))',
       width: `${ScannerDisplay.SIZE}px`,
       height: `${ScannerDisplay.SIZE}px`,
       zIndex: '25',
-      pointerEvents: 'none',
+      touchAction: 'none',
       display: 'none',
     });
 
@@ -48,6 +83,11 @@ export class ScannerDisplay {
 
     this.container.appendChild(this.canvas);
     parentElement.appendChild(this.container);
+  }
+
+  /** For onHiddenTaps() */
+  get element(): HTMLElement {
+    return this.container;
   }
 
   updateTargets(targets: ScannerTarget[]): void {
@@ -79,14 +119,15 @@ export class ScannerDisplay {
     ctx.stroke();
 
     // Grid lines
-    ctx.strokeStyle = 'rgba(0, 60, 0, 0.5)';
-    ctx.lineWidth = 0.5;
+    ctx.strokeStyle = GRID;
+    ctx.lineWidth = 1;
     // Crosshair
     ctx.beginPath();
-    ctx.moveTo(cx - r, cy);
-    ctx.lineTo(cx + r, cy);
-    ctx.moveTo(cx, cy - r);
-    ctx.lineTo(cx, cy + r);
+    // Half a pixel aside, or each line would be two pale ones
+    ctx.moveTo(cx - r, cy + 0.5);
+    ctx.lineTo(cx + r, cy + 0.5);
+    ctx.moveTo(cx + 0.5, cy - r);
+    ctx.lineTo(cx + 0.5, cy + r);
     ctx.stroke();
     // Range ring
     ctx.beginPath();
@@ -106,30 +147,22 @@ export class ScannerDisplay {
     // Blips
     for (const target of this.targets) {
       // Scale world position to scanner coordinates
-      const bx = cx + (target.worldX / 100) * r;
-      const by = cy - (target.worldZ / 90) * r; // Z maps to vertical on scanner
-
-      // Clamp to scanner bounds
-      const dx = bx - cx;
-      const dy = by - cy;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > r) continue;
+      const x = target.worldX / 100;
+      const y = target.worldZ / 90; // Ahead is negative z, and up on a canvas is negative y
+      const scale = r / Math.max(1, Math.hypot(x, y));
 
       ctx.beginPath();
-      ctx.arc(bx, by, 3, 0, 2 * Math.PI);
+      ctx.arc(cx + x * scale, cy + y * scale, 3, 0, 2 * Math.PI);
       ctx.fillStyle = target.isVisible ? '#ff3333' : '#ffff00';
       ctx.fill();
     }
   }
 
-  show(): void {
-    this.visible = true;
-    this.container.style.display = 'block';
-  }
-
-  hide(): void {
-    this.visible = false;
-    this.container.style.display = 'none';
+  /** Hidden, it forgets its targets */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+    this.container.style.display = visible ? 'block' : 'none';
+    if (!visible) this.targets = [];
   }
 
   get isVisible(): boolean {

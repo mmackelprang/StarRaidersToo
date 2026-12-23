@@ -12,6 +12,7 @@ import { HumonShip } from '@/entities/HumonShip';
 import { ZylonStation } from '@/entities/ZylonStation';
 import { TorpType } from '@/core/types';
 import { TorpedoPool } from '@/combat/TorpedoPool';
+import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 
 export interface CollisionEvent {
   type: 'playerHit' | 'enemyHit' | 'stationHit';
@@ -28,13 +29,20 @@ export class CollisionHandler {
   /**
    * Check for collisions between torpedoes and targets.
    * Returns collision events for the CombatManager to process.
+   * A torpedo hits one target at most. An enemy or the station is hit by one torpedo at most, and others fly on. The
+   * player can be hit by several.
+   * Torpedoes have world positions, enemies and the station have positions in the sector.
    */
   checkCollisions(
     torpedoPool: TorpedoPool,
     enemies: HumonShip[],
     station: ZylonStation | null,
+    sector: SectorObjectsNode,
   ): CollisionEvent[] {
     const events: CollisionEvent[] = [];
+    const enemyPositions = enemies.map((enemy) => sector.toWorld(enemy.position));
+    const stationPosition = station && sector.toWorld(station.position);
+    const alreadyHit = new Set<HumonShip | ZylonStation>();
 
     for (const torp of torpedoPool.activeTorpedoes) {
       if (torp.torpType === TorpType.Humon) {
@@ -45,19 +53,17 @@ export class CollisionHandler {
         }
       } else {
         // Zylon torpedo → check against enemies and station
-        for (const enemy of enemies) {
-          const dist = Vector3.Distance(torp.position, enemy.position);
-          if (dist < ENEMY_HIT_RADIUS) {
-            events.push({ type: 'enemyHit', torpedo: torp, target: enemy });
-            break; // One torpedo can only hit one target
-          }
-        }
-
-        if (station) {
-          const dist = Vector3.Distance(torp.position, station.position);
-          if (dist < STATION_HIT_RADIUS) {
-            events.push({ type: 'stationHit', torpedo: torp, target: station });
-          }
+        const enemy = enemies.find((candidate, i) =>
+          !alreadyHit.has(candidate) && Vector3.Distance(torp.position, enemyPositions[i]) < ENEMY_HIT_RADIUS);
+        if (enemy) {
+          alreadyHit.add(enemy);
+          events.push({ type: 'enemyHit', torpedo: torp, target: enemy });
+        } else if (
+          station && stationPosition && !alreadyHit.has(station) &&
+          Vector3.Distance(torp.position, stationPosition) < STATION_HIT_RADIUS
+        ) {
+          alreadyHit.add(station);
+          events.push({ type: 'stationHit', torpedo: torp, target: station });
         }
       }
     }

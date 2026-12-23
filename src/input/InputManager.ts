@@ -1,26 +1,27 @@
 /**
- * Unified input facade — combines joystick, keyboard (dev), and future gamepad.
+ * Steering: combines joystick, keys and gamepad stick.
  * Feeds xThrust/yThrust to the SectorObjectsNode for ship rotation.
  *
- * Keyboard controls (for development, not in original game):
- *   WASD / Arrow keys = ship steering
- *   Space = placeholder for fire
+ * WASD and the arrow keys steer (not in the original game). KeyBindings has the other keys.
  *
  * Uses e.code (physical key position) instead of e.key so that an active IME
  * on Windows (where e.key becomes "Process" for character keys) cannot break WASD.
  */
 
 import { JoystickController } from '@/input/JoystickController';
+import { createShortcutFilter } from '@/input/Modifiers';
 
-export interface InputState {
+/** xThrust is pitch, up positive. yThrust is yaw, right positive */
+export interface Thrust {
   xThrust: number;
   yThrust: number;
-  invertedAxis: boolean;
 }
 
 export class InputManager {
   private joystick: JoystickController;
   private codesDown = new Set<string>();
+  private listeners = new AbortController();
+  /** Turns the pitch around, whatever device it comes from */
   invertedAxis = false;
 
   /** Keyboard thrust magnitude (matches joystick feel) */
@@ -29,23 +30,28 @@ export class InputManager {
   constructor(parentElement: HTMLElement) {
     this.joystick = new JoystickController(parentElement);
 
-    window.addEventListener('keydown', (e) => this.codesDown.add(e.code));
-    window.addEventListener('keyup', (e) => this.codesDown.delete(e.code));
-    window.addEventListener('blur', () => this.codesDown.clear());
+    const { signal } = this.listeners;
+    const isShortcut = createShortcutFilter();
+    window.addEventListener('keydown', (e) => {
+      // macOS does not tell that a key comes up while Cmd is down. One that is still held afterwards repeats
+      const belongsToBrowser = isShortcut(e);
+      if (e.key === 'Meta') this.codesDown.clear();
+      else if (!belongsToBrowser) this.codesDown.add(e.code);
+    }, { signal });
+    window.addEventListener('keyup', (e) => this.codesDown.delete(e.code), { signal });
+    window.addEventListener('blur', () => this.codesDown.clear(), { signal });
   }
 
   /**
    * Get current input state. Called every frame.
-   * Combines joystick and keyboard input.
+   * Adds joystick, keys and the stick of the gamepad.
    */
-  getInput(): InputState {
-    let xThrust = 0;
-    let yThrust = 0;
+  getInput(gamepad: Thrust = { xThrust: 0, yThrust: 0 }): Thrust {
+    let { xThrust, yThrust } = gamepad;
 
-    // Joystick input (primary)
     if (this.joystick.displacement > 0) {
-      xThrust = this.invertedAxis ? this.joystick.invertedXThrust : this.joystick.xThrust;
-      yThrust = this.joystick.yThrust;
+      xThrust += this.joystick.xThrust;
+      yThrust += this.joystick.yThrust;
     }
 
     // Keyboard input (additive) — uses e.code for IME resilience
@@ -62,24 +68,31 @@ export class InputManager {
       yThrust += InputManager.KB_THRUST;
     }
 
-    return { xThrust, yThrust, invertedAxis: this.invertedAxis };
+    return { xThrust: this.invertedAxis ? 0 - xThrust : xThrust, yThrust };
   }
 
-  get joystickController(): JoystickController {
-    return this.joystick;
+  /** For when others keep the keyboard events to themselves, so that a key could come up unheard. One still held repeats */
+  releaseKeys(): void {
+    this.codesDown.clear();
   }
 
-  /** Hide touch joystick (when gamepad connects) */
+  /** Not the keys: in a pause this still hears when they come up */
+  releaseJoystick(): void {
+    this.joystick.release();
+  }
+
+  /** Lets go of it too */
   hideJoystick(): void {
     this.joystick.hide();
   }
 
-  /** Show touch joystick (when gamepad disconnects) */
   showJoystick(): void {
     this.joystick.show();
   }
 
   dispose(): void {
+    this.listeners.abort();
+    this.codesDown.clear();
     this.joystick.dispose();
   }
 }

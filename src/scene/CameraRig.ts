@@ -53,6 +53,11 @@ export class CameraRig {
     return this.activeMode;
   }
 
+  /** The camera of the player's view. The active camera of the scene may be that of the object viewer */
+  get viewCamera(): FreeCamera {
+    return this.activeMode === ViewMode.AftView ? this.rearCamera : this.forwardCamera;
+  }
+
   setMode(mode: ViewMode): void {
     this.activeMode = mode;
     switch (mode) {

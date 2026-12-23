@@ -10,17 +10,24 @@ import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { CameraRig } from '@/scene/CameraRig';
 import { WarpEffect } from '@/scene/WarpEffect';
 import { ZylonShip } from '@/entities/ZylonShip';
-import { InputManager } from '@/input/InputManager';
+import { Commands } from '@/input/Commands';
+import { InputManager, Thrust } from '@/input/InputManager';
+import { bindKeys } from '@/input/KeyBindings';
+import { onHiddenTaps, onHiddenWord } from '@/input/HiddenSwitch';
 import { ViewModeManager } from '@/ui/ViewModeManager';
 import { HudOverlay } from '@/ui/HudOverlay';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
-import { ScannerDisplay } from '@/ui/ScannerDisplay';
+import { ScannerDisplay, scannerTargets } from '@/ui/ScannerDisplay';
 import { TacticalDisplay } from '@/ui/TacticalDisplay';
+import { EnemyMarks } from '@/ui/EnemyMarks';
 import { HelpOverlay } from '@/ui/HelpOverlay';
+import { LoadingScreen } from '@/ui/LoadingScreen';
 import { AlertSystem } from '@/ui/AlertSystem';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { CombatManager } from '@/combat/CombatManager';
 import { EntitySpawner } from '@/scene/EntitySpawner';
+import { RepairBeam } from '@/scene/RepairBeam';
+import { sightings, type Sighting } from '@/scene/Sight';
 import { Difficulty, difficultyScalar, ViewMode } from '@/core/types';
 import { GameStateManager } from '@/core/GameStateManager';
 import { END_GAME_CAUSES } from '@/core/RankCalculator';
@@ -30,15 +37,29 @@ import { PhotonSoundPool } from '@/audio/PhotonSoundPool';
 import { SoundEffects } from '@/audio/SoundEffects';
 import { VoiceAnnouncer } from '@/audio/VoiceAnnouncer';
 import { WarpSoundSequence } from '@/audio/WarpSoundSequence';
-import { preloadAllAudio } from '@/audio/AudioPreloader';
+import { EFFECTS, MUSIC, loadAudio, preloadAudio, warnOfMissing } from '@/audio/AudioPreloader';
 import { GamepadController } from '@/input/GamepadController';
-import { GalacticMap3D } from '@/ui/GalacticMap3D';
+import { TouchControls } from '@/input/TouchControls';
+import { Explosions } from '@/particles/ExplosionEffect';
+import { prepareParticles } from '@/particles/GameParticles';
 import { PostProcessing } from '@/scene/PostProcessing';
 import { HapticFeedback } from '@/core/HapticFeedback';
 import { TroopMovementManager } from '@/galaxy/TroopMovementManager';
 import { PerformanceMonitor } from '@/core/PerformanceMonitor';
 import { SectorGridType } from '@/core/types';
-import { radiansToDegrees, randIntRange } from '@/utils/MathUtils';
+import { randIntRange } from '@/utils/MathUtils';
+import { ModelLibrary } from '@/models/ModelLibrary';
+import { prepareTorpedoes } from '@/models/TorpedoModel';
+import { ObjectViewer } from '@/ui/ObjectViewer';
+import { PauseOverlay } from '@/ui/PauseOverlay';
+import { FinalFlash } from '@/ui/FinalFlash';
+import { FlashLimit } from '@/ui/FlashLimit';
+import { MessageDisplay } from '@/ui/MessageDisplay';
+import { GameClock } from '@/core/GameClock';
+
+/** iOS: gridWarp(). The sector fills some time after the arrival */
+const WARP_SECONDS = 6;
+const SECONDS_UNTIL_POPULATED = 1;
 
 export class Game {
   private ctx: SceneContext;
@@ -47,70 +68,120 @@ export class Game {
   private cameraRig!: CameraRig;
   private warpEffect!: WarpEffect;
   private ship!: ZylonShip;
+  private commands!: Commands;
   private inputManager!: InputManager;
   private viewModeManager!: ViewModeManager;
   private hud!: HudOverlay;
   private galacticMapOverlay!: GalacticMapOverlay;
   private scannerDisplay!: ScannerDisplay;
   private tacticalDisplay!: TacticalDisplay;
+  /** Null until god mode is switched on */
+  private enemyMarks: EnemyMarks | null = null;
   private helpOverlay!: HelpOverlay;
   private alertSystem!: AlertSystem;
   private galaxyModel!: GalaxyMapModel;
   private combatManager!: CombatManager;
   private entitySpawner!: EntitySpawner;
+  private repairBeam: RepairBeam | null = null;
+  private explosions!: Explosions;
   private stateManager: GameStateManager;
-  private audioManager!: AudioManager;
+  private audioManager: AudioManager;
   private engineSound!: EngineSound;
   private photonSoundPool!: PhotonSoundPool;
   private soundEffects!: SoundEffects;
   private voiceAnnouncer!: VoiceAnnouncer;
   private warpSoundSequence!: WarpSoundSequence;
   private gamepadController!: GamepadController;
-  private galacticMap3D!: GalacticMap3D;
+  private touchControls!: TouchControls;
+  /** The player has a finger, not a mouse. It may change, as when a tablet gets a keyboard */
+  private touchScreen!: MediaQueryList;
   private postProcessing!: PostProcessing;
   private troopMovement!: TroopMovementManager;
+  private objectViewer!: ObjectViewer;
+  private loadingScreen: LoadingScreen;
+  private pauseOverlay!: PauseOverlay;
+  private finalFlash!: FinalFlash;
+  private messages!: MessageDisplay;
   private perfMonitor: PerformanceMonitor;
+  private clock = new GameClock();
 
+  /** Every listener of this object on the window ends with it */
+  private listeners = new AbortController();
+
+  /** False while the sounds are loading. Until then only the scene and the loading screen exist */
+  private isSetUp = false;
   private gameOver = false;
-  private paused = false;
+  /** By P or a hidden tab. The object viewer stops the game on its own, see `paused` */
+  private pausedByPlayer = false;
   private lastFrameTime = 0;
   private onGameEnd: ((cause: string, occupiedRatio: number, diffScalar: number) => void) | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
-    options?: {
+    options: {
+      /** That of the page. It outlives the game */
+      audioManager: AudioManager;
       stateManager?: GameStateManager;
       onGameEnd?: (cause: string, occupiedRatio: number, diffScalar: number) => void;
+      /** Something broke while the game was set up. It will never run, and somebody must dispose of it */
+      onFailure: (error: unknown) => void;
     },
   ) {
-    this.stateManager = options?.stateManager ?? new GameStateManager();
-    this.onGameEnd = options?.onGameEnd ?? null;
+    this.audioManager = options.audioManager;
+    this.stateManager = options.stateManager ?? new GameStateManager();
+    this.onGameEnd = options.onGameEnd ?? null;
     this.perfMonitor = new PerformanceMonitor();
     this.ctx = createScene(canvas);
-    this.init();
+    // Compiled while the sounds load, so that the first shot does not make the game stutter
+    prepareTorpedoes(this.ctx.scene);
+    prepareParticles(this.ctx.scene);
+    this.loadingScreen = new LoadingScreen(this.parentElement);
+    this.init().catch((error: unknown) => {
+      if (!this.listeners.signal.aborted) options.onFailure(error);
+    });
   }
 
   private async init(): Promise<void> {
-    await this.setupAudio();
+    await this.loadSounds();
+    if (this.listeners.signal.aborted) return; // Closed meanwhile
+    this.isSetUp = true;
+    this.setupAudio();
     this.setupScene();
     this.setupInput();
     this.setupUI();
+    this.setupControls();
     this.setupPostProcessing();
     this.startGameLoop();
+    this.pauseIfHidden(); // Hidden while the sounds were loading
+    // In the background, and only now, so that the start does not wait for them. Without them ships have simple shapes
+    void ModelLibrary.load(this.ctx.scene);
+  }
+
+  private get parentElement(): HTMLElement {
+    return this.ctx.canvas.parentElement!;
+  }
+
+  private get paused(): boolean {
+    return this.pausedByPlayer || this.objectViewer.isActive;
   }
 
   private get difficulty(): Difficulty {
     return this.stateManager.settings.difficulty;
   }
 
-  private async setupAudio(): Promise<void> {
-    this.audioManager = new AudioManager();
-    await preloadAllAudio(this.audioManager);
+  /** Effects and voices. The music comes when it comes */
+  private async loadSounds(): Promise<void> {
+    this.audioManager.getContext(); // Allowed, because it took a click to get here
+    void loadAudio(this.audioManager, MUSIC).then(warnOfMissing);
+    warnOfMissing(await preloadAudio(this.audioManager, EFFECTS, (done, total) => this.loadingScreen.update(done, total)));
+  }
+
+  private setupAudio(): void {
     this.engineSound = new EngineSound(this.audioManager);
     this.photonSoundPool = new PhotonSoundPool(this.audioManager);
     this.soundEffects = new SoundEffects(this.audioManager);
-    this.voiceAnnouncer = new VoiceAnnouncer(this.audioManager);
-    this.warpSoundSequence = new WarpSoundSequence(this.audioManager);
+    this.voiceAnnouncer = new VoiceAnnouncer(this.audioManager, this.clock);
+    this.warpSoundSequence = new WarpSoundSequence(this.audioManager, this.clock);
   }
 
   private setupScene(): void {
@@ -130,9 +201,10 @@ export class Game {
 
     // View mode manager
     this.viewModeManager = new ViewModeManager(this.cameraRig);
+    this.viewModeManager.onModeChange(() => this.enemyMarks?.clear()); // In the other view they need not glide
 
     // Create starfield attached to sectorObjectsNode
-    this.starfieldManager = new StarfieldManager(scene, this.sectorObjects.node);
+    this.starfieldManager = new StarfieldManager(scene, this.sectorObjects);
 
     // Warp tunnel effect
     this.warpEffect = new WarpEffect(scene);
@@ -140,39 +212,64 @@ export class Game {
     // Galaxy model
     this.galaxyModel = new GalaxyMapModel(difficultyScalar(this.difficulty));
 
+    this.explosions = new Explosions(scene, this.sectorObjects);
+
     // Combat system
-    this.combatManager = new CombatManager(scene, this.sectorObjects.node, {
+    this.combatManager = new CombatManager(scene, this.sectorObjects, {
       onPlayerDestroyed: (cause) => {
         HapticFeedback.oldSchool();
         this.endGame(cause === 'energy'
           ? END_GAME_CAUSES.energyDepleted
           : END_GAME_CAUSES.playerDestroyed);
       },
-      onEnemyDestroyed: (enemy) => {
+      onEnemyDestroyed: (enemy, at) => {
+        // Another torpedo may have ended the game in the same step
+        if (!this.gameOver) this.explosions.ship(at);
         this.soundEffects.explosion();
         HapticFeedback.error();
-        this.galaxyModel.map[this.ship.currentSectorNumber].numberOfSectorObjects -= 1;
-        if (this.galaxyModel.map[this.ship.currentSectorNumber].numberOfSectorObjects <= 0) {
-          this.galaxyModel.clearSector(this.ship.currentSectorNumber);
-        }
+        this.galaxyModel.removeShip(this.ship.currentSectorNumber, enemy.shipType);
       },
-      onStationDestroyed: () => {
+      onStationDestroyed: (_, at) => {
         this.galaxyModel.clearSector(this.ship.currentSectorNumber);
         this.soundEffects.explosion();
-        setTimeout(() => this.soundEffects.badIdea(), 1700);
+        this.checkForGameEnd(); // Now, or the last starbase would still get an alert
+        if (this.gameOver) return;
+        this.explosions.station(at);
+        if (this.entitySpawner.loseStation()) this.soundEffects.alert();
+        this.clock.after(1.7, () => this.soundEffects.badIdea(), 'sector');
       },
       onPlayerShieldHit: () => {
         this.hud.shieldFlash();
+        if (this.ship.godMode) {
+          if (this.ship.shieldsAreUp) this.soundEffects.shieldHit();
+          else this.soundEffects.hullHit(); // As zylonShipHitBy() on iOS
+          HapticFeedback.medium();
+          return; // Nothing has changed that the voice could tell
+        }
         this.soundEffects.shieldHit();
+        this.voiceAnnouncer.announceShields(this.ship.shieldStrength);
         HapticFeedback.medium();
       },
+      onShieldsFailed: () => this.alertSystem.activateAlert('SHIELD FAILURE!'),
       onSectorCleared: () => {
-        this.alertSystem.deactivateAlert();
+        if (this.gameOver) return; // The player died in the same step
+        this.soundEffects.enemyAlert();
         this.hud.updateEnemyIndicator(0);
       },
     });
 
-    this.entitySpawner = new EntitySpawner(this.combatManager);
+    this.entitySpawner = new EntitySpawner(this.combatManager, this.clock, {
+      onMessage: (text) => this.messages.show(text),
+      onBeam: (on) => {
+        this.repairBeam?.dispose();
+        const station = on && this.combatManager.activeStation;
+        this.repairBeam = station ? new RepairBeam(scene, station) : null;
+      },
+      onRepaired: () => {
+        this.alertSystem.deactivateAlert();
+        this.soundEffects.refuelComplete();
+      },
+    });
 
     // Troop movement manager
     this.troopMovement = new TroopMovementManager(difficultyScalar(this.difficulty));
@@ -188,149 +285,173 @@ export class Game {
     this.inputManager = new InputManager(document.body);
     this.inputManager.invertedAxis = this.stateManager.settings.invertedAxis;
 
-    // Keyboard shortcuts — use e.code (physical key) for IME resilience on Windows
-    window.addEventListener('keydown', (e) => {
-      switch (e.code) {
-        case 'KeyV':
-          this.viewModeManager.toggleForeAft();
-          this.soundEffects.beep();
-          break;
-        case 'KeyG':
-          this.toggleGalacticMap();
-          this.soundEffects.beep();
-          break;
-        case 'KeyH':
-          this.helpOverlay.toggle();
-          break;
-        case 'KeyT':
-          // Toggle tactical display
-          this.tacticalDisplay.toggle();
-          if (this.tacticalDisplay.engaged) {
-            this.scannerDisplay.show();
-          } else {
-            this.scannerDisplay.hide();
-          }
-          break;
-        case 'Space':
-          // Fire torpedo
-          if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-            const fired = this.combatManager.fireZylonTorpedo(
-              this.ship,
-              difficultyScalar(this.difficulty),
-              this.viewModeManager.currentMode,
-            );
-            if (fired) {
-              this.photonSoundPool.play();
-            } else {
-              this.photonSoundPool.playFail();
-            }
-          }
-          break;
-      }
+    this.commands = new Commands({
+      ship: this.ship,
+      view: this.viewModeManager,
+      sounds: this.soundEffects,
+      photonSounds: this.photonSoundPool,
+      isOver: () => this.gameOver,
+      isPaused: () => this.paused,
+      fireTorpedo: () => this.combatManager.fireZylonTorpedo(
+        this.ship,
+        difficultyScalar(this.difficulty),
+        this.viewModeManager.currentMode,
+        this.ship.godMode ? this.sightings() : [],
+      ),
+      toggleMap: () => this.toggleGalacticMap(),
+      moveTarget: (delta) => this.galacticMapOverlay.navigateByDelta(delta),
+      showTarget: () => this.updateGalacticMap(),
+      toggleTactical: () => {
+        this.ship.tacticalDisplayEngaged = !this.ship.tacticalDisplayEngaged;
+      },
+      startWarp: () => this.startWarp(),
+      pause: (on) => {
+        this.pausedByPlayer = on;
+        this.applyPause();
+      },
     });
+    document.addEventListener('visibilitychange', () => this.pauseIfHidden(), { signal: this.listeners.signal });
 
-    // Gamepad controller
-    this.gamepadController = new GamepadController({
-      onFire: () => {
-        if (!this.ship.isCurrentlyInWarp && !this.gameOver) {
-          const fired = this.combatManager.fireZylonTorpedo(
-            this.ship,
-            difficultyScalar(this.difficulty),
-            this.viewModeManager.currentMode,
-          );
-          if (fired) {
-            this.photonSoundPool.play();
-          } else {
-            this.photonSoundPool.playFail();
-          }
-        }
-      },
-      onToggleShields: () => {
-        this.ship.shieldsAreUp = !this.ship.shieldsAreUp;
-        if (this.ship.shieldsAreUp) {
-          this.soundEffects.shieldsUp();
-        } else {
-          this.soundEffects.shieldsDown();
-        }
-      },
-      onToggleView: () => {
-        this.viewModeManager.toggleForeAft();
-        this.soundEffects.beep();
-      },
-      onToggleGalacticMap: () => {
-        this.toggleGalacticMap();
-        this.soundEffects.beep();
-      },
-    });
+    onHiddenWord(() => this.toggleGodMode(), this.listeners.signal);
+    bindKeys(this.commands, {
+      toggleHelp: () => { if (!this.gameOver) this.helpOverlay.toggle(); },
+      toggleViewer: () => this.openObjectViewer(),
+    }, this.listeners.signal);
 
-    // Hide touch joystick when gamepad connects, show when disconnects
-    this.gamepadController.onConnect(() => {
-      this.inputManager.hideJoystick();
-    });
-    this.gamepadController.onDisconnect(() => {
-      this.inputManager.showJoystick();
-    });
+    this.gamepadController = new GamepadController(this.commands);
+  }
+
+  /** Joystick and touch buttons. After the UI, because it decides whether they are shown */
+  private setupControls(): void {
+    this.touchControls = new TouchControls(this.parentElement, this.commands);
+    this.touchScreen = window.matchMedia('(pointer: coarse)');
+    this.touchScreen.addEventListener('change', () => this.updateControls(), { signal: this.listeners.signal });
+    this.gamepadController.onConnect(() => this.updateControls());
+    this.gamepadController.onDisconnect(() => this.updateControls());
+    this.updateControls();
+  }
+
+  /** Show what there is to touch now. Call it whenever something changes that it asks for */
+  private updateControls(): void {
+    const isPlaying = !this.gameOver && !this.objectViewer.isActive;
+    const hasPad = this.gamepadController.isConnected;
+    const inFlight = isPlaying && !hasPad && this.viewModeManager.currentMode !== ViewMode.GalacticMap;
+
+    if (inFlight) this.inputManager.showJoystick();
+    else this.inputManager.hideJoystick();
+    if (inFlight && this.touchScreen.matches) this.touchControls.show();
+    else this.touchControls.hide();
+    // To go on is possible for everyone: a hidden tab pauses the game also for who has only a mouse
+    this.touchControls.setPause(
+      isPlaying && (this.pausedByPlayer || (this.touchScreen.matches && !hasPad)),
+      this.pausedByPlayer,
+    );
   }
 
   private setupUI(): void {
-    const parent = this.ctx.engine.getRenderingCanvas()!.parentElement!;
+    const parent = this.parentElement;
 
-    this.hud = new HudOverlay(parent);
+    const flashLimit = new FlashLimit();
+    this.hud = new HudOverlay(parent, flashLimit);
     this.scannerDisplay = new ScannerDisplay(parent);
+    onHiddenTaps(this.scannerDisplay.element, () => this.toggleGodMode(), this.listeners.signal);
     this.tacticalDisplay = new TacticalDisplay(parent);
-    this.alertSystem = new AlertSystem(parent);
-    this.helpOverlay = new HelpOverlay(parent);
+    this.alertSystem = new AlertSystem(parent, this.audioManager, () => this.voiceAnnouncer.speaks);
+    this.helpOverlay = new HelpOverlay(parent, () => this.inputManager.invertedAxis);
+    this.pauseOverlay = new PauseOverlay(parent);
+    this.finalFlash = new FinalFlash(parent, flashLimit);
+    this.messages = new MessageDisplay(parent, this.audioManager);
 
     this.galacticMapOverlay = new GalacticMapOverlay(parent, {
-      onTargetChanged: (sectorIndex) => {
-        this.ship.targetSectorNumber = sectorIndex;
-        this.galacticMapOverlay.updateDisplay(
-          this.galaxyModel,
-          this.ship.currentSectorNumber,
-          this.ship.targetSectorNumber,
-        );
-      },
-      onWarpRequested: () => this.initiateWarp(),
+      onTargetChanged: (sectorIndex) => this.commands.setTarget(sectorIndex),
+      mayChoose: () => this.commands.allowed.map,
+      onWarpRequested: () => this.commands.engageWarp(),
+      onShields: () => this.commands.toggleShields(),
+      onClose: () => this.commands.toggleMap(),
+      onDimensionChanged: () => this.soundEffects.beep(),
       onQuadrantSelected: (quadrant) => {
-        this.galacticMapOverlay.updateDisplay(
-          this.galaxyModel,
-          this.ship.currentSectorNumber,
-          this.ship.targetSectorNumber,
-        );
+        this.updateGalacticMap();
         // Announce quadrant name (matches iOS kohai.speak)
         if (quadrant) {
           const clipName = quadrant === 'alpha' ? 'AlphaSector'
             : quadrant === 'beta' ? 'BetaSector'
             : quadrant === 'gamma' ? 'GammaSector'
             : 'DeltaSector';
+          this.soundEffects.beep();
           this.soundEffects.playClip(clipName);
+        } else {
+          this.soundEffects.playClip('galacticMap'); // Without a beep: allQuads()
         }
       },
     });
 
-    // 3D galactic map overlay
-    this.galacticMap3D = new GalacticMap3D(parent);
-    this.galacticMap3D.setSectorSelectedCallback((sector) => {
-      this.ship.targetSectorNumber = sector;
-      this.soundEffects.beep();
-    });
+    // Object viewer (F10 test mode)
+    this.objectViewer = new ObjectViewer(parent, this.ctx.scene);
+    this.objectViewer.onExit = () => this.applyPause();
   }
 
   private setupPostProcessing(): void {
-    const canvas = this.ctx.engine.getRenderingCanvas()!;
-    this.postProcessing = new PostProcessing(
-      canvas, this.ctx.scene, this.cameraRig.forwardCamera,
-    );
+    this.postProcessing = new PostProcessing(this.ctx.engine.getRenderingCanvas()!);
+  }
+
+  /**
+   * A wish of the owner that players are not told about. The ship and all starbases take no harm and energy never falls, so
+   * the game can only be won. Marks and arrows show the enemies, and torpedoes follow them.
+   */
+  private toggleGodMode(): void {
+    if (this.gameOver) return;
+    const on = !this.ship.godMode;
+    this.ship.godMode = on;
+    this.galaxyModel.starbasesAreSafe = on;
+    this.hud.setGodMode(on);
+    this.soundEffects.godMode(on);
+    if (on) {
+      this.enemyMarks ??= new EnemyMarks(this.parentElement);
+    } else {
+      this.combatManager.releaseTorpedoes();
+      this.enemyMarks?.clear();
+    }
+  }
+
+  private sightings(): Sighting[] {
+    return sightings(this.combatManager.activeEnemies, this.sectorObjects, this.cameraRig.viewCamera);
+  }
+
+  /** The viewer closes itself: while it is open, it keeps all keys from the game */
+  private openObjectViewer(): void {
+    if (this.gameOver || this.paused) return;
+    // The blur of a warp, the map and the help would lie over the viewer
+    if (!this.commands.allowed.fly || this.helpOverlay.visible) {
+      this.soundEffects.torpedoFail();
+      return;
+    }
+    this.objectViewer.enter();
+    this.inputManager.releaseKeys();
+    this.applyPause();
+  }
+
+  /** Coming back does not go on by itself: the player presses P when ready */
+  private pauseIfHidden(): void {
+    if (document.hidden) this.commands.pause();
+  }
+
+  /** Bring everything in line with `paused` */
+  private applyPause(): void {
+    this.clock.paused = this.paused;
+    this.audioManager.paused = this.paused;
+    this.messages.paused = this.paused;
+    this.hud.covered = this.objectViewer.isActive;
+    this.messages.covered = this.objectViewer.isActive;
+    this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
+    // Whoever lifts the finger during the pause may do it where the browser does not tell
+    if (this.paused) this.inputManager.releaseJoystick();
+    this.updateControls();
   }
 
   private toggleGalacticMap(): void {
     this.viewModeManager.toggleGalacticMap();
     if (this.viewModeManager.currentMode === ViewMode.GalacticMap) {
-      this.galacticMapOverlay.updateDisplay(
-        this.galaxyModel,
-        this.ship.currentSectorNumber,
-        this.ship.targetSectorNumber,
-      );
+      this.updateGalacticMap();
       this.galacticMapOverlay.show();
       this.hud.hide();
       this.helpOverlay.hide();
@@ -339,16 +460,23 @@ export class Game {
       this.galacticMapOverlay.hide();
       this.hud.show();
     }
+    this.updateControls();
+  }
+
+  private updateGalacticMap(): void {
+    this.galacticMapOverlay.updateDisplay(
+      this.galaxyModel,
+      this.ship.currentSectorNumber,
+      this.ship.targetSectorNumber,
+    );
   }
 
   /**
-   * Initiate warp travel to target sector.
+   * Warp to the target sector. Commands decides whether that is possible.
    * Ported from ZylonGameViewController.gridWarp() lines 482-522.
    */
-  private initiateWarp(): void {
-    if (this.ship.isCurrentlyInWarp || this.gameOver) return;
-    if (this.ship.targetSectorNumber === this.ship.currentSectorNumber) return;
-
+  private startWarp(): void {
+    this.leaveSector();
     const speedBeforeWarp = this.ship.currentSpeed;
     const targetAtWarp = this.ship.targetSectorNumber;
 
@@ -356,8 +484,9 @@ export class Game {
     const energyUsed =
       Math.abs(this.ship.currentSectorNumber - this.ship.targetSectorNumber) *
       difficultyScalar(this.difficulty);
-    this.ship.energyStore -= energyUsed;
+    this.ship.useEnergy(energyUsed);
     this.ship.isCurrentlyInWarp = true;
+    this.alertSystem.deactivateAlert();
 
     // Clear current sector entities
     this.combatManager.clearSector();
@@ -375,35 +504,37 @@ export class Game {
 
     // Play warp sound sequence and enable motion blur
     this.warpSoundSequence.play();
-    try {
-      this.postProcessing.enableMotionBlur();
-    } catch {
-      // GPU motion blur may fail on some hardware — warp still works without it
-    }
+    this.postProcessing.enableMotionBlur();
 
-    // Start warp visual — resolves after 6 seconds
-    this.warpEffect.start().then(() => {
-      this.postProcessing.disableMotionBlur();
-      if (this.gameOver) return;
+    this.warpEffect.start();
+    this.clock.after(WARP_SECONDS, () => this.arrive(targetAtWarp, speedBeforeWarp), 'sector');
+  }
 
-      // Arrive at destination
-      this.ship.currentSpeed = speedBeforeWarp;
-      this.ship.isCurrentlyInWarp = false;
-      this.ship.currentSectorNumber = targetAtWarp;
+  /** By warp, death or the end of the game: nothing that is still going on there may outlast it */
+  private leaveSector(): void {
+    this.entitySpawner.leaveSector();
+    this.combatManager.clearTorpedoes();
+    this.explosions.clear();
+    this.postProcessing.disableMotionBlur();
+  }
 
-      // Pick a new random target
-      this.ship.targetSectorNumber = randIntRange(0, 126);
+  private arrive(sector: number, speed: number): void {
+    this.warpEffect.stop();
+    this.postProcessing.disableMotionBlur();
+    this.ship.currentSpeed = speed;
+    this.ship.isCurrentlyInWarp = false;
+    this.ship.currentSectorNumber = sector;
 
-      // Announce sector arrival
-      this.voiceAnnouncer.announceSector(targetAtWarp);
+    // Pick a new random target
+    this.ship.targetSectorNumber = randIntRange(0, 126);
+    this.updateGalacticMap();
 
-      // Populate sector after 1 more second (7s total from warp start)
-      setTimeout(() => {
-        this.entitySpawner.populateSector(this.ship, this.galaxyModel, () => {
-          this.soundEffects.refuelComplete();
-        });
-      }, 1000);
-    });
+    // Announce sector arrival
+    this.voiceAnnouncer.announceSector(sector);
+
+    this.clock.after(SECONDS_UNTIL_POPULATED, () => {
+      this.entitySpawner.populateSector(this.ship, this.galaxyModel);
+    }, 'sector');
   }
 
   private startGameLoop(): void {
@@ -417,64 +548,104 @@ export class Game {
 
       this.perfMonitor.recordFrame();
 
-      if (!this.gameOver && !this.paused) {
-        // Troop movements and game-end checks
-        this.troopMovement.update(this.galaxyModel);
-        this.checkForGameEnd();
+      // In every frame, or the buttons are dead while the map is open
+      const stick = this.gamepadController.poll();
 
-        // Phase 1: updateAtTime equivalent
-        this.starfieldManager.updateStars(this.ship.currentSpeed);
-
-        // Phase 2: didRenderScene equivalent — apply input and update ship
-        if (!this.ship.isCurrentlyInWarp) {
-          this.turnShip();
-
-          // Phase 4: Combat update
-          this.combatManager.update(
-            this.ship,
-            difficultyScalar(this.difficulty),
-            deltaSeconds,
-          );
-        }
-        this.ship.updateShipSystems(difficultyScalar(this.difficulty));
-
-        // Update engine sound volume based on speed
-        this.engineSound.setSpeed(this.ship.currentSpeed);
-
-        // Update HUD
-        this.hud.update(
-          this.ship.energyStore,
-          this.ship.shieldStrength,
-          this.ship.currentSpeed,
-          this.ship.currentSectorNumber,
-          this.ship.targetSectorNumber,
-          this.ship.isCurrentlyInWarp,
-        );
-        this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
-
-        // Update scanner
-        this.scannerDisplay.render(deltaSeconds);
-
-        // Update tactical display
-        if (this.tacticalDisplay.engaged) {
-          const eulerX = this.sectorObjects.node.rotationQuaternion
-            ? radiansToDegrees(this.sectorObjects.node.rotation.x) : 0;
-          const eulerY = this.sectorObjects.node.rotationQuaternion
-            ? radiansToDegrees(this.sectorObjects.node.rotation.y) : 0;
-          this.tacticalDisplay.update(
-            eulerX,
-            eulerY,
-            this.ship.shieldsAreUp,
-            this.ship.shieldStrength,
-            this.ship.energyStore,
-            this.combatManager.enemyCount,
-            this.combatManager.getNearestEnemyDistance(),
-          );
-        }
-      }
+      const before = this.clock.steps;
+      this.clock.advance(deltaSeconds, () => this.step(stick));
+      if (!this.gameOver) this.updateDisplays((this.clock.steps - before) * GameClock.STEP);
 
       scene.render();
     });
+  }
+
+  /** The rules of the game for 1/60 s. How often the screen is drawn does not matter */
+  private step(stick: Thrust): void {
+    // Also after the end, while the screen fades
+    this.warpEffect.update(GameClock.STEP);
+    if (this.gameOver) return;
+
+    // Troop movements and game-end checks
+    this.troopMovement.update(this.galaxyModel);
+    this.checkForGameEnd();
+    if (this.gameOver) return;
+
+    // Phase 1: updateAtTime equivalent
+    this.starfieldManager.updateStars(this.ship.currentSpeed);
+
+    // Phase 2: didRenderScene equivalent — apply input and update ship
+    if (!this.ship.isCurrentlyInWarp) {
+      this.turnShip(stick);
+
+      // Phase 4: Combat update
+      this.combatManager.update(this.ship, difficultyScalar(this.difficulty), GameClock.STEP);
+      this.repairBeam?.update(GameClock.STEP);
+      this.explosions.update(this.ship.currentSpeed, this.combatManager.enemyTorpedoCount);
+    }
+    this.ship.updateShipSystems(difficultyScalar(this.difficulty));
+    this.alertSystem.update();
+  }
+
+  /** Once per frame: show what the last step left */
+  private updateDisplays(playedSeconds: number): void {
+    this.engineSound.setSpeed(this.ship.currentSpeed);
+
+    this.updateHud();
+    this.hud.setShields(this.ship.shieldsAreUp);
+
+    this.updateTactical(playedSeconds);
+    if (this.ship.godMode) this.updateMarks(playedSeconds);
+    this.galacticMapOverlay.render(playedSeconds);
+  }
+
+  private updateHud(): void {
+    this.hud.update(
+      this.ship.energyStore,
+      this.ship.shieldStrength,
+      this.ship.currentSpeed,
+      this.ship.currentSectorNumber,
+      this.ship.targetSectorNumber,
+      this.ship.isCurrentlyInWarp,
+    );
+    this.hud.updateEnemyIndicator(this.combatManager.enemyCount);
+  }
+
+  /** The player looks out of the window, and not into a warp */
+  private get sectorIsShown(): boolean {
+    return !this.ship.isCurrentlyInWarp && this.viewModeManager.currentMode !== ViewMode.GalacticMap && !this.objectViewer.isActive;
+  }
+
+  private updateMarks(playedSeconds: number): void {
+    if (this.sectorIsShown) {
+      this.enemyMarks?.update(this.sightings(), (enemy) => this.combatManager.isLockedOn(enemy), playedSeconds);
+    } else {
+      this.enemyMarks?.clear();
+    }
+  }
+
+  /** iOS: updateTactical() and updateScanner(). The display stays switched on behind the map and the object viewer, and during a warp */
+  private updateTactical(playedSeconds: number): void {
+    const shown = this.ship.tacticalDisplayEngaged && this.sectorIsShown;
+    this.showTactical(shown);
+    if (!shown) return;
+
+    this.tacticalDisplay.update({
+      heading: this.sectorObjects.headingDegrees(),
+      shieldsUp: this.ship.shieldsAreUp,
+      shieldStrength: this.ship.shieldStrength,
+      energy: this.ship.energyStore,
+      enemyCount: this.combatManager.enemyCount,
+      targetDistance: this.combatManager.getNearestEnemyDistance(),
+    });
+    this.scannerDisplay.updateTargets(
+      scannerTargets(this.combatManager.activeEnemies, this.sectorObjects, this.cameraRig.viewCamera),
+    );
+    this.scannerDisplay.render(playedSeconds);
+  }
+
+  private showTactical(visible: boolean): void {
+    this.tacticalDisplay.setVisible(visible);
+    this.scannerDisplay.setVisible(visible);
   }
 
   /**
@@ -493,11 +664,12 @@ export class Game {
              s.sectorType === SectorGridType.Enemy3,
     ).length;
 
-    if (stationCount === 0) {
+    const canLose = !this.ship.godMode;
+    if (canLose && stationCount === 0) {
       this.endGame(END_GAME_CAUSES.allStationsDestroyed);
     } else if (enemyCount === 0) {
       this.endGame(END_GAME_CAUSES.victory);
-    } else if (this.ship.energyStore <= 0) {
+    } else if (canLose && this.ship.energyStore <= 0) {
       this.endGame(END_GAME_CAUSES.energyDepleted);
     }
   }
@@ -506,7 +678,18 @@ export class Game {
   private endGame(cause: string): void {
     if (this.gameOver) return;
     this.gameOver = true;
-    this.soundEffects.deathExplosion();
+    this.leaveSector();
+    this.showTactical(false);
+    this.enemyMarks?.clear();
+    this.galacticMapOverlay.hide();
+    this.helpOverlay.hide(); // Or nobody would see the last explosion and the flash
+    this.updateHud(); // The game loop does it no more
+    this.updateControls();
+    this.alertSystem.deactivateAlert();
+    // iOS: boomAndLose() and justWin()
+    if (cause !== END_GAME_CAUSES.victory) this.soundEffects.deathExplosion();
+    this.hud.endShieldFlash();
+    this.finalFlash.play();
     this.engineSound.stop();
 
     const ratio = this.galaxyModel.occupiedSectorRatio;
@@ -517,48 +700,55 @@ export class Game {
     }
   }
 
+  /** The player does not wait for the result: no more flashes and words */
+  skipEnding(): void {
+    this.finalFlash.stop();
+    this.voiceAnnouncer.stop();
+  }
+
   /**
-   * Apply joystick/keyboard input to rotate the sectorObjectsNode.
+   * Apply joystick, keys and gamepad to rotate the sectorObjectsNode.
    * Ported from ZylonGameViewController.turnShip() lines 1219-1239.
    */
-  private turnShip(): void {
-    // Only apply steering in fore or aft view
-    if (this.viewModeManager.currentMode === ViewMode.GalacticMap) return;
-
-    const input = this.inputManager.getInput();
-    let xThrust = input.xThrust;
-    let yThrust = input.yThrust;
-
-    // Merge gamepad stick input if connected
-    if (this.gamepadController.isConnected) {
-      const gpInput = this.gamepadController.poll();
-      xThrust += gpInput.xThrust;
-      yThrust += gpInput.yThrust;
-    }
-
+  private turnShip(gamepad: Thrust): void {
+    if (!this.commands.allowed.fly) return;
+    const { xThrust, yThrust } = this.inputManager.getInput(gamepad);
     this.sectorObjects.applyJoystickInput(xThrust, yThrust);
   }
 
   dispose(): void {
-    this.combatManager.dispose();
-    this.starfieldManager.dispose();
-    this.warpEffect.dispose();
-    this.inputManager.dispose();
-    this.gamepadController.dispose();
-    this.hud.dispose();
-    this.scannerDisplay.dispose();
-    this.tacticalDisplay.dispose();
-    this.alertSystem.dispose();
-    this.helpOverlay.dispose();
-    this.galacticMapOverlay.dispose();
-    this.galacticMap3D.dispose();
-    this.postProcessing.dispose();
-    this.engineSound.dispose();
-    this.photonSoundPool.dispose();
-    this.soundEffects.dispose();
-    this.voiceAnnouncer.dispose();
-    this.warpSoundSequence.dispose();
-    this.audioManager.dispose();
-    this.ctx.engine.dispose();
+    this.listeners.abort();
+    this.loadingScreen.dispose();
+    if (this.isSetUp) this.disposeParts();
+    this.ctx.dispose();
+  }
+
+  /** Some may be missing, if the game broke while they were made */
+  private disposeParts(): void {
+    this.objectViewer?.dispose();
+    this.explosions?.clear();
+    this.combatManager?.dispose();
+    this.starfieldManager?.dispose();
+    this.warpEffect?.dispose();
+    this.inputManager?.dispose();
+    this.gamepadController?.dispose();
+    this.hud?.dispose();
+    this.scannerDisplay?.dispose();
+    this.tacticalDisplay?.dispose();
+    this.enemyMarks?.dispose();
+    this.alertSystem?.dispose();
+    this.helpOverlay?.dispose();
+    this.pauseOverlay?.dispose();
+    this.finalFlash?.dispose();
+    this.messages?.dispose();
+    this.repairBeam?.dispose();
+    this.galacticMapOverlay?.dispose();
+    this.touchControls?.dispose();
+    this.postProcessing?.dispose();
+    this.engineSound?.dispose();
+    this.soundEffects?.dispose();
+    this.voiceAnnouncer?.dispose();
+    this.warpSoundSequence?.dispose();
+    this.audioManager.paused = false; // Last, or the sounds above would be heard once more
   }
 }

@@ -10,23 +10,25 @@
  */
 
 import { Scene } from '@babylonjs/core/scene';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { TorpType } from '@/core/types';
 import { Constants } from '@/core/Constants';
+import { TorpedoModel } from '@/models/TorpedoModel';
+import type { GameParticles } from '@/particles/GameParticles';
+import { createHumonTorpedoTrail, createZylonTorpedoTrail } from '@/particles/TorpedoTrail';
 
 export class Torpedo extends TransformNode {
   age = 0;
+  /** Steps after which it is gone. Longer for one that follows an enemy, see Homing */
+  lifespan: number = Constants.torpedoLifespan;
   torpType: TorpType;
 
   /** Velocity vector (units per frame) */
   velocity: Vector3;
 
-  private mesh: ReturnType<typeof MeshBuilder.CreateSphere>;
-  private material: StandardMaterial;
+  private model: TorpedoModel;
+  private trail: GameParticles;
 
   constructor(scene: Scene, torpType: TorpType, position: Vector3, velocity: Vector3) {
     super(torpType === TorpType.Zylon ? 'torpedo' : 'Humon torpedo', scene);
@@ -34,21 +36,31 @@ export class Torpedo extends TransformNode {
     this.velocity = velocity;
     this.position = position.clone();
 
-    // Visual: small glowing sphere
-    this.mesh = MeshBuilder.CreateSphere(
-      `${this.name}_mesh`,
-      { diameter: 0.5, segments: 6 },
-      scene,
-    );
-    this.mesh.parent = this;
+    this.model = new TorpedoModel(this, torpType === TorpType.Humon);
+    this.model.show(0, this.nextMove());
 
-    this.material = new StandardMaterial(`${this.name}_mat`, scene);
-    if (torpType === TorpType.Zylon) {
-      this.material.emissiveColor = new Color3(0.2, 0.8, 1.0); // cyan
-    } else {
-      this.material.emissiveColor = new Color3(1.0, 0.3, 0.1); // orange-red
-    }
-    this.mesh.material = this.material;
+    const createTrail = torpType === TorpType.Zylon ? createZylonTorpedoTrail : createHumonTorpedoTrail;
+    this.trail = createTrail(scene, this.model.ball);
+  }
+
+  /** From 0 to 1: how small the flames are */
+  get quiet(): number {
+    return this.model.quiet;
+  }
+
+  set quiet(quiet: number) {
+    this.model.quiet = quiet;
+  }
+
+  /** Where it goes in the next step */
+  private nextMove(): Vector3 {
+    if (this.torpType === TorpType.Zylon) return this.velocity; // Ballistic
+    // Homing correction toward origin (player position)
+    return new Vector3(
+      -this.position.x / Constants.torpedoCorrectionSpeedDivider,
+      -this.position.y / Constants.torpedoCorrectionSpeedDivider,
+      Constants.torpedoSpeed,
+    );
   }
 
   /**
@@ -57,18 +69,13 @@ export class Torpedo extends TransformNode {
   update(): boolean {
     this.age += 1;
 
-    if (this.torpType === TorpType.Humon) {
-      // Homing correction toward origin (player position)
-      this.position.x -= this.position.x / Constants.torpedoCorrectionSpeedDivider;
-      this.position.y -= this.position.y / Constants.torpedoCorrectionSpeedDivider;
-      this.position.z += Constants.torpedoSpeed;
-    } else {
-      // Ballistic — apply velocity
-      this.position.addInPlace(this.velocity);
-    }
+    const move = this.nextMove();
+    this.position.addInPlace(move);
+    this.model.show(this.age, move);
+    this.trail.step();
 
     // Fade and expire at end of lifespan
-    if (this.age >= Constants.torpedoLifespan) {
+    if (this.age >= this.lifespan) {
       return false;
     }
 
@@ -76,8 +83,7 @@ export class Torpedo extends TransformNode {
   }
 
   dispose(): void {
-    this.mesh.dispose();
-    this.material.dispose();
-    super.dispose();
+    this.trail.dispose();
+    super.dispose(); // With the model
   }
 }

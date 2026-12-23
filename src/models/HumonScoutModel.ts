@@ -27,7 +27,7 @@ export function createHumonScoutModel(scene: Scene, parent: TransformNode): void
   const nose = MeshBuilder.CreateCylinder('scout_nose', {
     height: 2.5, diameterTop: 0, diameterBottom: 2.2, tessellation: 8,
   }, scene);
-  nose.rotation.x = Math.PI / 2;
+  nose.rotation.x = -Math.PI / 2; // The tip in front
   nose.position = new Vector3(0, 0, -3.5);
   nose.material = hull;
   nose.parent = parent;

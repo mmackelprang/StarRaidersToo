@@ -20,7 +20,7 @@ export class TelemetryAudio {
   start(): void {
     if (this.source) return;
 
-    this.source = this.audioManager.playSound('wopr', true, 0.8);
+    this.source = this.audioManager.playSound('wopr', true);
   }
 
   /** Stop the telemetry typing sound */

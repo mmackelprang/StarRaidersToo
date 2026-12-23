@@ -19,4 +19,12 @@ export class SectorObject extends TransformNode {
       this.sectorObjectType = objectType;
     }
   }
+
+  /**
+   * With its materials and their textures: every simple ship and starbase makes its own. Those with a shape from
+   * ModelLibrary share them, and their meshes keep them whatever is asked here
+   */
+  override dispose(doNotRecurse?: boolean, disposeMaterialAndTextures = true): void {
+    super.dispose(doNotRecurse, disposeMaterialAndTextures);
+  }
 }

@@ -4,8 +4,17 @@
  * Ported from HUD.swift and ZylonGameViewController HUD elements.
  */
 
-import { ViewMode } from '@/core/types';
+import { type FlashLimit, prefersReducedMotion } from '@/ui/FlashLimit';
 import { sectorQuadrant, sectorQuadrantNumber } from '@/galaxy/SectorGrid';
+
+/** Opacity of the shield tint, normally and at the peaks of a flash */
+const SHIELD_ALPHA = 0.14;
+const SHIELD_FLASH_ALPHA = 0.6;
+/** For players who want less motion: one change, not so bright, and each way takes this long */
+const SOFT_FLASH_ALPHA = 0.35;
+const SOFT_FLASH_MS = 400;
+
+const shieldColour = (alpha: number) => `rgba(0, 80, 255, ${alpha})`;
 
 export class HudOverlay {
   private container: HTMLDivElement;
@@ -15,28 +24,40 @@ export class HudOverlay {
   private sectorLabel: HTMLSpanElement;
   private targetLabel: HTMLSpanElement;
   private warpIndicator: HTMLSpanElement;
+  /** A small diamond at the end of the line. It is there only in god mode */
+  private godModeMark: HTMLSpanElement;
   private enemyIndicator: HTMLSpanElement;
   private crosshairs: HTMLDivElement;
   private shieldOverlay: HTMLDivElement;
+  private shieldsUp = false;
+  /** False while the galactic map is open */
+  private visible = true;
+  private _covered = false;
+  private flashTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The tint is at the peak of a flash */
+  private flashIsLit = false;
+  private mayFlash = true;
 
-  constructor(parentElement: HTMLElement) {
-    // Shield flash overlay (full screen blue tint)
+  constructor(parentElement: HTMLElement, private readonly flashLimit: FlashLimit) {
+    // Blue tint over the full screen while the shields are up
     this.shieldOverlay = document.createElement('div');
+    this.shieldOverlay.className = 'shield-tint';
     Object.assign(this.shieldOverlay.style, {
       position: 'absolute',
       top: '0',
       left: '0',
       width: '100%',
       height: '100%',
-      background: 'rgba(0, 80, 255, 0.14)',
+      display: 'none',
+      background: shieldColour(SHIELD_ALPHA),
       pointerEvents: 'none',
       zIndex: '15',
-      transition: 'opacity 0.1s',
     });
     parentElement.appendChild(this.shieldOverlay);
 
     // Crosshairs overlay (centered)
     this.crosshairs = document.createElement('div');
+    this.crosshairs.className = 'crosshairs';
     Object.assign(this.crosshairs.style, {
       position: 'absolute',
       top: '50%',
@@ -82,7 +103,7 @@ export class HudOverlay {
       width: '100%',
       display: 'flex',
       justifyContent: 'space-between',
-      padding: '8px 16px',
+      padding: '8px calc(16px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(16px + var(--safe-left))',
       color: '#0f0',
       fontFamily: 'monospace',
       fontSize: '13px',
@@ -109,11 +130,24 @@ export class HudOverlay {
 
     parentElement.appendChild(this.container);
 
+    this.godModeMark = document.createElement('span');
+    this.godModeMark.className = 'hud-diamond';
+    Object.assign(this.godModeMark.style, {
+      alignSelf: 'center',
+      width: '9px',
+      height: '9px',
+      border: '1px solid #fc0',
+      boxSizing: 'border-box',
+      transform: 'rotate(45deg)',
+    });
+
     // Enemy indicator (below alert area)
     this.enemyIndicator = document.createElement('span');
+    this.enemyIndicator.className = 'enemy-indicator';
     Object.assign(this.enemyIndicator.style, {
       position: 'absolute',
-      top: '42px',
+      top: 'calc(42px + var(--safe-top))',
+      whiteSpace: 'nowrap',
       left: '50%',
       transform: 'translateX(-50%)',
       fontFamily: 'monospace',
@@ -139,8 +173,9 @@ export class HudOverlay {
     targetSector: number,
     isWarping: boolean,
   ): void {
-    this.energyLabel.textContent = `E:${energy}`;
-    this.shieldLabel.textContent = `S:${shields}`;
+    // The last shot, warp or hit may cost more than was left
+    this.energyLabel.textContent = `E:${Math.max(0, energy)}`;
+    this.shieldLabel.textContent = `S:${Math.max(0, shields)}`;
     this.speedLabel.textContent = `SPD:${speed}`;
 
     const cQuad = sectorQuadrant(currentSector + 1);
@@ -154,6 +189,11 @@ export class HudOverlay {
     this.warpIndicator.textContent = isWarping ? 'WARP' : '';
   }
 
+  setGodMode(on: boolean): void {
+    if (on) this.container.appendChild(this.godModeMark);
+    else this.godModeMark.remove();
+  }
+
   /** Update enemy indicator text */
   updateEnemyIndicator(count: number): void {
     if (count > 0) {
@@ -165,46 +205,89 @@ export class HudOverlay {
     }
   }
 
-  /**
-   * Shield flash effect — 3 rapid flashes from HUD.swift shieldFlash().
-   * Alpha goes 0.14 → 0.6 → 0.14 three times.
-   */
-  shieldFlash(): void {
-    let step = 0;
-    const flash = () => {
-      if (step >= 6) {
-        this.shieldOverlay.style.opacity = '1'; // back to base 0.14
-        return;
-      }
-      this.shieldOverlay.style.opacity = step % 2 === 0 ? '4.3' : '1'; // 0.6/0.14 ≈ 4.3x
-      step++;
-      setTimeout(flash, 50 + Math.random() * 50);
-    };
-    flash();
+  /** Tint the view while the shields are up */
+  setShields(up: boolean): void {
+    this.shieldsUp = up;
+    this.updateShieldTint();
   }
 
-  /** Update crosshairs for view mode */
-  setViewMode(mode: ViewMode): void {
-    if (mode === ViewMode.GalacticMap) {
-      this.crosshairs.style.display = 'none';
-    } else {
-      this.crosshairs.style.display = 'block';
-    }
+  private get tintIsShown(): boolean {
+    return this.shieldsUp && this.visible && !this._covered;
+  }
+
+  private updateShieldTint(): void {
+    this.shieldOverlay.style.display = this.tintIsShown ? 'block' : 'none';
+    // Or the rest of a flash would appear with the tint
+    if (!this.tintIsShown) this.stopShieldFlash();
+  }
+
+  /**
+   * Two rapid flashes, ported from HUD.swift shieldFlash(). They change only the colour, so
+   * lowered or destroyed shields stay invisible. A hit during a flash starts it again.
+   * Under fire some flashes are left out, see FlashLimit. One that nobody would see does not count there.
+   */
+  shieldFlash(): void {
+    if (!this.mayFlash || !this.tintIsShown) return;
+    clearTimeout(this.flashTimer);
+    const soft = prefersReducedMotion();
+    this.shieldOverlay.style.transition = soft ? `background-color ${SOFT_FLASH_MS / 1000}s ease-in-out` : '';
+    this.light(soft ? 1 : 2, soft);
+  }
+
+  private light(times: number, soft: boolean): void {
+    // One that is lit already only lasts longer
+    if (!this.flashIsLit && this.flashLimit.begin() > 0) return;
+    const halfAFlash = () => (soft ? SOFT_FLASH_MS : 50 + Math.random() * 50);
+    this.setFlash(soft ? SOFT_FLASH_ALPHA : SHIELD_FLASH_ALPHA);
+    this.flashTimer = setTimeout(() => {
+      this.setFlash(null);
+      if (times > 1) this.flashTimer = setTimeout(() => this.light(times - 1, soft), halfAFlash());
+    }, halfAFlash());
+  }
+
+  /** null is the normal tint */
+  private setFlash(alpha: number | null): void {
+    this.flashIsLit = alpha !== null;
+    this.shieldOverlay.style.background = shieldColour(alpha ?? SHIELD_ALPHA);
+  }
+
+  /** The final flash is next. No shield flashes from now on */
+  endShieldFlash(): void {
+    this.mayFlash = false;
+    this.stopShieldFlash();
+  }
+
+  private stopShieldFlash(): void {
+    clearTimeout(this.flashTimer);
+    this.setFlash(null);
   }
 
   show(): void {
-    this.container.style.display = 'flex';
-    this.crosshairs.style.display = 'block';
-    this.shieldOverlay.style.display = 'block';
+    this.visible = true;
+    this.updateVisibility();
   }
 
   hide(): void {
-    this.container.style.display = 'none';
-    this.crosshairs.style.display = 'none';
-    this.shieldOverlay.style.display = 'none';
+    this.visible = false;
+    this.updateVisibility();
+  }
+
+  /** The object viewer is open: nothing of the HUD is shown. Afterwards it is as before */
+  set covered(covered: boolean) {
+    this._covered = covered;
+    this.updateVisibility();
+  }
+
+  private updateVisibility(): void {
+    const shown = this.visible && !this._covered;
+    this.container.style.display = shown ? 'flex' : 'none';
+    this.crosshairs.style.display = shown ? 'block' : 'none';
+    this.enemyIndicator.style.display = this._covered ? 'none' : 'block'; // Also there behind the map
+    this.updateShieldTint();
   }
 
   dispose(): void {
+    clearTimeout(this.flashTimer);
     this.container.remove();
     this.crosshairs.remove();
     this.shieldOverlay.remove();

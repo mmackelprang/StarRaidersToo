@@ -3,4 +3,11 @@ dist/
 *.local
 .DS_Store
 .claude/
+# Old conversions. The four models of the game are below
 public/models/*.glb
+!public/models/scout.glb
+!public/models/fighter.glb
+!public/models/destroyer.glb
+!public/models/station.glb
+uat/results/
+__pycache__/

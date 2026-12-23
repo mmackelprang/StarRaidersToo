@@ -46,6 +46,11 @@ describe('RankCalculator', () => {
   });
 });
 
+it.each([[1, 'SPACE ACE'], [2, 'SPACE ACE'], [3, 'ZYLON HERO'], [4, 'ZYLON HERO'], [5, 'ZYLON HERO']])(
+  'the best game at difficulty %i makes a %s: a rank lower for Cadet and Pilot', (difficulty, rank) => {
+    expect(calculateRank(0, difficulty)).toBe(rank);
+  });
+
 describe('Rank array', () => {
   it('has 13 ranks (matches iOS rankArray)', () => {
     expect(rankArray.length).toBe(13);
@@ -60,20 +65,11 @@ describe('Rank array', () => {
   });
 });
 
-describe('End game causes', () => {
-  it('has victory cause', () => {
-    expect(END_GAME_CAUSES.victory).toContain('vanquished');
-  });
-
-  it('has player destroyed cause', () => {
-    expect(END_GAME_CAUSES.playerDestroyed).toContain('Humon Fire');
-  });
-
-  it('has energy depleted cause', () => {
-    expect(END_GAME_CAUSES.energyDepleted).toContain('containment failure');
-  });
-
-  it('has all stations destroyed cause', () => {
-    expect(END_GAME_CAUSES.allStationsDestroyed).toContain('outposts destroyed');
+it('the causes are told in the words of iOS', () => {
+  expect(END_GAME_CAUSES).toEqual({
+    victory: 'Victory is ours. The Humons have been vanquished',
+    playerDestroyed: 'Prototype defense ship destroyed by Humon Fire',
+    energyDepleted: 'Prototype defense ship destroyed due to GridWarp core containment failure',
+    allStationsDestroyed: 'All is lost. Zylon outposts destroyed by Humon invaders',
   });
 });

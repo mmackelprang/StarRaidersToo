@@ -15,14 +15,13 @@ export class ZylonShip extends SectorObject {
   currentSectorNumber = 64;
   targetSectorNumber = 68;
   tacticalDisplayEngaged = false;
-  isInAlertMode = false;
   isCurrentlyInWarp = false;
   shieldsAreUp = false;
   currentSpeed = 0;
-  engineHealth = 100;
   shieldStrength = 100;
   energyStore = 10000;
-  currentTorpedoBay: 1 | 2 = 1;
+  /** No hit harms it, and its energy never falls. See Game.toggleGodMode() */
+  godMode = false;
 
   shipSystems: ShipSystems = {
     outerHull: DamageAmount.Functional,
@@ -37,6 +36,10 @@ export class ZylonShip extends SectorObject {
 
   constructor(scene: Scene) {
     super('zylonShip', scene, ObjectType.ZylonStation);
+  }
+
+  useEnergy(amount: number): void {
+    if (!this.godMode) this.energyStore -= amount;
   }
 
   /**
@@ -55,9 +58,19 @@ export class ZylonShip extends SectorObject {
 
     if (this.shipClock % energyDrainRate === 0) {
       if (this.energyStore > 0) {
-        this.energyStore -= 1;
+        this.useEnergy(1);
       }
     }
+  }
+
+  /**
+   * Raise or lower the shields. Destroyed ones cannot be raised until a starbase repairs them.
+   * Ported from ZylonGameViewController.toggleShields().
+   */
+  toggleShields(): 'up' | 'down' | 'refused' {
+    if (!this.shieldsAreUp && this.shipSystems.shieldIntegrity === DamageAmount.Destroyed) return 'refused';
+    this.shieldsAreUp = !this.shieldsAreUp;
+    return this.shieldsAreUp ? 'up' : 'down';
   }
 
   /**
@@ -72,7 +85,7 @@ export class ZylonShip extends SectorObject {
   }
 
   /**
-   * Take damage when hit without shields. Ported from ZylonShip.swift lines 120-144.
+   * A hit at strength 0 or less destroys raised shields. Ported from ZylonShip.swift lines 120-144.
    */
   takeDamage(): void {
     if (this.shieldStrength <= 0 && this.shieldsAreUp) {

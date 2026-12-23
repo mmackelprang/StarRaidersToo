@@ -2,19 +2,18 @@
  * Warp sound sequence — warpStart followed by warpEnd.
  * Ported from ZylonGameViewController.setupGridWarpEngineSounds() lines 816-827.
  *
- * Volume: 0.9. Plays two clips back-to-back using Web Audio scheduling.
+ * Plays two clips back-to-back, the second by the game clock.
  */
 
 import { AudioManager } from '@/audio/AudioManager';
-
-const WARP_VOLUME = 0.9;
+import { GameClock } from '@/core/GameClock';
 
 export class WarpSoundSequence {
   private audioManager: AudioManager;
   private startSource: AudioBufferSourceNode | null = null;
   private endSource: AudioBufferSourceNode | null = null;
 
-  constructor(audioManager: AudioManager) {
+  constructor(audioManager: AudioManager, private readonly clock: GameClock) {
     this.audioManager = audioManager;
   }
 
@@ -22,22 +21,16 @@ export class WarpSoundSequence {
   play(): void {
     this.stop();
 
-    this.startSource = this.audioManager.playSound('warpStart', false, WARP_VOLUME);
+    this.startSource = this.audioManager.playSound('warpStart');
 
-    // Schedule warpEnd to play after warpStart completes
+    // Schedule warpEnd to play after warpStart completes. Not if the ship dies or warps again before
     if (this.startSource && this.startSource.buffer) {
-      const ctx = this.audioManager.getContext();
-      const endTime = ctx.currentTime + this.startSource.buffer.duration;
-
-      // Use a timeout to trigger warpEnd since we can't precisely schedule
-      // a new playSound call via Web Audio scheduling
-      const delayMs = this.startSource.buffer.duration * 1000;
-      setTimeout(() => {
-        this.endSource = this.audioManager.playSound('warpEnd', false, WARP_VOLUME);
-      }, delayMs);
+      this.clock.after(this.startSource.buffer.duration, () => {
+        this.endSource = this.audioManager.playSound('warpEnd');
+      }, 'sector');
     } else {
       // No warpStart loaded — play warpEnd directly
-      this.endSource = this.audioManager.playSound('warpEnd', false, WARP_VOLUME);
+      this.endSource = this.audioManager.playSound('warpEnd');
     }
   }
 

@@ -1,67 +1,51 @@
 /**
- * Music player — menu and prologue background music.
- * Ported from MainMenuViewController.setupMusicAudioPlayer().
+ * Background music of one screen: "dreadnaught" in the menu, "zylonHope" in the prologue.
+ * iOS: setupMusicAudioPlayer(). A track plays once and does not start again when it ends.
  *
- * Menu: "dreadnaught" — plays during main menu.
- * Prologue: "zylonHope" — plays during prologue sequence.
+ * Each screen has its own player, so the music of one fades while that of the next begins.
  */
 
-import { AudioManager } from '@/audio/AudioManager';
+import { AudioManager, type PlayingSound } from '@/audio/AudioManager';
 
 export class MusicPlayer {
-  private audioManager: AudioManager;
-  private currentSource: AudioBufferSourceNode | null = null;
-  private currentGain: GainNode | null = null;
-  private currentTrack = '';
+  private playing: PlayingSound | null = null;
+  /** The track that plays, or will as soon as it can */
+  private track: string | null = null;
+  private fadeTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(audioManager: AudioManager) {
-    this.audioManager = audioManager;
+  constructor(private readonly audioManager: AudioManager) {}
+
+  /** Play a track as soon as it is loaded and the browser allows sound */
+  play(track: string): void {
+    if (track === this.track) return;
+    this.stop();
+    this.track = track;
+    void this.audioManager.whenLoaded(track).then(() => {
+      if (this.track === track) this.playing ??= this.audioManager.startSound(track);
+    });
   }
 
-  /** Play a named music track, looping */
-  play(trackName: string, volume = 1.0): void {
-    if (this.currentTrack === trackName && this.currentSource) return;
-
-    this.stopImmediate();
-
-    const source = this.audioManager.playSound(trackName, true, volume);
-    if (source) {
-      this.currentSource = source;
-      this.currentTrack = trackName;
-    }
-  }
-
-  /** Fade out current track over duration (seconds), then stop */
-  fadeOut(durationSeconds = 1.5): void {
-    if (!this.currentGain) {
-      this.stopImmediate();
+  /** Fade out, then stop. Music that did not start yet never will */
+  fadeOut(seconds = 1.5): void {
+    if (!this.playing) {
+      this.stop();
       return;
     }
-
-    const ctx = this.audioManager.getContext();
-    this.currentGain.gain.linearRampToValueAtTime(0, ctx.currentTime + durationSeconds);
-
-    setTimeout(() => {
-      this.stopImmediate();
-    }, durationSeconds * 1000);
+    this.track = null;
+    this.audioManager.fade(this.playing.gain, 0, seconds);
+    clearTimeout(this.fadeTimer);
+    this.fadeTimer = setTimeout(() => this.stop(), seconds * 1000);
   }
 
-  /** Immediately stop current music */
-  stopImmediate(): void {
-    if (this.currentSource) {
-      try { this.currentSource.stop(); } catch { /* already stopped */ }
-      this.currentSource.disconnect();
-      this.currentSource = null;
-    }
-    this.currentGain = null;
-    this.currentTrack = '';
-  }
-
-  get isPlaying(): boolean {
-    return this.currentSource !== null;
+  stop(): void {
+    clearTimeout(this.fadeTimer);
+    this.playing?.source.stop();
+    this.playing?.source.disconnect();
+    this.playing = null;
+    this.track = null;
   }
 
   dispose(): void {
-    this.stopImmediate();
+    this.stop();
   }
 }

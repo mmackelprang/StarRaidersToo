@@ -3,12 +3,17 @@
  * Ported from ZylonGameViewController.endGame().
  *
  * Shows cause message + rank at 0.05s/char speed.
- * Restart button appears after 6 seconds.
+ * Restart button appears after 6 seconds. A click or tap anywhere, or Enter, does the same, and earlier.
  */
 
+import type { AudioManager } from '@/audio/AudioManager';
 import { TelemetryDisplay, GAME_OVER_CHAR_SPEED } from '@/ui/TelemetryDisplay';
+import { onAnyPress } from '@/input/AnyPress';
 import { calculateRank } from '@/core/RankCalculator';
 import type { Screen } from '@/core/ScreenManager';
+
+/** Whoever tapped to get here, or still fires, must not tap the result away before reading it */
+const GUARD_SECONDS = 1.5;
 
 /** Delay before showing restart button (seconds) */
 const RESTART_BUTTON_DELAY = 6.0;
@@ -20,11 +25,14 @@ export class GameOverScreen implements Screen {
   private container: HTMLDivElement;
   private telemetry: TelemetryDisplay;
   private restartButton: HTMLButtonElement;
+  private hint: HTMLDivElement;
   private onRestart: () => void;
+  /** While the screen is shown and nobody has left it */
+  private presses: AbortController | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | null = null;
   private startTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(parent: HTMLElement, onRestart: () => void) {
+  constructor(parent: HTMLElement, onRestart: () => void, audioManager: AudioManager) {
     this.onRestart = onRestart;
 
     this.container = document.createElement('div');
@@ -36,18 +44,23 @@ export class GameOverScreen implements Screen {
     this.restartButton = document.createElement('button');
     this.restartButton.textContent = 'RETURN TO BASE';
     this.restartButton.style.cssText =
-      'position:absolute;bottom:60px;left:50%;transform:translateX(-50%);' +
+      'position:absolute;bottom:calc(var(--return-bottom) + var(--safe-bottom));left:50%;transform:translateX(-50%);' +
       'background:transparent;border:1px solid #0ff;color:#0ff;' +
-      'font-family:"Courier New",monospace;font-size:1.5vw;' +
+      'font-family:"Courier New",monospace;font-size:max(var(--text-min),1.5vw);min-height:var(--button-min);' +
       'padding:1vh 3vw;cursor:pointer;opacity:0;' +
       'transition:opacity 1s ease;pointer-events:none;z-index:110;';
-    this.restartButton.addEventListener('click', () => {
-      this.onRestart();
-    });
+    this.restartButton.addEventListener('click', () => this.leave());
     this.container.appendChild(this.restartButton);
 
+    this.hint = document.createElement('div');
+    this.hint.className = 'continue-hint';
+    this.hint.style.cssText =
+      'position:absolute;bottom:calc(var(--return-bottom) + var(--return-height) + 1vh + var(--safe-bottom));left:var(--safe-left);right:var(--safe-right);' +
+      'text-align:center;color:#8f8;font-family:"Courier New",monospace;font-size:max(var(--text-min),1vw);';
+    this.container.appendChild(this.hint);
+
     parent.appendChild(this.container);
-    this.telemetry = new TelemetryDisplay(this.container);
+    this.telemetry = new TelemetryDisplay(this.container, audioManager);
     this.container.style.display = 'none';
   }
 
@@ -78,21 +91,37 @@ export class GameOverScreen implements Screen {
     }, RESTART_BUTTON_DELAY * 1000);
   }
 
+  /** The change of the screens is over. Before that, showWithResults() has begun to type */
   show(): void {
     this.container.style.display = 'block';
     this.telemetry.show();
+    this.hint.textContent = window.matchMedia('(pointer: coarse)').matches ? 'TAP TO CONTINUE' : 'ENTER OR CLICK TO CONTINUE';
+    this.presses?.abort();
+    this.presses = new AbortController();
+    onAnyPress(() => this.leave(), this.presses.signal, GUARD_SECONDS);
+  }
+
+  /** Once: a click on the button is also a click on the page */
+  private leave(): void {
+    if (!this.presses) return;
+    this.stop();
+    this.onRestart();
   }
 
   hide(): void {
     this.container.style.display = 'none';
+    this.stop();
     this.telemetry.hide();
     this.telemetry.clear();
     this.restartButton.style.opacity = '0';
     this.restartButton.style.pointerEvents = 'none';
-    this.clearTimers();
+    this.hint.textContent = '';
   }
 
-  private clearTimers(): void {
+  private stop(): void {
+    this.presses?.abort();
+    this.presses = null;
+    this.telemetry.abort();
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
@@ -104,7 +133,7 @@ export class GameOverScreen implements Screen {
   }
 
   dispose(): void {
-    this.clearTimers();
+    this.stop();
     this.telemetry.dispose();
     this.container.remove();
   }

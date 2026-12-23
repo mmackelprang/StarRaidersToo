@@ -1,0 +1,213 @@
+/*
+ * What depends on the shape of the screen. The rest of the look is in the classes that make the elements.
+ * docs/uat/README.md lists the sizes that the suite checks.
+ */
+
+:root {
+  /* What notch, rounded corners and home indicator cover */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --tactical-top: 40px;
+  --tactical-gap: 2px;
+  --tactical-padding: 8px;
+  --pause-left: 10px;
+  --touch-columns: repeat(3, clamp(44px, (100vw - 196px - var(--safe-left) - var(--safe-right)) / 3, 64px));
+  --touch-column-gap: 8px;
+
+  /* Messages of the ship's computer: beside the joystick */
+  --message-top: 67%;
+  --message-left: max(190px, 20%);
+  --message-right: 5%;
+
+  /* Menu, prologue and end screen: in a desktop window all sizes follow its width, without a lower limit */
+  --text-min: 0px;
+  --help-cover: 0.75;
+  --start-min: 0px;
+  --title-min: 0px;
+  --button-min: 0px;
+  --screen-side: 0px;
+  --credits-bottom: 60px;
+  --story-top: 0px;
+  --story-bottom: 0px;
+  --story-width: 80%;
+  --skip-edge: 40px;
+  --return-bottom: 60px;
+  --return-height: calc(1.7vw + 2vh); /* Of RETURN TO BASE, for the hint above it */
+}
+
+/* Where they would become too small to read or to touch */
+@media (pointer: coarse), (max-width: 1279.98px), (max-height: 719.98px) {
+  :root {
+    --text-min: 14px;
+    --help-cover: 0.95; /* It lies over the buttons for touch */
+    --start-min: 18px;
+    --title-min: 28px;
+    --button-min: 44px;
+    --screen-side: 16px;
+    --credits-bottom: 12px;
+    /* The story scrolls above the button, which is 44 px high */
+    --story-top: 16px;
+    --story-bottom: 68px;
+    --story-width: min(100%, 90ch);
+    --skip-edge: 12px;
+    --return-bottom: 12px;
+    --return-height: 44px;
+  }
+}
+
+/* What is still to be typed takes its place from the start, so that nothing moves. Only this way it is no text of
+   the page yet: nobody can select it, and no screen reader says it */
+.text-ahead::after {
+  content: attr(data-text);
+  visibility: hidden;
+}
+
+.menu-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5vh;
+}
+
+/* A phone on its side has no room for four buttons and the credits below each other */
+@media (max-height: 480px) and (orientation: landscape) {
+  .menu-settings {
+    flex-direction: row;
+    gap: 12px;
+  }
+}
+
+/* The tactical display goes below the line about the enemies instead of beside it */
+@media (max-width: 600px) {
+  :root { --tactical-top: 62px; }
+}
+
+/* As in TouchControls: 3 columns of 64 px, and 3 rows of 56 px above the HUD line */
+@media (pointer: coarse) {
+  :root { --message-right: 228px; }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  :root {
+    --message-top: calc(100% - 306px - var(--safe-bottom));
+    --message-left: 140px;
+    --message-right: 10px;
+  }
+}
+
+/* Where a third of that is too narrow for the word SHIELDS */
+@media (max-width: 380px) {
+  :root {
+    --touch-columns: clamp(53px, 100vw - 268px, 57px) repeat(2, clamp(44px, (100vw - 237px) / 2, 64px));
+    --touch-column-gap: 4px;
+  }
+}
+
+/* Between the scanner and the buttons for touch there is no room above the crosshairs, so above both */
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 652px) {
+  :root {
+    --message-top: calc(176px + var(--safe-top));
+    --message-left: 10px;
+  }
+}
+
+/* A small phone on its side: the tactical display fits between the edge and the buttons for touch, beside the alarms. On the
+   smallest ones PAUSE goes beside the scanner */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 374px) {
+  :root {
+    --tactical-top: 8px;
+    --tactical-gap: 0;
+    --tactical-padding: 3px 8px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 356px) {
+  :root { --pause-left: 138px; }
+}
+
+/* The galactic map: the buttons beside it on a wide screen, above it on a tall one */
+.galactic-map-overlay {
+  grid-template:
+    '. close' 44px
+    'map panel' minmax(0, 1fr)
+    'slider panel' 44px / minmax(0, 1fr) 184px;
+}
+
+.galactic-map-panel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-content: center;
+}
+
+.galactic-map-panel > .wide {
+  grid-column: 1 / -1;
+}
+
+.galactic-map-view {
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+
+/* Square sectors, as large as they fit */
+.classic-map {
+  width: min(100cqw, 200cqh);
+  height: min(50cqw, 100cqh);
+}
+
+/* iOS has signs of 24 x 24 in sectors of a ninth of the height of the screen, so a little more than half as large. The
+   characters fill about half of their font size */
+.classic-map > div {
+  font-size: max(var(--text-min), min(5.9cqw, 11.8cqh));
+  line-height: 1;
+}
+
+@media (orientation: portrait) {
+  .galactic-map-overlay {
+    grid-template:
+      '. close' 44px
+      'panel panel' auto
+      'map map' minmax(0, 1fr)
+      'slider slider' 44px / minmax(0, 1fr) 74px;
+  }
+}
+
+/* Where EnemyMarks puts its arrows: right of the joystick and the scanner, left of the tactical display and the buttons for
+   touch, below the line about the enemies and above the HUD line */
+.enemy-arrows {
+  position: absolute;
+  top: calc(66px + var(--safe-top));
+  left: calc(168px + var(--safe-left));
+  right: calc(218px + var(--safe-right));
+  bottom: calc(38px + var(--safe-bottom));
+}
+
+/* Or between all of them, below the tactical display and above the scanner */
+@media (orientation: portrait) {
+  .enemy-arrows {
+    top: calc(182px + var(--safe-top));
+    left: calc(8px + var(--safe-left));
+    right: calc(8px + var(--safe-right));
+    bottom: calc(310px + var(--safe-bottom));
+  }
+}
+
+/* Where that would end at the crosshairs, as on a phone whose browser shows its address bar: only above them */
+@media (orientation: portrait) and (max-height: 820px) {
+  .enemy-arrows {
+    top: calc(169px + var(--safe-top));
+    bottom: max(50% + 20px, 306px + var(--safe-bottom));
+  }
+}
+
+/* And where that leaves no room for two arrows below each other: beside the scanner */
+@media (orientation: portrait) and (max-height: 562px) {
+  .enemy-arrows {
+    left: calc(136px + var(--safe-left));
+    bottom: calc(50% + 20px);
+  }
+}

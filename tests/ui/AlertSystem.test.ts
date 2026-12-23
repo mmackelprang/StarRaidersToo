@@ -1,56 +1,93 @@
-import { describe, it, expect } from 'vitest';
-import { HIGH_TONE, LOW_TONE, MAX_ALARM_REPEATS } from '@/ui/AlertSystem';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { AudioManager } from '@/audio/AudioManager';
+import { AlertSystem } from '@/ui/AlertSystem';
+import { FakeAudioContext } from '../helpers/audio';
+import { FakeElement } from '../helpers/dom';
+import { stubPage } from '../helpers/game';
 
-/**
- * Tests for alert system constants and logic.
- * We test the pure values without requiring DOM/Web Audio.
- */
-
-describe('Alert system constants', () => {
-  it('high tone is 486 Hz (matches iOS HUD.swift line 18)', () => {
-    expect(HIGH_TONE).toBe(486);
+describe('An alert', () => {
+  beforeEach(() => { stubPage(); });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
-  it('low tone is 334 Hz (matches iOS HUD.swift line 19)', () => {
-    expect(LOW_TONE).toBe(334);
-  });
-
-  it('alarm repeats 7 times (matches iOS HUD.swift line 76)', () => {
-    expect(MAX_ALARM_REPEATS).toBe(7);
-  });
-});
-
-describe('Alert tone alternation pattern', () => {
-  function simulateAlarmSequence(): number[] {
-    const tones: number[] = [];
-    let currentFreq = HIGH_TONE;
-
-    for (let i = 0; i < MAX_ALARM_REPEATS; i++) {
-      tones.push(currentFreq);
-      currentFreq = currentFreq === HIGH_TONE ? LOW_TONE : HIGH_TONE;
-    }
-    return tones;
+  async function setUp() {
+    const parent = new FakeElement();
+    const audio = new AudioManager();
+    audio.getContext();
+    await audio.loadSound('alert', 'audio/alert.mp3');
+    const voice = { speaks: false };
+    const alerts = new AlertSystem(parent.asHtml(), audio, () => voice.speaks);
+    const text = parent.all().find((e) => e.tag === 'span')!;
+    return {
+      alerts,
+      voice,
+      /** Seconds of the game, and as many of the sound */
+      play: (seconds: number) => {
+        for (let i = 0; i < Math.round(seconds * 60); i++) {
+          alerts.update();
+          vi.advanceTimersByTime(1000 / 60);
+        }
+      },
+      shown: () => (text.style.visibility === 'hidden' ? '' : text.textContent),
+      sounds: () => FakeAudioContext.started.length,
+    };
   }
 
-  it('starts with high tone', () => {
-    const seq = simulateAlarmSequence();
-    expect(seq[0]).toBe(HIGH_TONE);
+  it('blinks every second, and sounds each time the text comes back, until told to end', async () => {
+    const { alerts, play, shown, sounds } = await setUp();
+    alerts.activateAlert('SHIELD FAILURE!');
+    const seen: [string, number][] = [];
+    for (let second = 0; second < 20; second++) {
+      seen.push([shown(), sounds()]);
+      play(1);
+    }
+    expect(seen).toEqual(Array.from({ length: 20 }, (_, i) => [i % 2 === 0 ? 'SHIELD FAILURE!' : '', Math.floor(i / 2)]));
+    expect(FakeAudioContext.gainOf('alert')).toBe(0.5);
+    expect(new Set(FakeAudioContext.started)).toEqual(new Set(['alert']));
+    alerts.deactivateAlert();
+    const before = sounds();
+    play(5);
+    expect([shown(), sounds()]).toEqual(['', before]);
   });
 
-  it('alternates between high and low', () => {
-    const seq = simulateAlarmSequence();
-    expect(seq[1]).toBe(LOW_TONE);
-    expect(seq[2]).toBe(HIGH_TONE);
-    expect(seq[3]).toBe(LOW_TONE);
+  it('is quieter while the voice speaks, so that it can be understood', async () => {
+    const { alerts, voice, play } = await setUp();
+    alerts.activateAlert('SHIELD FAILURE!');
+    voice.speaks = true;
+    play(2);
+    expect(FakeAudioContext.gainOf('alert')).toBeCloseTo(0.15);
+    voice.speaks = false;
+    play(2);
+    expect(FakeAudioContext.gainOf('alert')).toBe(0.5);
   });
 
-  it('produces exactly 7 tones', () => {
-    const seq = simulateAlarmSequence();
-    expect(seq.length).toBe(7);
+  it('cuts its sound short when it ends', async () => {
+    const { alerts, play } = await setUp();
+    alerts.activateAlert('SHIELD FAILURE!');
+    play(2.1);
+    expect(FakeAudioContext.running()).toEqual(['alert']);
+    alerts.deactivateAlert();
+    expect(FakeAudioContext.running()).toEqual([]);
   });
 
-  it('ends on high tone (odd number of repeats)', () => {
-    const seq = simulateAlarmSequence();
-    expect(seq[seq.length - 1]).toBe(HIGH_TONE);
+  it('stands still while no step is played, for it is paused then', async () => {
+    const { alerts, shown, sounds } = await setUp();
+    alerts.activateAlert('SHIELD FAILURE!');
+    vi.advanceTimersByTime(60_000);
+    expect([shown(), sounds()]).toEqual(['SHIELD FAILURE!', 0]);
+  });
+
+  it('starts anew for a second one', async () => {
+    const { alerts, play, shown, sounds } = await setUp();
+    alerts.activateAlert('one');
+    play(1.5);
+    alerts.activateAlert('two');
+    expect(shown()).toBe('two');
+    play(0.9);
+    expect(shown()).toBe('two');
+    play(1);
+    expect([shown(), sounds()]).toEqual(['', 0]);
   });
 });

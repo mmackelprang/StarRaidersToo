@@ -7,53 +7,62 @@
  */
 
 import { AudioManager } from '@/audio/AudioManager';
+import { volumeOf } from '@/audio/volumes';
+import { GameClock } from '@/core/GameClock';
+import { sectorQuadrant, sectorQuadrantNumber } from '@/galaxy/SectorGrid';
 
-const QUADRANT_NAMES = ['alpha', 'beta', 'gamma', 'delta'] as const;
 const NUMBER_NAMES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'] as const;
+
+/** "Entering sector, gamma, zero, two" for sector 65: 1 to 32 in the quadrant as in the HUD, always with two digits */
+export function sectorClips(index: number): string[] {
+  const number = sectorQuadrantNumber(index + 1);
+  return [
+    'entering_sector',
+    sectorQuadrant(index + 1),
+    NUMBER_NAMES[Math.floor(number / 10)],
+    NUMBER_NAMES[number % 10],
+  ];
+}
 
 export class VoiceAnnouncer {
   private audioManager: AudioManager;
   private playing = false;
+  private sources: AudioBufferSourceNode[] = [];
+  /** Counts messages, so that the timer of one that was cut short does not end the next */
+  private message = 0;
+  /** Shield strength to say when the current message ends */
+  private waitingStrength: number | null = null;
 
-  constructor(audioManager: AudioManager) {
+  constructor(audioManager: AudioManager, private readonly clock: GameClock) {
     this.audioManager = audioManager;
   }
 
-  /**
-   * Announce entry into a sector: "Entering sector [quadrant] [tens] [ones]"
-   * Sector number 0-127, quadrant derived from sector / 32.
-   */
+  /** Is a message being spoken? */
+  get speaks(): boolean {
+    return this.playing;
+  }
+
+  /** Announce entry into a sector, 0 to 127 */
   announceSector(sectorNumber: number): void {
-    if (this.playing) return;
-
-    const quadrantIndex = Math.floor(sectorNumber / 32);
-    const localSector = sectorNumber % 32;
-    const tens = Math.floor(localSector / 10);
-    const ones = localSector % 10;
-
-    const clips: string[] = ['entering_sector', QUADRANT_NAMES[quadrantIndex]];
-
-    if (localSector >= 10) {
-      clips.push(NUMBER_NAMES[tens]);
-    }
-    clips.push(NUMBER_NAMES[ones]);
-
-    this.playSequence(clips);
+    if (!this.playing) this.playSequence(sectorClips(sectorNumber));
   }
 
   /**
-   * Announce shield status: "Shields [percentage] percent"
+   * Announce shield status: "Shields [percentage] percent", all in one clip.
+   * It waits for the end of another message, and only the latest strength is said. The failure
+   * matters most, so it cuts any other message short.
    */
   announceShields(percentage: number): void {
-    if (this.playing) return;
-
     if (percentage <= 0) {
+      this.stop();
       this.playSequence(['ShieldsFailure']);
+    } else if (this.playing) {
+      this.waitingStrength = percentage;
     } else {
-      // Round to nearest 10
-      const rounded = Math.round(percentage / 10) * 10;
+      // Tens only, rounded down so that the voice never says more than the HUD shows
+      const rounded = Math.floor(percentage / 10) * 10;
       const clamped = Math.max(10, Math.min(100, rounded));
-      this.playSequence([`Shields${clamped}`, 'percent']);
+      this.playSequence([`Shields${clamped}`]);
     }
   }
 
@@ -72,22 +81,38 @@ export class VoiceAnnouncer {
       source.buffer = buffer;
 
       const gain = ctx.createGain();
-      gain.gain.value = 1.0;
+      gain.gain.value = volumeOf(name);
       source.connect(gain);
       gain.connect(this.audioManager.getMasterGain());
 
       source.start(startTime);
+      this.sources.push(source);
       startTime += buffer.duration;
     }
 
-    // Mark as done after estimated total duration
-    const totalDuration = (startTime - ctx.currentTime) * 1000;
-    setTimeout(() => {
+    // Mark as done after estimated total duration. In game time, because a pause stops the sound too
+    const totalDuration = startTime - ctx.currentTime;
+    const message = ++this.message;
+    this.clock.after(Math.max(totalDuration, 0.5), () => {
+      if (message !== this.message) return;
       this.playing = false;
-    }, Math.max(totalDuration, 500));
+      this.sources = [];
+      const strength = this.waitingStrength;
+      this.waitingStrength = null;
+      if (strength !== null) this.announceShields(strength);
+    });
+  }
+
+  /** Fall silent, also with the clips that are still to come */
+  stop(): void {
+    this.message += 1;
+    for (const source of this.sources) source.stop();
+    this.sources = [];
+    this.waitingStrength = null;
+    this.playing = false;
   }
 
   dispose(): void {
-    this.playing = false;
+    this.stop();
   }
 }

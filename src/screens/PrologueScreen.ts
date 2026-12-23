@@ -4,8 +4,13 @@
  *
  * Displays messages at 0.037s/char, skip button appears at 2.85s.
  * After all messages, waits 3.5s then transitions to game.
+ * Music plays from the start, and fades when the screen is left.
+ * A click or tap anywhere, or Enter, does what SKIP does, from the first moment on.
  */
 
+import type { AudioManager } from '@/audio/AudioManager';
+import { MusicPlayer } from '@/audio/MusicPlayer';
+import { onAnyPress } from '@/input/AnyPress';
 import { TelemetryDisplay, PROLOGUE_CHAR_SPEED } from '@/ui/TelemetryDisplay';
 import type { Screen } from '@/core/ScreenManager';
 
@@ -14,6 +19,10 @@ export const SKIP_BUTTON_DELAY = 2.85;
 
 /** Delay after last message before transitioning (seconds) */
 export const POST_MESSAGE_DELAY = 3.5;
+
+/** How long the music takes to fade, in seconds, after SKIP and after the last message */
+const SKIP_FADE = 1.5;
+const END_FADE = 2.0;
 
 interface PrologueMessage {
   text: string;
@@ -38,13 +47,18 @@ export const PROLOGUE_MESSAGES: PrologueMessage[] = [
 export class PrologueScreen implements Screen {
   private container: HTMLDivElement;
   private telemetry: TelemetryDisplay;
+  private music: MusicPlayer;
   private skipButton: HTMLButtonElement;
   private onComplete: () => void;
   private messageIndex = 0;
+  private texts: string[] = [];
+  /** While the screen is shown and nobody has left it */
+  private presses: AbortController | null = null;
   private skipTimer: ReturnType<typeof setTimeout> | null = null;
   private messageTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(parent: HTMLElement, onComplete: () => void) {
+  constructor(parent: HTMLElement, onComplete: () => void, audioManager: AudioManager) {
+    this.music = new MusicPlayer(audioManager);
     this.onComplete = onComplete;
 
     this.container = document.createElement('div');
@@ -56,16 +70,16 @@ export class PrologueScreen implements Screen {
     this.skipButton = document.createElement('button');
     this.skipButton.textContent = 'SKIP >>';
     this.skipButton.style.cssText =
-      'position:absolute;bottom:40px;right:40px;' +
+      'position:absolute;bottom:calc(var(--skip-edge) + var(--safe-bottom));right:calc(var(--skip-edge) + var(--safe-right));' +
       'background:transparent;border:1px solid #888;color:#888;' +
-      'font-family:"Courier New",monospace;font-size:1vw;' +
+      'font-family:"Courier New",monospace;font-size:max(var(--text-min),1vw);min-height:var(--button-min);' +
       'padding:0.5vh 1.5vw;cursor:pointer;opacity:0;' +
       'transition:opacity 1s ease;pointer-events:none;z-index:110;';
     this.skipButton.addEventListener('click', () => this.skip());
     this.container.appendChild(this.skipButton);
 
     parent.appendChild(this.container);
-    this.telemetry = new TelemetryDisplay(this.container);
+    this.telemetry = new TelemetryDisplay(this.container, audioManager);
     this.container.style.display = 'none';
   }
 
@@ -74,6 +88,16 @@ export class PrologueScreen implements Screen {
     this.telemetry.show();
     this.telemetry.clear();
     this.messageIndex = 0;
+    this.presses = new AbortController();
+    const narrow = window.matchMedia('(max-width: 800px)');
+    this.breakLines(narrow.matches);
+    this.telemetry.reserve(this.texts.join('')); // So that nothing moves while it is typed
+    narrow.addEventListener('change', () => {
+      this.breakLines(narrow.matches);
+      this.telemetry.replace(this.texts.join(''));
+    }, { signal: this.presses.signal });
+    onAnyPress(() => this.skip(), this.presses.signal);
+    this.music.play('zylonHope');
 
     // Show skip button after delay
     this.skipTimer = setTimeout(() => {
@@ -85,39 +109,52 @@ export class PrologueScreen implements Screen {
     this.scheduleNextMessage();
   }
 
+  /** The lines of iOS are longer than the screen of a phone is wide, and would break twice. The texts keep their length */
+  private breakLines(isNarrow: boolean): void {
+    this.texts = PROLOGUE_MESSAGES.map(({ text }) => (isNarrow ? text.replace(/([^\n])\n([^\n])/g, '$1 $2') : text));
+  }
+
+  /** The music may still be fading */
   hide(): void {
     this.container.style.display = 'none';
+    this.stop();
     this.telemetry.hide();
-    this.clearTimers();
   }
 
   private scheduleNextMessage(): void {
     if (this.messageIndex >= PROLOGUE_MESSAGES.length) {
       // All messages done — wait then transition
-      this.messageTimer = setTimeout(() => {
-        this.onComplete();
-      }, POST_MESSAGE_DELAY * 1000);
+      this.messageTimer = setTimeout(() => this.leave(END_FADE), POST_MESSAGE_DELAY * 1000);
       return;
     }
 
     const msg = PROLOGUE_MESSAGES[this.messageIndex];
-    const delay = this.messageIndex === 0 ? msg.delay : msg.delay;
+    const text = this.texts[this.messageIndex];
 
     this.messageTimer = setTimeout(() => {
-      this.telemetry.appendMessage(msg.text, PROLOGUE_CHAR_SPEED, () => {
+      this.telemetry.appendMessage(text, PROLOGUE_CHAR_SPEED, () => {
         this.messageIndex++;
         this.scheduleNextMessage();
       });
-    }, delay * 1000);
+    }, msg.delay * 1000);
   }
 
   private skip(): void {
-    this.clearTimers();
-    this.telemetry.abort();
+    this.leave(SKIP_FADE);
+  }
+
+  /** Once: a click on SKIP is also a click on the page */
+  private leave(fade: number): void {
+    if (!this.presses) return;
+    this.stop();
+    this.music.fadeOut(fade);
     this.onComplete();
   }
 
-  private clearTimers(): void {
+  private stop(): void {
+    this.presses?.abort();
+    this.presses = null;
+    this.telemetry.abort();
     if (this.skipTimer) {
       clearTimeout(this.skipTimer);
       this.skipTimer = null;
@@ -129,8 +166,9 @@ export class PrologueScreen implements Screen {
   }
 
   dispose(): void {
-    this.clearTimers();
+    this.stop();
     this.telemetry.dispose();
+    this.music.dispose();
     this.container.remove();
   }
 }

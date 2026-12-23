@@ -4,20 +4,30 @@
  *
  * Behaviour:
  *   - Spawns at random position: X(-10,10), Y(-12,12), Z(-90,-60)
- *   - Zig-zag maneuver: alternates left/right based on current X position
+ *   - Zig-zag maneuver: alternates left/right based on where the player sees it. The target is chosen in
+ *     the player's view, the flight to it is in the sector, so it turns along when the ship turns.
+ *     Like SCNAction.move(to:) it ends at that target, whatever the speed of the player's ship
  *   - Advances toward the player (Z moves toward 0) when far away
  *   - Fires homing torpedoes at intervals of 185-800 frames
  *   - Always faces the player (look-at constraint simulated per frame)
  */
 
+import { Space } from '@babylonjs/core/Maths/math.axis';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { SectorObject } from '@/entities/SectorObject';
+import { SectorObjectsNode } from '@/scene/SectorObjectsNode';
 import { ShipType, ObjectType } from '@/core/types';
 import { Constants } from '@/core/Constants';
 import { randRange } from '@/utils/MathUtils';
-import { createHumonScoutModel } from '@/models/HumonScoutModel';
-import { createHumonDestroyerModel } from '@/models/HumonDestroyerModel';
+import { createModel } from '@/models/createModel';
+import type { ModelKind } from '@/models/ModelLibrary';
+
+const MODEL: Record<ShipType, ModelKind> = {
+  [ShipType.Scout]: 'scout',
+  [ShipType.Fighter]: 'fighter', // iOS shows a Scout: "Fighter (but really Scout)"
+  [ShipType.Destroyer]: 'destroyer',
+};
 
 export enum ManeuverType {
   Zig = 'zig',
@@ -31,10 +41,7 @@ export class HumonShip extends SectorObject {
   currentManeuverType = ManeuverType.FullStop;
   cyclesUntilFireTorpedo: number;
 
-  /** Whether a maneuver animation is in progress */
-  private inCurrentManeuver = false;
-
-  /** Maneuver target position */
+  /** Maneuver target position, in the sector like maneuverStart */
   private maneuverTarget: Vector3 | null = null;
   private maneuverProgress = 0;
   private maneuverDuration = 0;
@@ -59,21 +66,16 @@ export class HumonShip extends SectorObject {
     // Initial fire countdown (shorter than normal interval for quicker first shot)
     this.cyclesUntilFireTorpedo = Math.floor(randRange(30, 340));
 
-    // Create proper model based on ship type
-    if (shipType === ShipType.Destroyer) {
-      createHumonDestroyerModel(scene, this);
-    } else {
-      createHumonScoutModel(scene, this);
-    }
+    createModel(MODEL[shipType], this);
   }
 
   /**
    * Per-frame AI update. Returns true if this ship wants to fire a torpedo.
    */
-  maneuver(): boolean {
+  maneuver(sector: SectorObjectsNode): boolean {
     let wantsToFire = false;
 
-    // Fly-in animation (scale from 0.1 to 1.0)
+    // Fly-in animation (scale from 0.1 to 1.0). It flies and counts down meanwhile, as in iOS flyIn()
     if (this.isFlyingIn) {
       this.flyInProgress += 1;
       const t = Math.min(this.flyInProgress / this.flyInDuration, 1.0);
@@ -83,13 +85,12 @@ export class HumonShip extends SectorObject {
         this.isFlyingIn = false;
         this.scaling = Vector3.One();
       }
-      return false; // Don't fire or maneuver during fly-in
     }
 
     // Zig-zag maneuver logic
     if (this.currentManeuverType === ManeuverType.FullStop) {
-      this.startNewManeuver();
-    } else if (this.inCurrentManeuver && this.maneuverTarget && this.maneuverStart) {
+      this.startNewManeuver(sector);
+    } else if (this.maneuverTarget && this.maneuverStart) {
       this.maneuverProgress += 1;
       const t = Math.min(this.maneuverProgress / this.maneuverDuration, 1.0);
       // Ease-in-ease-out interpolation
@@ -100,7 +101,6 @@ export class HumonShip extends SectorObject {
 
       if (t >= 1.0) {
         this.currentManeuverType = ManeuverType.FullStop;
-        this.inCurrentManeuver = false;
       }
     }
 
@@ -117,7 +117,8 @@ export class HumonShip extends SectorObject {
     return wantsToFire;
   }
 
-  private startNewManeuver(): void {
+  private startNewManeuver(sector: SectorObjectsNode): void {
+    const seen = sector.toWorld(this.position);
     const maneuverSeconds = randRange(1, 4);
     this.maneuverDuration = maneuverSeconds * 60; // Convert to frames
     this.maneuverProgress = 0;
@@ -128,14 +129,14 @@ export class HumonShip extends SectorObject {
     let zDelta: number;
 
     // Z movement: advance toward player if far away, retreat if too close
-    if (this.position.z < -20) {
+    if (seen.z < -20) {
       zDelta = randRange(5, 10);
     } else {
       zDelta = randRange(-25, -10);
     }
 
     // Zig-zag: alternate direction based on current X position
-    if (this.position.x < 0) {
+    if (seen.x < 0) {
       this.currentManeuverType = ManeuverType.Zig;
       xDelta = randRange(20, 40);
     } else {
@@ -143,17 +144,16 @@ export class HumonShip extends SectorObject {
       xDelta = randRange(-40, -20);
     }
 
-    this.maneuverTarget = new Vector3(
-      this.position.x + xDelta,
-      this.position.y + yDelta,
-      this.position.z + zDelta,
-    );
-
-    this.inCurrentManeuver = true;
+    this.maneuverTarget = sector.toLocal(seen.add(new Vector3(xDelta, yDelta, zDelta)));
   }
 
-  /** Look at origin (player position) — simplified look-at constraint */
+  /**
+   * Turn the nose to the player at the origin, upright in the player's view.
+   * iOS: SCNLookAtConstraint with isGimbalLockEnabled. lookAt() points positive z at its target and
+   * the models have their nose at negative z, so the target is behind the ship.
+   */
   lookAtPlayer(): void {
-    this.lookAt(Vector3.Zero());
+    this.computeWorldMatrix(true);
+    this.lookAt(this.getAbsolutePosition().scale(2), 0, 0, 0, Space.WORLD);
   }
 }

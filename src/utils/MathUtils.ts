@@ -37,11 +37,6 @@ export function radiansToDegrees(radians: number): number {
   return radians * 180 / Math.PI;
 }
 
-/** Delayed execution helper (like DispatchQueue.main.asyncAfter) */
-export function delayWithSeconds(seconds: number, fn: () => void): number {
-  return window.setTimeout(fn, seconds * 1000);
-}
-
 /** Clamp a value between min and max */
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));

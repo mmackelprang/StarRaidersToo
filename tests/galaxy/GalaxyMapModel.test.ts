@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { SectorGridType, ShipType } from '@/core/types';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 describe('GalaxyMapModel generation', () => {
   it('creates exactly 128 sectors', () => {
@@ -131,29 +133,94 @@ describe('GalaxyMapModel occupiedSectorRatio', () => {
   });
 });
 
-describe('GalaxyMapModel warp energy cost', () => {
-  // Port of performWarp(): energyUsed = |current - target| * difficultyScalar
-  function warpEnergyCost(currentSector: number, targetSector: number, difficulty: number): number {
-    return Math.abs(currentSector - targetSector) * difficulty;
+describe('GalaxyMapModel removeShip', () => {
+  function galaxyWith(enemyTypes: ShipType[]) {
+    const galaxy = new GalaxyMapModel(1);
+    galaxy.map[5] = { number: 6, enemyTypes, numberOfSectorObjects: enemyTypes.length, sectorType: SectorGridType.Enemy3 };
+    return galaxy;
   }
 
-  it('costs nothing when warping to same sector', () => {
-    expect(warpEnergyCost(64, 64, 3)).toBe(0);
+  it('takes out one ship of the type, and the last one clears the sector', () => {
+    const galaxy = galaxyWith([ShipType.Scout, ShipType.Destroyer]);
+    const occupied = galaxy.currentNumberOfOccupiedSectors;
+
+    expect(galaxy.removeShip(5, ShipType.Scout)).toBe(false);
+    expect(galaxy.map[5]).toEqual({
+      number: 6, enemyTypes: [ShipType.Destroyer], numberOfSectorObjects: 1, sectorType: SectorGridType.Enemy3,
+    });
+    expect(galaxy.currentNumberOfOccupiedSectors).toBe(occupied);
+
+    expect(galaxy.removeShip(5, ShipType.Destroyer)).toBe(true);
+    expect(galaxy.map[5]).toEqual({
+      number: 6, enemyTypes: null, numberOfSectorObjects: 0, sectorType: SectorGridType.Empty,
+    });
+    expect(galaxy.currentNumberOfOccupiedSectors).toBe(occupied - 1);
   });
 
-  it('costs more at higher difficulty', () => {
-    const novice = warpEnergyCost(0, 64, 1);
-    const lord = warpEnergyCost(0, 64, 5);
-    expect(lord).toBe(novice * 5);
+  it('takes out only one of several ships of the type', () => {
+    const galaxy = galaxyWith([ShipType.Scout, ShipType.Fighter, ShipType.Scout]);
+    galaxy.removeShip(5, ShipType.Scout);
+    expect(galaxy.map[5].enemyTypes).toEqual([ShipType.Fighter, ShipType.Scout]);
   });
 
-  it('costs more for longer distance', () => {
-    const short = warpEnergyCost(60, 64, 3);
-    const long = warpEnergyCost(0, 64, 3);
-    expect(long).toBeGreaterThan(short);
+  it('changes nothing if there is no such ship', () => {
+    const galaxy = galaxyWith([ShipType.Scout]);
+    expect(galaxy.removeShip(5, ShipType.Destroyer)).toBe(false);
+    expect(galaxy.map[5].numberOfSectorObjects).toBe(1);
+
+    galaxy.removeShip(5, ShipType.Scout);
+    galaxy.removeShip(5, ShipType.Scout);
+    expect(galaxy.map[5].numberOfSectorObjects).toBe(0);
+
+    const starbase = galaxy.map.findIndex((s) => s.sectorType === SectorGridType.Starbase);
+    expect(galaxy.removeShip(starbase, ShipType.Scout)).toBe(false);
+    expect(galaxy.map[starbase].sectorType).toBe(SectorGridType.Starbase);
+  });
+});
+
+describe('The enemies of a new galaxy', () => {
+  const sectorsOf = (difficulty: number, galaxies: number) =>
+    Array.from({ length: galaxies }, () => new GalaxyMapModel(difficulty).map.filter((s) => s.enemyTypes)).flat();
+
+  it.each([
+    [SectorGridType.Enemy, [ShipType.Scout]],
+    [SectorGridType.Enemy2, [ShipType.Scout, ShipType.Fighter]],
+    [SectorGridType.Enemy3, [ShipType.Scout, ShipType.Fighter, ShipType.Destroyer]],
+  ])('are of these types in a sector of the type %s: %j', (type, ships) => {
+    const found = sectorsOf(5, 20).filter((s) => s.sectorType === type).flatMap((s) => s.enemyTypes!);
+    expect([...new Set(found)].sort()).toEqual(ships);
   });
 
-  it('matches iOS exact value: sector 64→128 at difficulty 3 = 192', () => {
-    expect(warpEnergyCost(64, 128, 3)).toBe(192);
+  // iOS: init(difficulty:). A starbase in the way, or a sector drawn before, makes it one less, so here every draw hits a new one
+  it.each([[1, 12, 3], [2, 15, 3], [3, 18, 4], [4, 25, 5], [5, 40, 7]])(
+    'at difficulty %i: %i sectors drawn, with up to %i ships', (difficulty, sectors, ships) => {
+      const draws = [0, 0, 0, 0]; // The starbases come first, and take 0, 32, 64 and 96
+      const free = Array.from({ length: 128 }, (_, i) => i).filter((i) => i % 32 !== 0);
+      const most = 1 - 1e-9;
+      vi.spyOn(Math, 'random').mockImplementation(() => {
+        // Sector, number of ships, type of the sector, type of each ship
+        if (draws.length === 0) draws.push((free.shift()! + 0.5) / 128, most, 0, ...Array<number>(ships).fill(0));
+        return draws.shift()!;
+      });
+      const galaxy = new GalaxyMapModel(difficulty);
+      expect(galaxy.map.filter((s) => s.sectorType === SectorGridType.Starbase)).toHaveLength(4);
+      expect(galaxy.currentNumberOfOccupiedSectors).toBe(sectors);
+      expect(galaxy.map.filter((s) => s.enemyTypes).every((s) => s.numberOfSectorObjects === ships)).toBe(true);
+    });
+});
+
+describe('While starbases are safe', () => {
+  it('none can be cleared, but enemies can', () => {
+    const galaxy = new GalaxyMapModel(1);
+    const base = galaxy.map.findIndex((s) => s.sectorType === SectorGridType.Starbase);
+    const enemy = galaxy.map.findIndex((s) => s.enemyTypes);
+    galaxy.starbasesAreSafe = true;
+    galaxy.clearSector(base);
+    galaxy.clearSector(enemy);
+    expect(galaxy.map[base]).toMatchObject({ sectorType: SectorGridType.Starbase, numberOfSectorObjects: 1 });
+    expect(galaxy.map[enemy].sectorType).toBe(SectorGridType.Empty);
+    galaxy.starbasesAreSafe = false;
+    galaxy.clearSector(base);
+    expect(galaxy.map[base].sectorType).toBe(SectorGridType.Empty);
   });
 });
