@@ -28,8 +28,8 @@ npm run uat       # Play the game in a real browser and check it (needs: npx pla
 
 | Input | Action |
 |-------|--------|
-| **W / Up arrow** | Look down, as with the stick of an aircraft. With INVERT AXIS ON: look up |
-| **S / Down arrow** | Look up. With INVERT AXIS ON: look down |
+| **W / Up arrow** | Nose down, as with the stick of an aircraft. With INVERT AXIS ON: nose up |
+| **S / Down arrow** | Nose up. With INVERT AXIS ON: nose down |
 | **A, D / Left, Right arrow** | Turn left, right |
 | **Space** | Fire torpedo |
 | **0** to **9** | Set the speed |
@@ -52,6 +52,8 @@ On the galactic map:
 | **Enter**, **ENGAGE WARP** | Warp there |
 
 A click anywhere or **Enter** skips the prologue and goes on after the end of a game. Keys with Ctrl, Alt or Cmd are left to the browser.
+
+Keys go by their position on a US keyboard. On some others **+** and **-** are elsewhere, but those of the number pad always work.
 
 ### Touch
 
@@ -76,7 +78,7 @@ Joystick and touch buttons are hidden while a gamepad is connected.
 |--------|---------|
 | Difficulty | Cadet, Pilot, Commander, Warrior, Zylon Lord, from easy to hard |
 | PROLOGUE | ON tells the story before each game, OFF starts at once |
-| INVERT AXIS | OFF: pushing up (**W**, joystick, gamepad) looks down. ON: it looks up |
+| INVERT AXIS | OFF: pushing up (**W**, joystick, gamepad) turns the nose down. ON: up |
 
 The browser remembers them.
 

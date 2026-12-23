@@ -11,12 +11,12 @@ it('says what the keys do under the setting of the moment, as with a flight stic
   const help = new HelpOverlay(parent.asHtml(), () => inverted);
   const [box] = parent.children;
   help.toggle();
-  expect(box.textContent).toMatch(/W \/ \u2191 +Look down\n +S \/ \u2193 +Look up\n/);
+  expect(box.textContent).toMatch(/W \/ \u2191 +Nose Down\n +S \/ \u2193 +Nose Up\n/);
   expect(box.textContent).toMatch(/P +Pause Game\n/);
   help.toggle();
   inverted = true;
   help.toggle();
-  expect(box.textContent).toMatch(/W \/ \u2191 +Look up\n +S \/ \u2193 +Look down\n/);
+  expect(box.textContent).toMatch(/W \/ \u2191 +Nose Up\n +S \/ \u2193 +Nose Down\n/);
   help.dispose();
 });
 

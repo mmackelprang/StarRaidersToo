@@ -3,14 +3,17 @@
  * Toggle with 'H' key.
  */
 
-/** Without inversion the keys are a flight stick: W pushes the nose down, so that what is ahead goes up. iOS: turnShip() */
+/**
+ * Without inversion the keys are a flight stick: W pushes the nose down. iOS: turnShip()
+ * It says where the nose goes, not the view: looking aft, the view goes the other way.
+ */
 const keyTexts = (invertedAxis: boolean): string => {
-  const [w, s] = invertedAxis ? ['up', 'down'] : ['down', 'up'];
+  const [w, s] = invertedAxis ? ['Up', 'Down'] : ['Down', 'Up'];
   return (
     '         \u2500\u2500 CONTROLS \u2500\u2500\n' +
     '\n' +
-    `  W / \u2191        Look ${w}\n` +
-    `  S / \u2193        Look ${s}\n` +
+    `  W / \u2191        Nose ${w}\n` +
+    `  S / \u2193        Nose ${s}\n` +
     '  A / \u2190        Rotate Left\n' +
     '  D / \u2192        Rotate Right\n' +
     '  SPACE        Fire Torpedo\n' +
