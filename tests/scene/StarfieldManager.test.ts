@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -54,6 +54,17 @@ describe.each([
       expect(z).toBeLessThanOrEqual(-399.99);
     }
   });
+});
+
+it('a step converts the movement once, and not every star back and forth', () => {
+  const scene = createTestScene();
+  const sector = new SectorObjectsNode(scene);
+  const starfield = new StarfieldManager(scene, sector);
+  starfield.updateStars(0); // Some of the new ones are too far behind, and start again
+  const converted = [vi.spyOn(sector, 'toLocal'), vi.spyOn(sector, 'toWorld')];
+  starfield.updateStars(0);
+  expect(converted.reduce((sum, { mock }) => sum + mock.calls.length, 0)).toBeLessThan(5);
+  vi.restoreAllMocks();
 });
 
 it('the background is drawn before everything transparent in front of it', () => {

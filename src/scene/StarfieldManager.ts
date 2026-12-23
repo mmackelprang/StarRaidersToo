@@ -76,11 +76,13 @@ export class StarfieldManager {
    * Ported from ZylonGameViewController.updateStars().
    */
   updateStars(currentSpeed: number): void {
-    const moveDelta = currentSpeed * Constants.starMoveDivider;
+    const move = this.sector.toLocal(new Vector3(0, 0, currentSpeed * Constants.starMoveDivider));
+    const toWorld = this.sector.node.getWorldMatrix(); // toLocal() has just computed it
+    const seen = new Vector3();
 
     for (const star of this.stars) {
-      const seen = this.sector.toWorld(star.position);
-      seen.z += moveDelta;
+      star.position.addInPlace(move);
+      Vector3.TransformCoordinatesToRef(star.position, toWorld, seen);
 
       // Reset stars that move out of bounds
       if (
@@ -88,11 +90,8 @@ export class StarfieldManager {
         seen.y > 250 ||
         seen.y < -250
       ) {
-        seen.z = randRange(-600, -400);
-        seen.x = randRange(-200, 200);
-        seen.y = randRange(-200, 200);
+        star.position = this.sector.toLocal(new Vector3(randRange(-200, 200), randRange(-200, 200), randRange(-600, -400)));
       }
-      star.position = this.sector.toLocal(seen);
     }
   }
 

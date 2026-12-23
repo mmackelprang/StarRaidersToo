@@ -29,7 +29,8 @@ export class CollisionHandler {
   /**
    * Check for collisions between torpedoes and targets.
    * Returns collision events for the CombatManager to process.
-   * A torpedo hits one target at most, and a target is hit by one torpedo at most: others fly on.
+   * A torpedo hits one target at most. An enemy or the station is hit by one torpedo at most, and others fly on. The
+   * player can be hit by several.
    * Torpedoes have world positions, enemies and the station have positions in the sector.
    */
   checkCollisions(
