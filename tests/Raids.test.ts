@@ -383,3 +383,48 @@ describe('The line that tells of an attack', () => {
     expect(line(running)).toBe('');
   });
 });
+
+describe('The open map', () => {
+  const cells = (running: RunningGame) => running.page.all().find((e) => e.className === 'classic-map')!.children;
+  /** The sectors with a ring, and whether it is dashed */
+  const rings = (running: RunningGame) => Object.fromEntries(cells(running).flatMap(({ style }, sector) =>
+    (style.outline ? [[sector, style.outline.includes('dashed') ? 'dashed' : 'closed']] : [])));
+  const signs = (running: RunningGame, ...sectors: number[]) => sectors.map((sector) => cells(running)[sector].textContent);
+  const slider = (running: RunningGame) => running.page.all().find((e) => e.tag === 'input')!;
+  const [ENEMY, STAR, NOTHING] = ['\u2666', '\u2726', '\u00B7'];
+
+  it('follows a fleet at once, and keeps target and chosen quadrant', async () => {
+    const running = await start({ 70: [Scout] });
+    running.press('KeyG');
+    running.click('ALPHA');
+    running.uat.beginRaid(70, STARBASE);
+    expect(rings(running)).toEqual({ [STARBASE]: 'dashed', 70: 'dashed' });
+    await running.play(INTERVAL + 0.05);
+    const { fleet } = running.state().raids[0];
+    expect(fleet).not.toBe(70);
+    expect(rings(running)).toEqual({ [STARBASE]: 'dashed', [fleet]: 'dashed' });
+    expect(signs(running, 70, fleet)).toEqual([NOTHING, ENEMY]);
+    expect(running.state().target).toBe(16);
+    const { min, value, max } = slider(running);
+    expect([min, value, max]).toEqual(['0', '16', '31']);
+  });
+
+  it('shows the attack at once, and then that the starbase is gone', async () => {
+    const running = await start();
+    running.press('KeyG');
+    running.uat.beginRaid(FLEET, STARBASE);
+    await running.play(INTERVAL + 0.05);
+    expect(rings(running)).toEqual({ [FLEET]: 'closed', [STARBASE]: 'closed' });
+    expect(signs(running, FLEET, STARBASE)).toEqual([ENEMY, STAR]);
+    await playUntil(running, 0);
+    await running.play(0.1);
+    expect(rings(running)).toEqual({});
+    expect(signs(running, FLEET, STARBASE)).toEqual([ENEMY, NOTHING]);
+  });
+
+  it('opened later shows a raid that has begun meanwhile', async () => {
+    const running = await attacked();
+    running.press('KeyG');
+    expect(rings(running)).toEqual({ [FLEET]: 'closed', [STARBASE]: 'closed' });
+  });
+});

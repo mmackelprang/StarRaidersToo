@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
+import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
 import { SectorGridType } from '@/core/types';
+import type { Raid } from '@/galaxy/FleetRaids';
 import { createProjection, sectorCorners, sectorPlace, START_VIEW } from '@/ui/GalaxyDisc';
 import { FakeElement, fakeEvent, stubBrowser } from '../helpers/dom';
 
@@ -45,9 +47,9 @@ describe('Galactic map', () => {
     const { map, targets, button, slider } = setUp();
     const galaxy = new GalaxyMapModel(1);
     button('BETA').dispatchEvent(fakeEvent('click'));
-    map.updateDisplay(galaxy, 64, 50);
+    map.updateDisplay(galaxy, 64, 50, []);
     expect([slider.min, slider.value, slider.max]).toEqual(['32', '50', '63']);
-    map.updateDisplay(galaxy, 64, 100);
+    map.updateDisplay(galaxy, 64, 100, []);
     expect([slider.min, slider.value, slider.max]).toEqual(['0', '100', '127']);
     map.navigateByDelta(1);
     expect(targets.at(-1)).toBe(101);
@@ -89,12 +91,81 @@ describe('Galactic map', () => {
   });
 });
 
+describe('Raids on the galactic map', () => {
+  const ON_THE_WAY: Raid = { fleet: 70, starbase: 40, stepsLeft: null };
+  const ATTACKING: Raid = { fleet: 91, starbase: 90, stepsLeft: 600 };
+
+  /** The sectors with a ring on the flat map, and what each looks like */
+  function openFlat() {
+    const setup = setUp();
+    const cells = setup.parent.all().find((e) => e.className === 'classic-map')!.children;
+    const rings = () => Object.fromEntries(cells.flatMap((cell, sector) => (cell.style.outline ? [[sector, cell.style.outline]] : [])));
+    return { ...setup, cells, rings, galaxy: new GalaxyMapModel(1) };
+  }
+
+  it('the flat map rings fleet and starbase, dashed on the way and thick and closed during the attack', () => {
+    const { map, rings, galaxy } = openFlat();
+    map.updateDisplay(galaxy, 64, 68, [ON_THE_WAY, ATTACKING]);
+    const [dashed, closed] = [expect.stringMatching(/^1px dashed #ffaa00$/), expect.stringMatching(/^3px solid #ffaa00$/)];
+    expect(rings()).toEqual({ 40: dashed, 70: dashed, 90: closed, 91: closed });
+    map.updateDisplay(galaxy, 64, 68, [{ ...ON_THE_WAY, fleet: 69 }]);
+    expect(rings()).toEqual({ 40: dashed, 69: dashed });
+    map.updateDisplay(galaxy, 64, 68, []);
+    expect(rings()).toEqual({});
+  });
+
+  it('the ring leaves the marks of ship and target as they are', () => {
+    const { map, cells, galaxy } = openFlat();
+    const marks = () => [70, 40].map((sector) => cells[sector].style.background);
+    map.updateDisplay(galaxy, 70, 40, []);
+    const before = marks();
+    map.updateDisplay(galaxy, 70, 40, [ON_THE_WAY]);
+    expect(marks()).toEqual(before);
+  });
+
+  it('a raid outside the chosen quadrant leaves quadrant and target alone', () => {
+    const { map, button, slider, rings, galaxy } = openFlat();
+    button('BETA').dispatchEvent(fakeEvent('click'));
+    map.updateDisplay(galaxy, 64, 50, [ATTACKING]);
+    expect([slider.min, slider.value, slider.max]).toEqual(['32', '50', '63']);
+    expect(Object.keys(rings())).toEqual(['90', '91']);
+  });
+
+  it('a raid that moves does not end a drag on the map in 3D', () => {
+    const { map, parent, targets, galaxy } = openFlat();
+    map.updateDisplay(galaxy, 64, 68, [ON_THE_WAY]);
+    map.show();
+    const canvas = parent.all().find((e) => e.tag === 'canvas')!;
+    const finger = (type: string, clientX: number) => canvas.dispatchEvent(fakeEvent(type, { pointerId: 1, clientX, clientY: 75 }));
+    const { turn } = map['view3D'];
+    finger('pointerdown', 60);
+    finger('pointermove', 70);
+    map.updateDisplay(galaxy, 64, 68, [{ ...ON_THE_WAY, fleet: 69 }]);
+    finger('pointermove', 90);
+    finger('pointerup', 90);
+    expect(map['view3D'].turn - turn).toBeCloseTo((30 * Math.PI) / 180);
+    expect(targets).toEqual([]);
+  });
+
+  it('a map in 3D that is made later shows them too', () => {
+    const { map, button, galaxy } = openFlat();
+    const update = vi.spyOn(GalacticMap3D.prototype, 'update');
+    map.show();
+    button('2D').dispatchEvent(fakeEvent('click'));
+    map.updateDisplay(galaxy, 64, 68, [ATTACKING]);
+    expect(update).not.toHaveBeenCalled();
+    button('3D').dispatchEvent(fakeEvent('click'));
+    expect(update.mock.calls.map((args) => args.at(-1))).toEqual([[ATTACKING]]);
+    update.mockRestore();
+  });
+});
+
 describe('The map in 3D', () => {
   function open() {
     const setup = setUp();
     const canvases = () => setup.parent.all().filter((e) => e.tag === 'canvas');
     const grid = setup.parent.all().find((e) => e.className === 'classic-map')!;
-    setup.map.updateDisplay(new GalaxyMapModel(1), 64, 68);
+    setup.map.updateDisplay(new GalaxyMapModel(1), 64, 68, []);
     setup.map.show();
     const swap = (to: string) => setup.button(to).dispatchEvent(fakeEvent('click'));
     return { ...setup, canvases, grid, swap };
@@ -164,7 +235,7 @@ describe('The map in 3D', () => {
 
   it('a tap on the side of a sector that can be seen chooses it', () => {
     const { map, galaxy, tap, button } = openToTap();
-    map.updateDisplay(galaxy, -1, -1);
+    map.updateDisplay(galaxy, -1, -1, []);
     const upper = [0, 32, 64, 96].flatMap(row);
     expect(upper.map((sector) => tap(sector, 'top'))).toEqual(upper);
     // The lower layer. At both ends it is behind the next column of the upper one, until the player turns the map
@@ -173,7 +244,7 @@ describe('The map in 3D', () => {
     // Of the inner quadrants it can be seen when one is chosen
     for (const [name, first] of [['BETA', 48], ['GAMMA', 80], ['DELTA', 112]] as const) {
       button(name).dispatchEvent(fakeEvent('click'));
-      map.updateDisplay(galaxy, -1, first - 9); // The target is drawn over its neighbours, so not one of the lower layer
+      map.updateDisplay(galaxy, -1, first - 9, []); // The target is drawn over its neighbours, so not one of the lower layer
       expect(middle(first).map((sector) => tap(sector, 'outside')), name).toEqual(middle(first));
     }
   });
@@ -183,7 +254,7 @@ describe('The map in 3D', () => {
     for (const sector of [40, 58, 70, 90, 100, 127]) {
       galaxy.map[sector].sectorType = sector % 2 ? SectorGridType.Enemy : SectorGridType.Starbase;
     }
-    map.updateDisplay(galaxy, -1, -1);
+    map.updateDisplay(galaxy, -1, -1, []);
     for (const sector of [40, 58, 70, 90, 100, 127]) expect(tap(sector, 'blip')).toBe(sector);
     expect(tap(58, 'blip', 10)).toBe(58);
   });
@@ -191,7 +262,7 @@ describe('The map in 3D', () => {
   it('a tap chooses nothing outside the chosen quadrant', () => {
     const { map, galaxy, tap, button } = openToTap();
     button('BETA').dispatchEvent(fakeEvent('click'));
-    map.updateDisplay(galaxy, 64, 48);
+    map.updateDisplay(galaxy, 64, 48, []);
     for (const sector of row(0)) expect([undefined, ...row(32), ...row(48)]).toContain(tap(sector, 'top'));
     expect(tap(40, 'top')).toBe(40);
   });

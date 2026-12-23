@@ -4,9 +4,11 @@
  *
  * Sector layout: row = floor(index / 16), col = index % 16
  * Colors: green grid, red enemy icons, blue starbase icons,
- *         white = current sector, red highlight = target sector.
+ *         white = current sector, red highlight = target sector,
+ *         orange ring = raiding fleet and its starbase.
  */
 
+import type { Raid } from '@/galaxy/FleetRaids';
 import { GalaxyMapModel } from '@/galaxy/GalaxyMapModel';
 import { SectorGridType } from '@/core/types';
 import { MAP_COLOURS } from '@/ui/mapColours';
@@ -47,6 +49,7 @@ export class ClassicMapRenderer {
         alignItems: 'center',
         justifyContent: 'center',
         cursor: 'pointer',
+        outlineOffset: '-3px', // The ring of a raid stays inside, or the next cells would cover it
       });
       const cellIndex = i;
       cell.addEventListener('click', () => {
@@ -69,13 +72,14 @@ export class ClassicMapRenderer {
     this.visibleMax = max;
   }
 
-  updateDisplay(galaxy: GalaxyMapModel, shipSector: number, targetSector: number): void {
+  updateDisplay(galaxy: GalaxyMapModel, shipSector: number, targetSector: number, raids: readonly Raid[]): void {
     for (let i = 0; i < 128; i++) {
       const cell = this.cells[i];
 
       // Clear previous content
       cell.textContent = '';
       cell.style.background = '#001a00';
+      cell.style.outline = '';
 
       // Fade sectors outside active quadrant range
       if (i >= this.visibleMin && i <= this.visibleMax) {
@@ -111,6 +115,12 @@ export class ClassicMapRenderer {
     // Highlight target sector
     if (targetSector >= 0 && targetSector < 128) {
       this.cells[targetSector].style.background = MAP_COLOURS.target;
+    }
+
+    // An outline takes no space and leaves the background to ship and target
+    for (const { fleet, starbase, stepsLeft } of raids) {
+      const line = stepsLeft === null ? '1px dashed' : '3px solid';
+      for (const sector of [fleet, starbase]) this.cells[sector].style.outline = `${line} ${MAP_COLOURS.raid}`;
     }
   }
 

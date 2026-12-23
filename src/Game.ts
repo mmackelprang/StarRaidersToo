@@ -278,7 +278,10 @@ export class Game {
     });
 
     this.raids = new FleetRaids(difficultyScalar(this.difficulty), this.galaxyModel, {
-      onChanged: () => {},
+      // Comes once more after the last starbase fell, when the map is closed for good
+      onChanged: () => {
+        if (!this.gameOver && this.viewModeManager.currentMode === ViewMode.GalacticMap) this.updateGalacticMap();
+      },
       onAttack: () => this.soundEffects.alert(this.voiceAnnouncer.speaks),
       onSaved: ({ starbase }) => this.raidLine.tell('saved', starbase),
       onLost: (raid) => this.loseStarbase(raid),
@@ -481,6 +484,7 @@ export class Game {
       this.galaxyModel,
       this.ship.currentSectorNumber,
       this.ship.targetSectorNumber,
+      this.raids.raids,
     );
   }
 
