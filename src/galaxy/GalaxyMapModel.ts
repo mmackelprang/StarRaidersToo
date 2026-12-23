@@ -134,6 +134,15 @@ export class GalaxyMapModel {
     return true;
   }
 
+  /** Move all enemies of a sector to an empty one. Which ships there are, and of which type, stays the same */
+  moveFleet(from: number, to: number): void {
+    const { sectorType, enemyTypes, numberOfSectorObjects } = this.map[from];
+    if (!enemyTypes?.length) throw new Error(`No fleet in sector ${from}`);
+    if (this.map[to].sectorType !== SectorGridType.Empty) throw new Error(`Sector ${to} is not empty`);
+    Object.assign(this.map[to], { sectorType, enemyTypes, numberOfSectorObjects });
+    this.clearSector(from);
+  }
+
   /** Clear a sector after all enemies are destroyed, or its starbase */
   clearSector(index: number): void {
     if (this.starbasesAreSafe && this.map[index].sectorType === SectorGridType.Starbase) return;

@@ -178,6 +178,33 @@ describe('GalaxyMapModel removeShip', () => {
   });
 });
 
+describe('GalaxyMapModel moveFleet', () => {
+  function galaxyWithFleet() {
+    const galaxy = new GalaxyMapModel(1);
+    for (let i = 0; i < 128; i++) galaxy.clearSector(i);
+    galaxy.map[5] = { number: 6, enemyTypes: [ShipType.Scout, ShipType.Fighter], numberOfSectorObjects: 2, sectorType: SectorGridType.Enemy2 };
+    return galaxy;
+  }
+
+  it('takes type and ships along and leaves nothing behind', () => {
+    const galaxy = galaxyWithFleet();
+    galaxy.moveFleet(5, 21);
+    expect(galaxy.map[21]).toEqual({
+      number: 22, enemyTypes: [ShipType.Scout, ShipType.Fighter], numberOfSectorObjects: 2, sectorType: SectorGridType.Enemy2,
+    });
+    expect(galaxy.map[5]).toEqual({ number: 6, enemyTypes: null, numberOfSectorObjects: 0, sectorType: SectorGridType.Empty });
+  });
+
+  it('refuses an occupied sector, and one without a fleet to move', () => {
+    const galaxy = galaxyWithFleet();
+    galaxy.map[6] = { number: 7, enemyTypes: null, numberOfSectorObjects: 1, sectorType: SectorGridType.Starbase };
+    galaxy.map[4] = { number: 5, enemyTypes: [ShipType.Scout], numberOfSectorObjects: 1, sectorType: SectorGridType.Enemy };
+    const before = structuredClone(galaxy.map);
+    for (const [from, to] of [[5, 6], [5, 4], [5, 5], [6, 7], [8, 9]]) expect(() => galaxy.moveFleet(from, to)).toThrow(/sector/i);
+    expect(galaxy.map).toEqual(before);
+  });
+});
+
 describe('The enemies of a new galaxy', () => {
   const sectorsOf = (difficulty: number, galaxies: number) =>
     Array.from({ length: galaxies }, () => new GalaxyMapModel(difficulty).map.filter((s) => s.enemyTypes)).flat();
