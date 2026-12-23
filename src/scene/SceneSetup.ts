@@ -18,12 +18,22 @@ export interface SceneContext {
   dispose(): void;
 }
 
-export function createScene(canvas: HTMLCanvasElement): SceneContext {
-  const engine = new Engine(canvas, true, {
-    preserveDrawingBuffer: true,
-    stencil: true,
-  });
+/** The browser has no WebGL, or it is switched off. Nothing can be drawn */
+export class NoWebGlError extends Error {}
 
+function createEngine(canvas: HTMLCanvasElement): Engine {
+  try {
+    return new Engine(canvas, true, {
+      preserveDrawingBuffer: true,
+      stencil: true,
+    });
+  } catch (error) {
+    throw new NoWebGlError('There is no WebGL', { cause: error });
+  }
+}
+
+export function createScene(canvas: HTMLCanvasElement): SceneContext {
+  const engine = createEngine(canvas);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 1);
   scene.collisionsEnabled = true;

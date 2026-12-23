@@ -95,6 +95,9 @@ start, and each letter fades in within 0.1 seconds, unless the player wants less
 game. Not for the music. A file that is missing, or that does not come for 10 seconds, is named in the console, and the game starts
 without it. No file comes from another server. (Not on iOS)
 
+**A game that cannot start.** Without WebGL the screen says that the game needs it, and for any other error that the game could not start.
+A click, a tap or Enter leads back to the menu. (Not on iOS. Journey `no-webgl`)
+
 **Flying.** Turning right moves everything on the screen to the left. W and up arrow move the view **up**. Speed 0 to 9; stars
 stream towards you, faster at higher speed, in whatever direction you turned (`updateStars()`). Speed hardly
 moves enemies: a fifth of it per frame, but only between two maneuvers. A maneuver ends at the place chosen at its start

@@ -123,6 +123,8 @@ export class Game {
       audioManager: AudioManager;
       stateManager?: GameStateManager;
       onGameEnd?: (cause: string, occupiedRatio: number, diffScalar: number) => void;
+      /** Something broke while the game was set up. It will never run, and somebody must dispose of it */
+      onFailure: (error: unknown) => void;
     },
   ) {
     this.audioManager = options.audioManager;
@@ -134,7 +136,9 @@ export class Game {
     prepareTorpedoes(this.ctx.scene);
     prepareParticles(this.ctx.scene);
     this.loadingScreen = new LoadingScreen(this.parentElement);
-    this.init();
+    this.init().catch((error: unknown) => {
+      if (!this.listeners.signal.aborted) options.onFailure(error);
+    });
   }
 
   private async init(): Promise<void> {
@@ -719,31 +723,32 @@ export class Game {
     this.ctx.dispose();
   }
 
+  /** Some may be missing, if the game broke while they were made */
   private disposeParts(): void {
-    this.objectViewer.dispose();
-    this.explosions.clear();
-    this.combatManager.dispose();
-    this.starfieldManager.dispose();
-    this.warpEffect.dispose();
-    this.inputManager.dispose();
-    this.gamepadController.dispose();
-    this.hud.dispose();
-    this.scannerDisplay.dispose();
-    this.tacticalDisplay.dispose();
+    this.objectViewer?.dispose();
+    this.explosions?.clear();
+    this.combatManager?.dispose();
+    this.starfieldManager?.dispose();
+    this.warpEffect?.dispose();
+    this.inputManager?.dispose();
+    this.gamepadController?.dispose();
+    this.hud?.dispose();
+    this.scannerDisplay?.dispose();
+    this.tacticalDisplay?.dispose();
     this.enemyMarks?.dispose();
-    this.alertSystem.dispose();
-    this.helpOverlay.dispose();
-    this.pauseOverlay.dispose();
-    this.finalFlash.dispose();
-    this.messages.dispose();
+    this.alertSystem?.dispose();
+    this.helpOverlay?.dispose();
+    this.pauseOverlay?.dispose();
+    this.finalFlash?.dispose();
+    this.messages?.dispose();
     this.repairBeam?.dispose();
-    this.galacticMapOverlay.dispose();
-    this.touchControls.dispose();
-    this.postProcessing.dispose();
-    this.engineSound.dispose();
-    this.soundEffects.dispose();
-    this.voiceAnnouncer.dispose();
-    this.warpSoundSequence.dispose();
+    this.galacticMapOverlay?.dispose();
+    this.touchControls?.dispose();
+    this.postProcessing?.dispose();
+    this.engineSound?.dispose();
+    this.soundEffects?.dispose();
+    this.voiceAnnouncer?.dispose();
+    this.warpSoundSequence?.dispose();
     this.audioManager.paused = false; // Last, or the sounds above would be heard once more
   }
 }

@@ -8,9 +8,11 @@ import { AudioManager } from '@/audio/AudioManager';
 import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
 import { GameStateManager } from '@/core/GameStateManager';
 import { ScreenManager } from '@/core/ScreenManager';
+import { NoWebGlError } from '@/scene/SceneSetup';
 import { MainMenu } from '@/screens/MainMenu';
 import { PrologueScreen } from '@/screens/PrologueScreen';
 import { GameOverScreen } from '@/screens/GameOverScreen';
+import { FailureNotice } from '@/screens/FailureNotice';
 import { waitForResult } from '@/screens/ResultWait';
 
 const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
@@ -74,23 +76,43 @@ const mainMenu = new MainMenu(parent, stateManager.settings, {
   },
 }, audioManager);
 
+// Instead of a game that cannot start
+const failureNotice = new FailureNotice(parent, () => screenManager.transitionTo('mainMenu'));
+
+function giveUpGame(error: unknown): void {
+  endCurrentGame();
+  if (error instanceof NoWebGlError) {
+    console.warn(error); // The browser is to blame, not the game
+    failureNotice.show('This game needs WebGL. Turn on hardware acceleration in your browser, or try another browser.');
+  } else {
+    console.error(error);
+    failureNotice.show('The game could not start. Reload the page, or try another browser.');
+  }
+}
+
 // Register a game screen adapter
 const gameScreen = {
   show: () => {
     canvas.style.display = 'block';
-    currentGame = new Game(canvas, {
-      audioManager,
-      stateManager,
-      onGameEnd: (cause, ratio, scalar) => {
-        stopWaiting = waitForResult(() => {
-          gameOverScreen.showWithResults(cause, ratio, scalar);
-          screenManager.transitionTo('gameOver');
-        }, () => currentGame?.skipEnding());
-      },
-    });
+    try {
+      currentGame = new Game(canvas, {
+        audioManager,
+        stateManager,
+        onGameEnd: (cause, ratio, scalar) => {
+          stopWaiting = waitForResult(() => {
+            gameOverScreen.showWithResults(cause, ratio, scalar);
+            screenManager.transitionTo('gameOver');
+          }, () => currentGame?.skipEnding());
+        },
+        onFailure: giveUpGame,
+      });
+    } catch (error) {
+      giveUpGame(error);
+    }
   },
   hide: () => {
     canvas.style.display = 'none';
+    failureNotice.hide();
     endCurrentGame();
   },
   dispose: endCurrentGame,

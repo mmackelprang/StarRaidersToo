@@ -101,7 +101,7 @@ Main Menu -> Prologue (optional) -> Game -> Game Over -> Main Menu
 | `src/input/` | Commands (what the player can do), InputManager (steering), JoystickController, TouchControls, KeyBindings, GamepadController |
 | `src/audio/` | AudioManager, PhotonSoundPool, EngineSound, VoiceAnnouncer, SoundEffects |
 | `src/ui/` | HudOverlay, ScannerDisplay, TacticalDisplay, AlertSystem, GalacticMap3D |
-| `src/screens/` | MainMenu, PrologueScreen, GameOverScreen |
+| `src/screens/` | MainMenu, PrologueScreen, GameOverScreen, FailureNotice |
 | `src/models/` | ModelLibrary (the detailed ships and station), and simple shapes for as long as those are not there; TorpedoModel with its shader |
 | `src/particles/` | ExplosionEffect, CloseUp, TorpedoTrail, GameParticles |
 | `src/network/` | CompanionProtocol, WebSocketServer (stub), CommandRouter |

@@ -4,6 +4,7 @@ import type { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScannerTarget } from '@/ui/ScannerDisplay';
 import { AudioManager } from '@/audio/AudioManager';
+import { Game } from '@/Game';
 import { GalacticMap3D } from '@/ui/GalacticMap3D';
 import { PATIENCE } from '@/core/Loading';
 import { FakeAudioContext, soundServer } from './helpers/audio';
@@ -979,6 +980,36 @@ describe('Loading', () => {
     expect(uat.snapshot().playing).toBe(false);
     expect(FakeAudioContext.started).toEqual([]);
     expect(page.children.filter(({ tag }) => tag !== 'canvas')).toEqual([]);
+  });
+});
+
+describe('A game that breaks while it is set up', () => {
+  /** In this order. Private, and only this test needs to break them */
+  const parts = ['setupAudio', 'setupScene', 'setupInput', 'setupUI', 'setupControls', 'setupPostProcessing', 'startGameLoop'];
+
+  it.each(parts)('in %s: says so once, and leaves no sound, no element and no timer', async (part) => {
+    const broken = new Error('broken');
+    const spy = vi.spyOn(Game.prototype as unknown as Record<string, () => void>, part).mockImplementation(() => { throw broken; });
+    const onFailure = vi.fn();
+    const audio = new AudioManager();
+    const { game, page } = openGame(audio, undefined, onFailure);
+    await vi.advanceTimersByTimeAsync(100);
+    spy.mockRestore();
+    expect(onFailure.mock.calls).toEqual([[broken]]);
+    game.dispose();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(FakeAudioContext.running()).toEqual([]);
+    expect(page.children.map((e) => e.tag)).toEqual(['canvas']);
+    expect(audio.paused).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('says nothing if it was left before', async () => {
+    const onFailure = vi.fn();
+    const { game } = openGame(new AudioManager(), undefined, onFailure);
+    game.dispose();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(onFailure).not.toHaveBeenCalled();
   });
 });
 
