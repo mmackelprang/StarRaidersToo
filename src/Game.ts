@@ -21,6 +21,7 @@ import { GalacticMapOverlay } from '@/ui/GalacticMapOverlay';
 import { ScannerDisplay, scannerTargets } from '@/ui/ScannerDisplay';
 import { TacticalDisplay } from '@/ui/TacticalDisplay';
 import { EnemyMarks } from '@/ui/EnemyMarks';
+import type { GuideOverlay } from '@/ui/GuideOverlay';
 import { HelpOverlay } from '@/ui/HelpOverlay';
 import { LoadingScreen } from '@/ui/LoadingScreen';
 import { AlertSystem } from '@/ui/AlertSystem';
@@ -119,7 +120,7 @@ export class Game {
   /** By P or a hidden tab. The object viewer stops the game on its own, see `paused` */
   private pausedByPlayer = false;
   private lastFrameTime = 0;
-  private onGuide: () => void;
+  private readonly guide: Pick<GuideOverlay, 'open' | 'isOpen'>;
   private onGameEnd: ((cause: string, occupiedRatio: number, diffScalar: number) => void) | null = null;
 
   constructor(
@@ -129,8 +130,8 @@ export class Game {
       audioManager: AudioManager;
       stateManager?: GameStateManager;
       onGameEnd?: (cause: string, occupiedRatio: number, diffScalar: number) => void;
-      /** Show the player's guide. The game waits */
-      onGuide?: () => void;
+      /** The player's guide. The game waits while it is open */
+      guide: Pick<GuideOverlay, 'open' | 'isOpen'>;
       /** Something broke while the game was set up. It will never run, and somebody must dispose of it */
       onFailure: (error: unknown) => void;
     },
@@ -138,7 +139,7 @@ export class Game {
     this.audioManager = options.audioManager;
     this.stateManager = options.stateManager ?? new GameStateManager();
     this.onGameEnd = options.onGameEnd ?? null;
-    this.onGuide = options.onGuide ?? (() => {});
+    this.guide = options.guide;
     this.perfMonitor = new PerformanceMonitor();
     this.ctx = createScene(canvas);
     // Compiled while the sounds load, so that the first shot does not make the game stutter
@@ -309,6 +310,7 @@ export class Game {
       photonSounds: this.photonSoundPool,
       isOver: () => this.gameOver,
       isPaused: () => this.paused,
+      isCovered: () => this.guide.isOpen,
       fireTorpedo: () => this.combatManager.fireZylonTorpedo(
         this.ship,
         difficultyScalar(this.difficulty),
@@ -454,7 +456,7 @@ export class Game {
     if (this.gameOver) return;
     this.commands.pause();
     this.inputManager.releaseKeys();
-    this.onGuide();
+    this.guide.open();
   }
 
   /** Coming back does not go on by itself: the player presses P when ready */

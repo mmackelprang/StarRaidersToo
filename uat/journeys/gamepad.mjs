@@ -42,4 +42,15 @@ export async function run(game) {
   game.expect('Start pauses', state.paused && await game.shows('PAUSED'), state.paused);
   state = await tap(9);
   game.expect('and goes on', !state.paused && !await game.shows('PAUSED'), state.paused);
+
+  // The page of the guide has the keyboard then, but a gamepad still reaches the game
+  await game.page.keyboard.press('F1');
+  await game.page.locator('.guide-overlay').waitFor();
+  state = await tap(9);
+  game.expect('Start does not let the game go on behind the guide', state.paused, state.paused);
+  await game.page.getByText('BACK TO GAME').click();
+  await game.page.locator('.guide-overlay').waitFor({ state: 'hidden' });
+  if (!(await game.state()).paused) return;
+  state = await tap(9);
+  game.expect('and back in the game it does', !state.paused, state.paused);
 }

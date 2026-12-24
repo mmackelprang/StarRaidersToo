@@ -11,12 +11,15 @@ import { createGameButton } from '@/ui/GameButton';
 /** The page sends it to go back, because it has the keyboard while it is open */
 export const CLOSE_GUIDE = 'star-raiders:close-guide';
 
+const HISTORY_ENTRY = 'guide';
+const LONGEST_WAY_BACK_MS = 500;
+
 export class GuideOverlay {
   private readonly container: HTMLDivElement;
   private readonly frame: HTMLIFrameElement;
-  private isOpen = false;
-  /** The browser has been asked to go back, and has not done it yet */
-  private isClosing = false;
+  private _isOpen = false;
+  /** The browser has been asked to go back, and has not done it yet. If it does not, the guide closes all the same */
+  private closing: ReturnType<typeof setTimeout> | undefined;
 
   constructor(parent: HTMLElement) {
     this.container = document.createElement('div');
@@ -46,25 +49,31 @@ export class GuideOverlay {
     }, { capture: true });
   }
 
+  get isOpen(): boolean {
+    return this._isOpen;
+  }
+
   open(): void {
-    if (this.isOpen) return;
-    this.isOpen = true;
+    if (this._isOpen) return;
+    this._isOpen = true;
     if (!this.frame.src) this.frame.src = 'guide.html';
     this.container.style.display = 'flex';
-    history.pushState(null, '');
+    // After a reload with the guide open its entry is still there
+    if (history.state !== HISTORY_ENTRY) history.pushState(HISTORY_ENTRY, '');
     this.frame.focus();
   }
 
   close(): void {
-    if (!this.isOpen || this.isClosing) return;
-    this.isClosing = true;
+    if (!this._isOpen || this.closing !== undefined) return;
+    this.closing = setTimeout(() => this.hide(), LONGEST_WAY_BACK_MS);
     history.back();
   }
 
   private hide(): void {
-    if (!this.isOpen) return;
-    this.isOpen = false;
-    this.isClosing = false;
+    if (!this._isOpen) return;
+    this._isOpen = false;
+    clearTimeout(this.closing);
+    this.closing = undefined;
     this.container.style.display = 'none';
     window.focus(); // Or the page would keep the keyboard
   }

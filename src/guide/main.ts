@@ -13,9 +13,9 @@ import { MAP_COLOURS } from '@/ui/mapColours';
 if (window.parent !== window) {
   document.documentElement.classList.add('over-game');
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || !isCloseKey(e)) return;
-    e.preventDefault();
-    window.parent.postMessage(CLOSE_GUIDE, location.origin);
+    if (!isCloseKey(e)) return;
+    e.preventDefault(); // Also of a held key, or the browser would open its own help
+    if (!e.repeat) window.parent.postMessage(CLOSE_GUIDE, location.origin);
   });
 }
 

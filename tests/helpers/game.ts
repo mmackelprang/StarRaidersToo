@@ -68,7 +68,7 @@ export function openGame(
   const page = new FakeElement();
   const canvas = new FakeElement('canvas');
   page.appendChild(canvas);
-  const game = new Game(canvas as unknown as HTMLCanvasElement, { audioManager, onGameEnd, onFailure });
+  const game = new Game(canvas as unknown as HTMLCanvasElement, { audioManager, onGameEnd, guide: { open: () => {}, isOpen: false }, onFailure });
   const uat = installUatHook({ screen: () => 'game', game: () => game });
   return { game, page, uat };
 }

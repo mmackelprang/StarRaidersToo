@@ -55,6 +55,8 @@ export async function run(game) {
   let state = await game.wait(2);
   game.expect('F1 in flight opens it, and the game waits', await isOpen() && state.paused && state.energy === (await game.state()).energy && !await inside.locator('nav .play').isVisible(), state.paused);
   await game.screenshot('guide over the game');
+  const heldF1 = await inside.locator('body').evaluate(body => body.dispatchEvent(new KeyboardEvent('keydown', { code: 'F1', repeat: true, bubbles: true, cancelable: true })));
+  game.expect('F1 held too long opens no help of the browser, and leaves the guide open', !heldF1 && await isOpen(), heldF1);
   await page.keyboard.press('Space');
   await page.keyboard.press('PageDown');
   await page.waitForTimeout(500);

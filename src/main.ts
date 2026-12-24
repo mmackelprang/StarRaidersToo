@@ -42,12 +42,16 @@ document.addEventListener('visibilitychange', followTab);
 followTab();
 
 const guide = new GuideOverlay(parent);
-// In a game KeyBindings does it, because the game has to pause
+/** Not while the menu fades out, or a game would begin behind it */
+const openGuideFromMenu = () => {
+  if (screenManager.current === 'mainMenu' && !screenManager.isChanging) guide.open();
+};
+// In a game KeyBindings opens it, because the game has to pause. The browser never opens its own help, whatever the screen
 window.addEventListener('keydown', (e) => {
-  if (e.code !== ACTION_KEYS.guide.codes[0] || e.repeat || screenManager.current !== 'mainMenu' || screenManager.isChanging) return;
+  if (e.code !== ACTION_KEYS.guide.codes[0]) return;
   e.preventDefault();
-  guide.open();
-});
+  if (!e.repeat) openGuideFromMenu();
+}, { capture: true });
 
 let currentGame: Game | null = null;
 let stopWaiting: (() => void) | undefined;
@@ -84,7 +88,7 @@ const mainMenu = new MainMenu(parent, stateManager.settings, {
     stateManager.settings = settings;
     stateManager.saveSettings();
   },
-  onGuide: () => guide.open(),
+  onGuide: openGuideFromMenu,
 }, audioManager);
 
 // Instead of a game that cannot start
@@ -115,7 +119,7 @@ const gameScreen = {
             screenManager.transitionTo('gameOver');
           }, () => currentGame?.skipEnding());
         },
-        onGuide: () => guide.open(),
+        guide,
         onFailure: giveUpGame,
       });
     } catch (error) {
