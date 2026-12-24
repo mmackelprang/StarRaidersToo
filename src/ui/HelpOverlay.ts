@@ -3,37 +3,28 @@
  * Toggle with 'H' key.
  */
 
+import { ACTION_KEYS, MAP_KEYS, STEERING_KEYS, type Key } from '@/input/Controls';
+
+const line = (key: string, text: string) => `  ${key.padEnd(13)}${text}`;
+
 /**
  * Without inversion the keys are a flight stick: W pushes the nose down. iOS: turnShip()
  * It says where the nose goes, not the view: looking aft, the view goes the other way.
  */
 const keyTexts = (invertedAxis: boolean): string => {
-  const [w, s] = invertedAxis ? ['Up', 'Down'] : ['Down', 'Up'];
-  return (
-    '         \u2500\u2500 CONTROLS \u2500\u2500\n' +
-    '\n' +
-    `  W / \u2191        Nose ${w}\n` +
-    `  S / \u2193        Nose ${s}\n` +
-    '  A / \u2190        Rotate Left\n' +
-    '  D / \u2192        Rotate Right\n' +
-    '  SPACE        Fire Torpedo\n' +
-    '  0-9          Set Speed\n' +
-    '  + / -        Speed Up / Down\n' +
-    '  F            Toggle Shields\n' +
-    '  V            Toggle Fore/Aft View\n' +
-    '  G            Galactic Map\n' +
-    '  T            Tactical Display\n' +
-    '  P            Pause Game\n' +
-    '  H            This Help Screen\n' +
-    '  F10          Object Viewer\n' +
-    '\n' +
-    '       \u2500\u2500 GALACTIC MAP \u2500\u2500\n' +
-    '\n' +
-    '  \u2190 / \u2192        Prev / Next Sector\n' +
-    '  \u2191 / \u2193        Up / Down Row\n' +
-    '  ENTER        Engage Warp\n' +
-    '  ORANGE RING  Raid on a Starbase'
-  );
+  const lines = (keys: Record<string, Key>) => Object.values(keys).flatMap(({ key, helpKey = key, help, helpInverted = help }) =>
+    (help && helpInverted ? [line(helpKey, invertedAxis ? helpInverted : help)] : []));
+  return [
+    '         \u2500\u2500 CONTROLS \u2500\u2500',
+    '',
+    ...lines(STEERING_KEYS),
+    ...lines(ACTION_KEYS),
+    '',
+    '       \u2500\u2500 GALACTIC MAP \u2500\u2500',
+    '',
+    ...lines(MAP_KEYS),
+    line('ORANGE RING', 'Raid on a Starbase'),
+  ].join('\n');
 };
 
 export class HelpOverlay {

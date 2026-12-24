@@ -8,6 +8,7 @@
  * on Windows (where e.key becomes "Process" for character keys) cannot break WASD.
  */
 
+import { STEERING_KEYS } from '@/input/Controls';
 import { JoystickController } from '@/input/JoystickController';
 import { createShortcutFilter } from '@/input/Modifiers';
 
@@ -55,20 +56,24 @@ export class InputManager {
     }
 
     // Keyboard input (additive) — uses e.code for IME resilience
-    if (this.codesDown.has('KeyW') || this.codesDown.has('ArrowUp')) {
+    if (this.isDown('forward')) {
       xThrust += InputManager.KB_THRUST;
     }
-    if (this.codesDown.has('KeyS') || this.codesDown.has('ArrowDown')) {
+    if (this.isDown('back')) {
       xThrust -= InputManager.KB_THRUST;
     }
-    if (this.codesDown.has('KeyA') || this.codesDown.has('ArrowLeft')) {
+    if (this.isDown('left')) {
       yThrust -= InputManager.KB_THRUST;
     }
-    if (this.codesDown.has('KeyD') || this.codesDown.has('ArrowRight')) {
+    if (this.isDown('right')) {
       yThrust += InputManager.KB_THRUST;
     }
 
     return { xThrust: this.invertedAxis ? 0 - xThrust : xThrust, yThrust };
+  }
+
+  private isDown(direction: keyof typeof STEERING_KEYS): boolean {
+    return STEERING_KEYS[direction].codes.some((code) => this.codesDown.has(code));
   }
 
   /** For when others keep the keyboard events to themselves, so that a key could come up unheard. One still held repeats */

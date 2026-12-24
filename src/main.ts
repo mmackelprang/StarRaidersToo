@@ -9,11 +9,13 @@ import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
 import { GameStateManager } from '@/core/GameStateManager';
 import { ScreenManager } from '@/core/ScreenManager';
 import { NoWebGlError } from '@/scene/SceneSetup';
+import { ACTION_KEYS } from '@/input/Controls';
 import { MainMenu } from '@/screens/MainMenu';
 import { PrologueScreen } from '@/screens/PrologueScreen';
 import { GameOverScreen } from '@/screens/GameOverScreen';
 import { FailureNotice } from '@/screens/FailureNotice';
 import { waitForResult } from '@/screens/ResultWait';
+import { GuideOverlay } from '@/ui/GuideOverlay';
 
 const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 if (!canvas) {
@@ -38,6 +40,14 @@ for (const type of ['click', 'keydown', 'pointerup']) {
 const followTab = () => { audioManager.hidden = document.hidden; };
 document.addEventListener('visibilitychange', followTab);
 followTab();
+
+const guide = new GuideOverlay(parent);
+// In a game KeyBindings does it, because the game has to pause
+window.addEventListener('keydown', (e) => {
+  if (e.code !== ACTION_KEYS.guide.codes[0] || e.repeat || screenManager.current !== 'mainMenu' || screenManager.isChanging) return;
+  e.preventDefault();
+  guide.open();
+});
 
 let currentGame: Game | null = null;
 let stopWaiting: (() => void) | undefined;
@@ -74,6 +84,7 @@ const mainMenu = new MainMenu(parent, stateManager.settings, {
     stateManager.settings = settings;
     stateManager.saveSettings();
   },
+  onGuide: () => guide.open(),
 }, audioManager);
 
 // Instead of a game that cannot start
@@ -104,6 +115,7 @@ const gameScreen = {
             screenManager.transitionTo('gameOver');
           }, () => currentGame?.skipEnding());
         },
+        onGuide: () => guide.open(),
         onFailure: giveUpGame,
       });
     } catch (error) {

@@ -6,6 +6,7 @@
  */
 
 import type { Commands } from '@/input/Commands';
+import { TOUCH_BUTTONS } from '@/input/Controls';
 import { createGameButton } from '@/ui/GameButton';
 
 export type TouchCommands = Pick<Commands,
@@ -36,17 +37,17 @@ export class TouchControls {
       zIndex: '26',
     });
 
-    // [text, name for a screen reader, column, row, what it does]
-    const buttons: [string, string, string, string, () => void][] = [
-      ['MAP', 'MAP of the galaxy', '1', '1', () => commands.toggleMap()],
-      ['TAC', 'TACTICAL display', '2', '1', () => commands.toggleTactical()],
-      ['VIEW', 'VIEW ahead or aft', '3', '1', () => commands.toggleView()],
-      ['SHIELDS', 'SHIELDS', '1', '2 / span 2', () => commands.toggleShields()],
-      ['SPEED +', 'SPEED +', '2', '2', () => commands.changeSpeed(1)],
-      ['SPEED \u2212', 'SPEED \u2212', '2', '3', () => commands.changeSpeed(-1)],
-      ['FIRE', 'FIRE', '3', '2 / span 2', () => commands.fire()],
+    // [button, column, row, what it does]
+    const buttons: [{ text: string; name: string }, string, string, () => void][] = [
+      [TOUCH_BUTTONS.map, '1', '1', () => commands.toggleMap()],
+      [TOUCH_BUTTONS.tactical, '2', '1', () => commands.toggleTactical()],
+      [TOUCH_BUTTONS.view, '3', '1', () => commands.toggleView()],
+      [TOUCH_BUTTONS.shields, '1', '2 / span 2', () => commands.toggleShields()],
+      [TOUCH_BUTTONS.faster, '2', '2', () => commands.changeSpeed(1)],
+      [TOUCH_BUTTONS.slower, '2', '3', () => commands.changeSpeed(-1)],
+      [TOUCH_BUTTONS.fire, '3', '2 / span 2', () => commands.fire()],
     ];
-    for (const [text, name, gridColumn, gridRow, press] of buttons) {
+    for (const [{ text, name }, gridColumn, gridRow, press] of buttons) {
       const button = this.createButton(text, press);
       button.setAttribute('aria-label', name);
       Object.assign(button.style, { gridColumn, gridRow, padding: '0' });
@@ -54,7 +55,7 @@ export class TouchControls {
     }
     parent.appendChild(this.flight);
 
-    this.pause = this.createButton('PAUSE', () => commands.togglePause());
+    this.pause = this.createButton(TOUCH_BUTTONS.pause.text, () => commands.togglePause());
     Object.assign(this.pause.style, {
       position: 'absolute',
       top: 'calc(8px + var(--safe-top))',
@@ -108,7 +109,7 @@ export class TouchControls {
 
   setPause(shown: boolean, paused: boolean): void {
     this.pause.style.display = shown ? 'block' : 'none';
-    this.pause.textContent = paused ? 'RESUME' : 'PAUSE';
+    this.pause.textContent = paused ? 'RESUME' : TOUCH_BUTTONS.pause.text;
   }
 
   dispose(): void {

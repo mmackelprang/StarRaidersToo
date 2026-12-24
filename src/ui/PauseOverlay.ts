@@ -1,9 +1,12 @@
-/** The word PAUSED, above everything else on the screen */
+/** The word PAUSED, above everything else on the screen, and the way to the player's guide */
+
+import { createGameButton } from '@/ui/GameButton';
 
 export class PauseOverlay {
   private sign: HTMLDivElement;
+  private guide: HTMLButtonElement;
 
-  constructor(parentElement: HTMLElement) {
+  constructor(parentElement: HTMLElement, onGuide: () => void) {
     this.sign = document.createElement('div');
     this.sign.className = 'pause-overlay';
     this.sign.textContent = 'PAUSED';
@@ -24,13 +27,22 @@ export class PauseOverlay {
       zIndex: '60',
     });
     parentElement.appendChild(this.sign);
+
+    this.guide = createGameButton('HOW TO PLAY');
+    this.guide.className = 'pause-guide';
+    Object.assign(this.guide.style, { display: 'none', padding: '0 12px' });
+    this.guide.addEventListener('click', onGuide);
+    parentElement.appendChild(this.guide);
   }
 
-  setVisible(visible: boolean): void {
+  /** Over the map there is no room for the button */
+  setVisible(visible: boolean, overMap = false): void {
     this.sign.style.display = visible ? 'block' : 'none';
+    this.guide.style.display = visible && !overMap ? 'block' : 'none';
   }
 
   dispose(): void {
     this.sign.remove();
+    this.guide.remove();
   }
 }

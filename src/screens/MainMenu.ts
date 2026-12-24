@@ -27,6 +27,7 @@ const MUSIC_FADE = 1.5;
 export interface MainMenuCallbacks {
   onStartGame(): void;
   onSettingsChanged(settings: GameSettings): void;
+  onGuide(): void;
 }
 
 export class MainMenu implements Screen {
@@ -113,6 +114,18 @@ export class MainMenu implements Screen {
     settingsGroup.appendChild(this.invertedButton);
 
     this.container.appendChild(settingsGroup);
+
+    // A page of its own too, for whoever opens it in a new tab or sends the link to somebody
+    const guide = document.createElement('a');
+    guide.className = 'menu-guide';
+    guide.href = 'guide.html';
+    guide.textContent = 'HOW TO PLAY';
+    guide.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      this.callbacks.onGuide();
+    });
+    this.container.appendChild(guide);
   }
 
   private createButton(text: string, onClick: () => void): HTMLButtonElement {

@@ -71,6 +71,11 @@ export class ScreenManager {
     this.currentScreen = name;
   }
 
+  /** The player still sees `current`, but it is on its way out */
+  get isChanging(): boolean {
+    return this.isLeaving;
+  }
+
   get current(): ScreenName | null {
     return this.currentScreen;
   }

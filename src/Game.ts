@@ -119,6 +119,7 @@ export class Game {
   /** By P or a hidden tab. The object viewer stops the game on its own, see `paused` */
   private pausedByPlayer = false;
   private lastFrameTime = 0;
+  private onGuide: () => void;
   private onGameEnd: ((cause: string, occupiedRatio: number, diffScalar: number) => void) | null = null;
 
   constructor(
@@ -128,6 +129,8 @@ export class Game {
       audioManager: AudioManager;
       stateManager?: GameStateManager;
       onGameEnd?: (cause: string, occupiedRatio: number, diffScalar: number) => void;
+      /** Show the player's guide. The game waits */
+      onGuide?: () => void;
       /** Something broke while the game was set up. It will never run, and somebody must dispose of it */
       onFailure: (error: unknown) => void;
     },
@@ -135,6 +138,7 @@ export class Game {
     this.audioManager = options.audioManager;
     this.stateManager = options.stateManager ?? new GameStateManager();
     this.onGameEnd = options.onGameEnd ?? null;
+    this.onGuide = options.onGuide ?? (() => {});
     this.perfMonitor = new PerformanceMonitor();
     this.ctx = createScene(canvas);
     // Compiled while the sounds load, so that the first shot does not make the game stutter
@@ -329,6 +333,7 @@ export class Game {
     bindKeys(this.commands, {
       toggleHelp: () => { if (!this.gameOver) this.helpOverlay.toggle(); },
       toggleViewer: () => this.openObjectViewer(),
+      openGuide: () => this.openGuide(),
     }, this.listeners.signal);
 
     this.gamepadController = new GamepadController(this.commands);
@@ -371,7 +376,7 @@ export class Game {
     this.tacticalDisplay = new TacticalDisplay(parent);
     this.alertSystem = new AlertSystem(parent, this.audioManager, () => this.voiceAnnouncer.speaks);
     this.helpOverlay = new HelpOverlay(parent, () => this.inputManager.invertedAxis);
-    this.pauseOverlay = new PauseOverlay(parent);
+    this.pauseOverlay = new PauseOverlay(parent, () => this.openGuide());
     this.finalFlash = new FinalFlash(parent, flashLimit);
     this.messages = new MessageDisplay(parent, this.audioManager);
     this.raidLine = new RaidLine(parent);
@@ -444,6 +449,14 @@ export class Game {
     this.applyPause();
   }
 
+  /** As with a hidden tab, coming back does not go on by itself */
+  private openGuide(): void {
+    if (this.gameOver) return;
+    this.commands.pause();
+    this.inputManager.releaseKeys();
+    this.onGuide();
+  }
+
   /** Coming back does not go on by itself: the player presses P when ready */
   private pauseIfHidden(): void {
     if (document.hidden) this.commands.pause();
@@ -457,7 +470,10 @@ export class Game {
     this.hud.covered = this.objectViewer.isActive;
     this.messages.covered = this.objectViewer.isActive;
     this.raidLine.covered = this.objectViewer.isActive;
-    this.pauseOverlay.setVisible(this.pausedByPlayer && !this.objectViewer.isActive);
+    this.pauseOverlay.setVisible(
+      this.pausedByPlayer && !this.objectViewer.isActive,
+      this.viewModeManager.currentMode === ViewMode.GalacticMap,
+    );
     // Whoever lifts the finger during the pause may do it where the browser does not tell
     if (this.paused) this.inputManager.releaseJoystick();
     this.updateControls();

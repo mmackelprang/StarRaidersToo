@@ -10,6 +10,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     rollupOptions: {
+      // The game, and the player's guide next to it
+      input: ['index.html', 'guide.html'].map((page) => resolve(__dirname, page)),
       output: {
         // Babylon.js in a file of its own: what our code imports from it, and with that everything those modules
         // need. What it loads only on demand, most of it shaders, stays out of it, and so does what reads model files
