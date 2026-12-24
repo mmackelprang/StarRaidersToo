@@ -4,6 +4,8 @@ A browser-based 3D space combat game ported from the iOS game *Zylon Defenders*,
 
 Defend the Zylon Empire against Humon invaders across a 128-sector galaxy. Warp between sectors, engage enemies with torpedoes, dock at starbases for repairs, and manage your ship's energy to survive.
 
+**Play it in the browser: https://mmackelprang.github.io/StarRaidersToo/** Every merge to `main` updates it.
+
 ## Tech Stack
 
 - **3D Engine**: [Babylon.js](https://www.babylonjs.com/) (TypeScript-first, closest to SceneKit)
