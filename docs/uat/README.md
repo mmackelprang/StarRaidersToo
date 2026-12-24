@@ -88,6 +88,12 @@ Sectors count from 0 to 127 in the code. Players see Alpha, Beta, Gamma and Delt
 **Menu.** Difficulty goes Cadet, Pilot, Commander, Warrior, Zylon Lord. Buttons beep, music (`dreadnaught`) plays after the
 first click, credits change. Settings survive a reload. (`MainMenuViewController.swift`)
 
+**Player's guide.** HOW TO PLAY in the top right corner of the menu, HOW TO PLAY in a pause (but not over the map), and F1 in both and in
+flight open it over the game, which pauses. BACK TO GAME, F1, Escape and the back button of the browser close it. The game is still
+paused then, and the guide opens the next time where it was left. By itself it is the page `guide.html`, where PLAY leads to the game.
+Its quick start comes first. Every control in it exists, because it comes from the list that the game binds. It can be read on a phone, and it says
+nothing about god mode. (Not on iOS. Journeys `guide` and `guide-touch`)
+
 **Prologue.** Eleven messages typed with a rattle (`wopr`) over music (`zylonHope`). SKIP appears after about 3 seconds.
 (`PrologueViewController.swift`) Unlike on iOS, no letter moves once it is there, because the space of the whole text is kept from the
 start, and each letter fades in within 0.1 seconds, unless the player wants less motion.
@@ -213,7 +219,7 @@ Not in the first half second after the end, nor by a press less than half a seco
 because the player may still be firing, nor by a held key, a finger that scrolls, or a press that began on the screen before. In the menu Enter does only
 what it does to a button. (Not on iOS. Journeys `skipping` and `skipping-touch`)
 
-**God mode.** Hidden: neither the help, nor the main README, nor any text of the game may name it. (Not on iOS. Journeys `god-mode` and
+**God mode.** Hidden: neither the help, nor the main README, nor the player's guide, nor any text of the game may name it. (Not on iOS. Journeys `god-mode` and
 `god-mode-flicker`)
 - Type Z Y L O N within 3 seconds, or tap the scanner five times, which needs the tactical display. The same again ends it. It works in
   a pause too, and every game starts without it. A voice says something about an improbability drive, or at the end about a governor, and

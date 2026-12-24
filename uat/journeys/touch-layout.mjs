@@ -30,7 +30,7 @@ export async function run(game) {
   await check('alarm', [...FLIGHT, 'PAUSE', 'alert', 'enemies'], [], [...SIZES, ...SMALL]);
   await game.wait(1.2); // Dark for a second, because PAUSED takes its place
   await game.press('p');
-  await check('pause', [...FLIGHT, 'RESUME', 'PAUSED'], [], [...SIZES, ...SMALL]);
+  await check('pause', [...FLIGHT, 'RESUME', 'PAUSED', 'HOW TO PLAY'], [], [...SIZES, ...SMALL]);
   await game.press('p');
 
   await game.press('g');

@@ -32,7 +32,7 @@ function click(text: string): void {
 
 describe('The menu', () => {
   const show = () => {
-    const menu = new MainMenu(page.asHtml(), settings, { onStartGame: () => {}, onSettingsChanged: () => {} }, audio);
+    const menu = new MainMenu(page.asHtml(), settings, { onStartGame: () => {}, onSettingsChanged: () => {}, onGuide: () => {} }, audio);
     menu.show();
     return menu;
   };

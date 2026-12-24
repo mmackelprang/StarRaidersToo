@@ -5,7 +5,7 @@ import { Commands } from '@/input/Commands';
 /** Commands on a plain ship. `log` receives every effect in order */
 function setUp() {
   const log: string[] = [];
-  const game = { over: false, paused: false, torpedoLeft: true, shields: 'up' as 'up' | 'down' | 'refused' };
+  const game = { over: false, paused: false, covered: false, torpedoLeft: true, shields: 'up' as 'up' | 'down' | 'refused' };
   const ship = {
     currentSpeed: 2,
     isCurrentlyInWarp: false,
@@ -35,6 +35,7 @@ function setUp() {
     photonSounds: { play: note('photon'), playFail: note('photonFail') },
     isOver: () => game.over,
     isPaused: () => game.paused,
+    isCovered: () => game.covered,
     fireTorpedo: () => {
       log.push('torpedo');
       return game.torpedoLeft;
@@ -225,6 +226,15 @@ describe('Pause', () => {
     commands.pause();
     commands.pause();
     expect(log).toEqual(['pause true', 'pause true']);
+  });
+
+  it('does not end while the guide lies over the game', () => {
+    const { commands, game, log } = setUp();
+    game.covered = true;
+    commands.togglePause();
+    expect(log).toEqual([]);
+    commands.pause();
+    expect(log).toEqual(['pause true']);
   });
 
   it('is impossible after the end', () => {

@@ -7,7 +7,7 @@ export const slow = 60;
 export const context = { hasTouch: true, isMobile: true, viewport: { width: 667, height: 375 } };
 
 const PARTS = {
-  title: '.menu-title', subtitle: '.menu-subtitle', credit: '.credits', text: '.telemetry-text', hint: '.continue-hint',
+  title: '.menu-title', guide: '.menu-guide', subtitle: '.menu-subtitle', credit: '.credits', text: '.telemetry-text', hint: '.continue-hint',
   LOADING: '.loading-screen', help: '.help-overlay', viewer: '.object-viewer-overlay',
 };
 const READABLE = 14;
@@ -38,7 +38,7 @@ export async function run(game) {
   for (let i = 0; i < 60 && !await game.shows('Copyright 2023 Nine Industries'); i++) await game.wait(1); // The longest line
   await game.page.waitForTimeout(2200); // It fades in on the clock of the browser
   game.expect('the longest line of the credits is there', await game.shows('Copyright 2023 Nine Industries'), await game.text());
-  await check('menu', ['title', 'subtitle', 'START GAME', 'Difficulty: Zylon Lord', 'PROLOGUE ON', 'INVERT AXIS ON', 'credit']);
+  await check('menu', ['guide', 'title', 'subtitle', 'START GAME', 'Difficulty: Zylon Lord', 'PROLOGUE ON', 'INVERT AXIS ON', 'credit']);
 
   // Prologue
   await useScreen(game, SMALLEST);

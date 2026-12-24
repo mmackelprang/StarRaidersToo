@@ -3,30 +3,16 @@
  * Ported from processGameControllerInput() in UtilityFunctions.swift. As there, it has no button for speed, target, warp or
  * tactical display.
  *
- * Button mapping:
- *   LStick = steer (÷40), RT/A = fire, LT = shields,
- *   B = toggle view, LB = galactic map, Start = pause (not on iOS)
+ * The left stick steers (÷40). Controls has the buttons. Pause is not on iOS.
  *
  * Game hides joystick and touch buttons while a gamepad is connected.
  */
 
 import type { Commands } from '@/input/Commands';
+import { GAMEPAD_BUTTONS } from '@/input/Controls';
 
 /** Gamepad axis scaling factor (matches iOS leftThumbstick ÷ 40) */
 const GAMEPAD_STICK_DIVISOR = 40;
-
-/** Standard gamepad button indices (Standard Gamepad mapping) */
-const BUTTON = {
-  A: 0,
-  B: 1,
-  X: 2,
-  Y: 3,
-  LB: 4,
-  RB: 5,
-  LT: 6,
-  RT: 7,
-  START: 9,
-} as const;
 
 /** Below this the stick counts as centred */
 const DEADZONE = 0.1;
@@ -98,16 +84,20 @@ export class GamepadController {
     if (!gp) return { xThrust: 0, yThrust: 0 };
 
     // Process button presses (edge-triggered)
-    this.checkButton(gp, BUTTON.A, () => this.commands.fire());
-    this.checkButton(gp, BUTTON.RT, () => this.commands.fire());
-    this.checkButton(gp, BUTTON.LT, () => this.commands.toggleShields());
-    this.checkButton(gp, BUTTON.B, () => this.commands.toggleView());
-    this.checkButton(gp, BUTTON.LB, () => this.commands.toggleMap());
-    this.checkButton(gp, BUTTON.START, () => this.commands.togglePause());
+    const { commands } = this;
+    this.checkButtons(gp, GAMEPAD_BUTTONS.fire, () => commands.fire());
+    this.checkButtons(gp, GAMEPAD_BUTTONS.shields, () => commands.toggleShields());
+    this.checkButtons(gp, GAMEPAD_BUTTONS.view, () => commands.toggleView());
+    this.checkButtons(gp, GAMEPAD_BUTTONS.map, () => commands.toggleMap());
+    this.checkButtons(gp, GAMEPAD_BUTTONS.pause, () => commands.togglePause());
 
     const thrust = (axis: number) => (Math.abs(axis) > DEADZONE ? axis / GAMEPAD_STICK_DIVISOR : 0);
     // The second axis is positive when the stick is pulled down
     return { xThrust: thrust(-(gp.axes[1] ?? 0)), yThrust: thrust(gp.axes[0] ?? 0) };
+  }
+
+  private checkButtons(gp: Gamepad, { buttons }: { readonly buttons: readonly number[] }, action: () => void): void {
+    for (const index of buttons) this.checkButton(gp, index, action);
   }
 
   /** Edge-detect: fire action only on press, not hold */

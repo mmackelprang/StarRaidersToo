@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="How to play Star Raiders Too: a quick start, all controls, and how to win." />
+  <meta name="theme-color" content="#000000" />
+  <title>How to play - Star Raiders Too</title>
+</head>
+<body>
+  <!-- Controls, ranks and colours are filled in from the game itself: src/guide/main.ts -->
+  <nav><a class="play" href="./">PLAY</a></nav>
+  <main>
+    <h1>HOW TO PLAY</h1>
+    <p class="lead">You are the pilot who defends the Zylon Empire against the Humons.</p>
+
+    <section class="quick" id="quick-start">
+      <h2>Quick start</h2>
+      <ol>
+        <li>Press <kbd>START GAME</kbd>. To skip the story, press <kbd>SKIP</kbd>.</li>
+        <li><strong>Put your shields up first!</strong> Press <span data-control="shields"></span>. Without shields, one hit ends the game.</li>
+        <li>Open the map with <span data-control="map"></span>. <strong data-colour="enemy">Red</strong> is where the bad guys are. <strong data-colour="starbase">Blue</strong> is where your starbases are.</li>
+        <li>Pick a red spot and press <kbd>ENGAGE WARP</kbd>. Whoosh!</li>
+        <li>Steer until an enemy is in the middle of the cross. Then shoot with <span data-control="fire"></span>. Can't find them? Turn on the scanner with <span data-control="tactical"></span>.</li>
+        <li>Hurt, or low on energy? Warp to a blue spot and wait. The starbase fixes your ship. <strong>Never shoot at it!</strong> Check that your shields are up before you leave.</li>
+      </ol>
+      <p class="goal"><strong>You win when no red is left on the map.</strong></p>
+    </section>
+
+    <h2>How to win, and how to lose</h2>
+    <p>The Humons have invaded the galaxy. Destroy every one of their ships and you win. The game is over if</p>
+    <ul>
+      <li>a torpedo hits your ship while its shields are down,</li>
+      <li>your energy runs out, or</li>
+      <li>you lose all four starbases.</li>
+    </ul>
+
+    <h2>Controls</h2>
+    <h3>Keyboard</h3>
+    <table><tbody data-list="keys"></tbody></table>
+    <h3>Keyboard, with the map open</h3>
+    <table><tbody data-list="map-keys"></tbody></table>
+    <p>You can also click a sector on the map, or move the slider under it.</p>
+    <h3>Phone and tablet</h3>
+    <table><tbody data-list="touch"></tbody></table>
+    <p>On the map, tap a sector. Drag to turn the 3D map, and pinch to zoom. With a mouse, zoom with the wheel.</p>
+    <h3>Gamepad</h3>
+    <table><tbody data-list="gamepad"></tbody></table>
+    <p>A gamepad alone is not enough for a whole game. For the speed and the scanner you also need a keyboard. For choosing a sector, warping and skipping the story, a mouse or a finger will do.</p>
+    <p>Does up feel like down? Turn on <kbd>INVERT AXIS</kbd> in the main menu, and pushing up turns the nose up.</p>
+
+    <h2>The galactic map</h2>
+    <p>The galaxy has 128 sectors in four parts: Alpha, Beta, Gamma and Delta. Open the map with <span data-control="map"></span>.</p>
+    <ul>
+      <li><strong data-colour="enemy">Red</strong>: enemy ships.</li>
+      <li><strong data-colour="starbase">Blue</strong>: a starbase.</li>
+      <li><strong data-colour="raid">Orange rings</strong>: a raid. One ring is around the enemy fleet, the other around the starbase it is after.</li>
+    </ul>
+    <p>The buttons <kbd>ALPHA</kbd> <kbd>BETA</kbd> <kbd>GAMMA</kbd> <kbd>DELTA</kbd> show one part of the galaxy, <kbd>ALL</kbd> shows everything, and <kbd>2D</kbd> or <kbd>3D</kbd> swaps the flat map and the disc. <kbd>CLOSE</kbd> goes back to your ship.</p>
+    <p>The game does not stop while you look at the map. In a fight, put your shields up first. You cannot use the map during a pause.</p>
+
+    <h2>Warping</h2>
+    <p>Choose a sector on the map and press <kbd>ENGAGE WARP</kbd> or <span data-control="warp"></span>. The trip takes a few seconds. A warp costs energy: one sector to the side is cheap, and one row up or down costs as much as 16 sectors to the side.</p>
+    <p>You can warp out of a fight. The enemies that are left stay on the map, and those you destroyed stay destroyed.</p>
+
+    <h2>Fighting</h2>
+    <ul>
+      <li>The scanner is the round screen with the sweeping line. Your ship is in the middle and ahead is up. A <strong class="on-screen">red</strong> dot is an enemy you can see now, a <strong class="off-screen">yellow</strong> one is out of view. Turn until the dot is at the top.</li>
+      <li>The scanner is off when a game begins. <span data-control="tactical"></span> turns it on, with the distance to the nearest enemy.</li>
+      <li>Only a few torpedoes can fly at the same time, and fewer on harder levels. If the ship will not fire, wait a moment.</li>
+      <li>Torpedoes take time to arrive, so aim a little ahead of a moving enemy.</li>
+      <li>Enemies follow you, so you cannot get away by flying. Turn and fight, or warp.</li>
+      <li><span data-control="view"></span> looks behind you, and you can shoot that way too.</li>
+    </ul>
+
+    <h2>Shields and energy</h2>
+    <p>The line at the bottom shows energy <kbd>E</kbd>, shields <kbd>S</kbd>, speed <kbd>SPD</kbd>, the sector you are in <kbd>SEC</kbd> and the one you have chosen <kbd>TGT</kbd>.</p>
+    <ul>
+      <li>Every hit makes the shields weaker, and more so on harder levels. At 0 they break and stay down until a starbase fixes them. <strong>Then the next hit ends the game</strong>, so warp to a starbase at once.</li>
+      <li>You start with 10000 energy. Flying fast, raised shields, torpedoes and warps all use it up.</li>
+      <li>In a quiet sector, save energy: slow down and lower your shields. Raise them again before you warp to a red sector.</li>
+    </ul>
+
+    <h2>Starbases</h2>
+    <p>Warp to a blue sector and wait there for about ten seconds, until you read <em>Repairs completed</em>. Your shields are then back to 100 and your energy to 10000. If your shields were broken, they are still down: <strong>raise them again</strong> with <span data-control="shields"></span>.</p>
+    <p>Do not fire at a starbase. A single torpedo of yours destroys it.</p>
+
+    <h2>Raids on your starbases</h2>
+    <p>Now and then an enemy fleet sets out for one of your starbases. <strong data-colour="raid">Orange rings</strong> on the map show both. The rings are dashed while the fleet is on its way.</p>
+    <p>Once the fleet is next to the starbase, an alarm sounds and a countdown begins. You have about a minute, or up to a minute and a half against a large fleet. Warp to the <em>fleet</em>, not to the starbase, and destroy all of its ships. If time runs out, the starbase is gone.</p>
+    <p>You need not wait for the alarm: a fleet with a dashed ring can be stopped on its way.</p>
+
+    <h2>Levels</h2>
+    <p>Choose one in the main menu: <kbd>Cadet</kbd> is the easiest, then <kbd>Pilot</kbd>, <kbd>Commander</kbd>, <kbd>Warrior</kbd> and <kbd>Zylon Lord</kbd>. Harder levels have more enemies, quicker raids, stronger hits and fewer torpedoes at a time, and everything costs more energy.</p>
+
+    <h2>Your rank</h2>
+    <p>At the end you get a rank. It depends on how much of the invasion you cleared, so you get one even if you lose. On Cadet and Pilot it is one step lower, so the very best rank needs a harder level. From best to worst:</p>
+    <ol class="ranks" data-list="ranks"></ol>
+
+    <h2>Good to know</h2>
+    <ul>
+      <li>You can open this guide while you play: <span data-control="guide"></span>, or pause and press <kbd>HOW TO PLAY</kbd>. The game waits until you come back and end the pause.</li>
+      <li>A click or tap anywhere, or <kbd>ENTER</kbd>, skips the story and goes on after the end of a game. <kbd>PROLOGUE</kbd> in the main menu turns the story off for good.</li>
+      <li>The browser remembers what you choose in the main menu.</li>
+      <li>In the object viewer (<span data-control="viewer"></span>), <kbd>N</kbd> and <kbd>P</kbd> show the next and the previous thing, the arrows and <kbd>+</kbd> <kbd>-</kbd> move the camera, and <kbd>ESC</kbd> goes back.</li>
+      <li>Keys go by their place on a US keyboard. If <kbd>+</kbd> and <kbd>-</kbd> are elsewhere on yours, use those of the number pad.</li>
+      <li>While a gamepad is connected, the joystick and the touch buttons are hidden.</li>
+    </ul>
+
+    <a class="play" href="./">PLAY</a>
+  </main>
+  <script type="module" src="/src/guide/main.ts"></script>
+</body>
+</html>

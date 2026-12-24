@@ -21,6 +21,8 @@ export interface CommandTargets {
   photonSounds: Pick<PhotonSoundPool, 'play' | 'playFail'>;
   isOver(): boolean;
   isPaused(): boolean;
+  /** The player's guide lies over the game, which must not go on behind it. A gamepad would still reach it */
+  isCovered(): boolean;
   /** Returns false if too many torpedoes are in flight */
   fireTorpedo(): boolean;
   toggleMap(): void;
@@ -126,7 +128,7 @@ export class Commands {
 
   /** iOS: pauseGame(). In silence, because the sound stops too */
   togglePause(): void {
-    if (!this.targets.isOver()) this.targets.pause(!this.targets.isPaused());
+    if (!this.targets.isOver() && !this.targets.isCovered()) this.targets.pause(!this.targets.isPaused());
   }
 
   /** For a hidden tab */

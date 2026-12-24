@@ -9,11 +9,13 @@ import { ALL_AUDIO, loadAudio } from '@/audio/AudioPreloader';
 import { GameStateManager } from '@/core/GameStateManager';
 import { ScreenManager } from '@/core/ScreenManager';
 import { NoWebGlError } from '@/scene/SceneSetup';
+import { ACTION_KEYS } from '@/input/Controls';
 import { MainMenu } from '@/screens/MainMenu';
 import { PrologueScreen } from '@/screens/PrologueScreen';
 import { GameOverScreen } from '@/screens/GameOverScreen';
 import { FailureNotice } from '@/screens/FailureNotice';
 import { waitForResult } from '@/screens/ResultWait';
+import { GuideOverlay } from '@/ui/GuideOverlay';
 
 const canvas = document.getElementById('gameCanvas') as HTMLCanvasElement;
 if (!canvas) {
@@ -38,6 +40,18 @@ for (const type of ['click', 'keydown', 'pointerup']) {
 const followTab = () => { audioManager.hidden = document.hidden; };
 document.addEventListener('visibilitychange', followTab);
 followTab();
+
+const guide = new GuideOverlay(parent);
+/** Not while the menu fades out, or a game would begin behind it */
+const openGuideFromMenu = () => {
+  if (screenManager.current === 'mainMenu' && !screenManager.isChanging) guide.open();
+};
+// In a game KeyBindings opens it, because the game has to pause. The browser never opens its own help, whatever the screen
+window.addEventListener('keydown', (e) => {
+  if (e.code !== ACTION_KEYS.guide.codes[0]) return;
+  e.preventDefault();
+  if (!e.repeat) openGuideFromMenu();
+}, { capture: true });
 
 let currentGame: Game | null = null;
 let stopWaiting: (() => void) | undefined;
@@ -74,6 +88,7 @@ const mainMenu = new MainMenu(parent, stateManager.settings, {
     stateManager.settings = settings;
     stateManager.saveSettings();
   },
+  onGuide: openGuideFromMenu,
 }, audioManager);
 
 // Instead of a game that cannot start
@@ -104,6 +119,7 @@ const gameScreen = {
             screenManager.transitionTo('gameOver');
           }, () => currentGame?.skipEnding());
         },
+        guide,
         onFailure: giveUpGame,
       });
     } catch (error) {

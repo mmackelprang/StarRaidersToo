@@ -21,7 +21,7 @@ function setUp() {
     moveTarget: note('target'),
     engageWarp: note('warp'),
     togglePause: note('pause'),
-  }, { toggleHelp: note('help'), toggleViewer: note('viewer') }, listeners.signal);
+  }, { toggleHelp: note('help'), toggleViewer: note('viewer'), openGuide: note('guide') }, listeners.signal);
   return { log, listeners };
 }
 
@@ -34,7 +34,7 @@ const press = (code: string, repeat = false, modifiers: object = {}) => {
 describe('Keys', () => {
   it.each([
     ['Space', 'fire'], ['KeyF', 'shields'], ['KeyV', 'view'], ['KeyG', 'map'], ['KeyT', 'tactical'], ['KeyH', 'help'], ['KeyP', 'pause'],
-    ['F10', 'viewer'], ['Enter', 'warp'], ['NumpadEnter', 'warp'], ['Digit0', 'speed 0'], ['Digit9', 'speed 9'], ['Numpad3', 'speed 3'],
+    ['F10', 'viewer'], ['F1', 'guide'], ['Enter', 'warp'], ['NumpadEnter', 'warp'], ['Digit0', 'speed 0'], ['Digit9', 'speed 9'], ['Numpad3', 'speed 3'],
     ['Equal', 'change 1'], ['NumpadAdd', 'change 1'], ['Minus', 'change -1'], ['NumpadSubtract', 'change -1'],
     ['ArrowLeft', 'target -1'], ['ArrowRight', 'target 1'], ['ArrowUp', 'target -16'], ['ArrowDown', 'target 16'],
   ])('%s calls %s', (code, call) => {
@@ -45,7 +45,7 @@ describe('Keys', () => {
 
   it('a held key toggles once, but goes on firing and moving the target', () => {
     const { log } = setUp();
-    for (const code of ['KeyF', 'KeyV', 'KeyG', 'KeyT', 'KeyP', 'KeyH', 'F10', 'Enter', 'NumpadEnter']) press(code, true);
+    for (const code of ['KeyF', 'KeyV', 'KeyG', 'KeyT', 'KeyP', 'KeyH', 'F1', 'F10', 'Enter', 'NumpadEnter']) press(code, true);
     expect(log).toEqual([]);
     press('Space', true);
     press('ArrowRight', true);
